@@ -136,7 +136,9 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
       - name: Run browser E2E suite
-        run: npm run e2e
+        run: |
+          npm run e2e 2>&1 | tee /tmp/e2e-run.log
+          exit "${PIPESTATUS[0]}"
       # The Actions UI gates live logs behind sign-in; these artifacts are the
       # readable failure evidence for a public repo.
       - name: Upload E2E failure evidence
@@ -157,6 +159,7 @@ jobs:
         run: |
           mkdir -p /tmp/evidence
           cp e2e/.artifacts/results.json /tmp/evidence/ 2>/dev/null || true
+          cp /tmp/e2e-run.log /tmp/evidence/e2e-run.log 2>/dev/null || true
           node scripts/e2e-summary.mjs > /tmp/evidence/digest.md || true
           cp -R e2e/test-results /tmp/evidence/test-results 2>/dev/null || true
           cd /tmp/evidence
