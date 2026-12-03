@@ -93,6 +93,9 @@ jobs:
     name: Browser E2E (Playwright · chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The failure-evidence step pushes the digest to the ci-evidence branch.
+    permissions:
+      contents: write
     services:
       postgres:
         image: postgres:17-alpine
@@ -149,6 +152,23 @@ jobs:
       - name: Summarize E2E failures (public step summary)
         if: failure()
         run: node scripts/e2e-summary.mjs
+      - name: Publish failure evidence to ci-evidence branch
+        if: failure()
+        run: |
+          mkdir -p /tmp/evidence
+          cp e2e/.artifacts/results.json /tmp/evidence/ 2>/dev/null || true
+          node scripts/e2e-summary.mjs > /tmp/evidence/digest.md || true
+          cp -R e2e/test-results /tmp/evidence/test-results 2>/dev/null || true
+          cd /tmp/evidence
+          git init -q
+          git config user.email "ci@restaurant-os.invalid"
+          git config user.name "ci-evidence"
+          git checkout -q -b evidence
+          git add -A
+          git commit -qm "e2e evidence for run ${GITHUB_RUN_ID} [skip ci]"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" evidence:ci-evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   security-audit:
     name: Security audit (cargo · npm)
