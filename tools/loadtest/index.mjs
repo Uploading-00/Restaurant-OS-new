@@ -189,7 +189,7 @@ async function checkout(fixture, iteration) {
 
 async function hit(path) {
   const started = process.hrtime.bigint();
-  let ok = false;
+  let ok;
   try {
     const response = await fetch(`${config.server}/api/v1${path}`, {
       headers: { Authorization: `Bearer ${accessToken}` },

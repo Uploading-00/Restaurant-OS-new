@@ -2,7 +2,7 @@
 
 **نظام إدارة المطاعم المتكامل — خادم محلي، بنية Modular Monolith**
 
-Version 1.3.0 · Phases 1–9 implemented (Foundation · Security & Administration · POS Core · Kitchen & Printing · Inventory & Purchasing · Financial Close & Backups · Employees, Customers & Shifts · Reports Center & Export · General Ledger · Scheduled Backups & Verified Restore + Install Wizard)
+Version 1.4.0 · Phases 1–9 implemented (Foundation · Security & Administration · POS Core · Kitchen & Printing · Inventory & Purchasing · Financial Close & Backups · Employees, Customers & Shifts · Reports Center & Export · General Ledger · Scheduled Backups & Verified Restore + Install Wizard · Warehouse-level inventory)
 
 Restaurant OS is a professional restaurant management system built per the
 *Master Development Specification v1.0* (Approved Requirements Baseline).

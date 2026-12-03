@@ -46,8 +46,10 @@ on a gated installation.
 ## Behaviour
 
 - Signs in with username/password (plus the paired device) and re-signs in automatically on `401`.
-- Polls `GET /print/jobs?status=pending` and `?status=retrying`, fetches each job's raw ESC/POS bytes,
-  writes them to the printer socket, then marks the job `sent`.
+- Leases jobs with `POST /print/jobs/claim { worker, limit }` (ROS-PRINT-001): the server
+  hands over the raw ESC/POS payload plus a lease, so two agents never print the same ticket.
+- Writes each leased job's bytes to the printer socket, then reports the outcome with
+  `POST /print/jobs/{id}/mark`: `sent` on success.
 - A printer error marks the job `failed` with the message, so the Admin console
   and reprint button show the real reason (nothing is silently retried).
 - `Ctrl+C` stops after the current job.

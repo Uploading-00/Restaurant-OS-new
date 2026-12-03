@@ -106,7 +106,9 @@ export default defineConfig({
       command: 'node e2e/ensure-db.mjs && cargo run --manifest-path server/Cargo.toml',
       url: `${E2E_API_URL}/api/v1/system/health`,
       cwd: '..',
-      timeout: 240_000,
+      // A cold target/ (fresh CI checkout) needs a full debug build; the
+      // 240s default is not enough for the first run.
+      timeout: 600_000,
       reuseExistingServer: false,
       env: {
         ROS_DATABASE_URL: E2E_DATABASE_URL,
