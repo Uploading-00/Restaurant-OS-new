@@ -1,0 +1,12 @@
+{
+  "name": "@ros/i18n",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Localization: Arabic (default, RTL), English, French stub — spec 15.2",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "i18next": "^23.0.0",
+    "react-i18next": "^15.0.0"
+  }
+}

@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: the pipeline never pushes, comments or publishes.
+permissions:
+  contents: read
+
+# A new push supersedes the previous run on the same ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Rust server (fmt · clippy · test)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      ROS_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # The integration suite provisions/drops its own databases through the
+      # admin connection and connects to each test DB via ROS_TEST_DATABASE_URL.
+      ROS_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      ROS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/restaurant_os_test
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy (warnings denied)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Unit + integration tests (real PostgreSQL)
+        run: cargo test --all
+
+  web:
+    name: Web apps (typecheck · build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint (ESLint flat config, app + package sources)
+        run: npm run lint
+      - name: Typecheck (every workspace with a typecheck script)
+        run: npm run typecheck
+      - name: Build (tsc -b + vite build, all apps)
+        run: npm run build
+      # The Tauri shells are not compiled here (they need WebKitGTK), but their
+      # configuration must at least parse and stay in sync with package.json.
+      - name: Desktop bundle config (parses, versions in sync)
+        run: |
+          node -e '
+            const fs = require("fs");
+            for (const app of ["pos", "admin"]) {
+              const conf = JSON.parse(fs.readFileSync(`apps/${app}/src-tauri/tauri.conf.json`, "utf8"));
+              const pkg = JSON.parse(fs.readFileSync(`apps/${app}/package.json`, "utf8"));
+              if (conf.version !== pkg.version) {
+                throw new Error(`${app}: tauri.conf.json ${conf.version} != package.json ${pkg.version}`);
+              }
+            }
+          '

@@ -1,0 +1,141 @@
+//! Restaurant OS central server — local modular monolith.
+//!
+//! Phases 1–3: Foundation (API core, logging), Security & Administration
+//! (auth, RBAC, devices, sessions, audit), POS Core (products, categories,
+//! orders, tables, payments, invoices, discounts).
+//!
+//! Architecture rules (see .github/skills/restaurant-os-architecture):
+//! - Clients never touch the database; every read/write goes through REST/WS.
+//! - Domain rules live in module services, not in API handlers.
+//! - Financial operations run inside PostgreSQL transactions with
+//!   duplicate-posting protection.
+
+// `sqlx::query_as` row tuples are inherently long and a named alias per
+// query would add noise without safety; both lints are style-only and are
+// allowed here so CI can deny every other warning (`-D warnings`).
+#![allow(clippy::type_complexity, clippy::too_many_arguments)]
+
+pub mod audit;
+pub mod auth;
+pub mod backup;
+pub mod config;
+pub mod error;
+pub mod events;
+pub mod finreports;
+pub mod host;
+pub mod hr;
+pub mod install;
+pub mod inventory;
+pub mod invoices;
+pub mod kds;
+pub mod ledger;
+pub mod money;
+pub mod orders;
+pub mod payments;
+pub mod printing;
+pub mod products;
+pub mod purchasing;
+pub mod rbac;
+pub mod reports;
+pub mod reports_center;
+pub mod response;
+pub mod settings;
+pub mod shifts;
+pub mod state;
+pub mod system;
+pub mod tables;
+pub mod time;
+
+pub use config::Config;
+pub use state::AppState;
+
+/// Server release version.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Full API router (spec 6): base path `/api/v1`, standard envelope,
+/// request-id propagation, central auth on protected routes, rate limiting
+/// on sensitive auth endpoints.
+pub fn build_router(state: AppState) -> axum::Router {
+    let protected = axum::Router::new()
+        .merge(rbac::router())
+        .merge(products::router())
+        .merge(tables::router())
+        .merge(orders::router())
+        .merge(payments::router())
+        .merge(invoices::router())
+        .merge(kds::router())
+        .merge(printing::router())
+        .merge(inventory::router())
+        .merge(purchasing::router())
+        .merge(reports::router())
+        .merge(reports_center::router())
+        .merge(finreports::router())
+        .merge(ledger::router())
+        .merge(hr::router())
+        .merge(shifts::router())
+        .merge(backup::router())
+        .merge(settings::router())
+        .merge(system::protected_router())
+        .merge(auth::protected_router())
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            rbac::middleware::auth_mw,
+        ));
+
+    let public = axum::Router::new()
+        .merge(auth::router())
+        .merge(rbac::public_router())
+        .merge(install::router())
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            auth::auth_rate_limit_mw,
+        ));
+
+    let open = system::open_router();
+
+    // CORS (ROS-SEC-002): an explicit origin allowlist is mandatory in
+    // production. The permissive LAN mode exists only where config loading
+    // accepted it — development, where it is logged.
+    let mut cors = tower_http::cors::CorsLayer::new()
+        .allow_methods([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::PATCH,
+            axum::http::Method::PUT,
+            axum::http::Method::DELETE,
+        ])
+        .allow_headers([
+            axum::http::header::AUTHORIZATION,
+            axum::http::header::CONTENT_TYPE,
+            axum::http::header::HeaderName::from_static("x-request-id"),
+        ]);
+    if state.config.allowed_origins.is_empty() {
+        tracing::warn!(
+            "ROS_ALLOWED_ORIGINS is empty — allowing any origin on the LAN. Set it in production."
+        );
+        cors = cors.allow_origin(tower_http::cors::Any);
+    } else {
+        // Every entry was validated when the config was loaded, so a failed
+        // parse here would be a bug, not a runtime configuration choice.
+        let origins: Vec<axum::http::HeaderValue> = state
+            .config
+            .allowed_origins
+            .iter()
+            .map(|o| {
+                o.parse::<axum::http::HeaderValue>()
+                    .expect("origins are validated during config load")
+            })
+            .collect();
+        cors = cors.allow_origin(origins);
+    }
+
+    axum::Router::new()
+        .nest("/api/v1", protected)
+        .nest("/api/v1", public)
+        .nest("/api/v1", open)
+        .fallback(|| async { crate::error::ApiError::NotFound("unknown API route".into()) })
+        .layer(axum::middleware::from_fn(state::request_id_mw))
+        .layer(cors)
+        .layer(tower_http::trace::TraceLayer::new_for_http())
+        .with_state(state)
+}

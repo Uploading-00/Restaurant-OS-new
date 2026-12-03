@@ -1,0 +1,11 @@
+{
+  "name": "@ros/api-client",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Restaurant OS REST + WebSocket client with token refresh and reconnect-reload",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@ros/types": "*"
+  }
+}
