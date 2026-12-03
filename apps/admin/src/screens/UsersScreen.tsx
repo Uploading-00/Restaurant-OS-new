@@ -12,7 +12,7 @@ interface RoleRef {
   name: string;
 }
 
-export function UsersScreen({ onChanged }: { onChanged: () => void }) {
+export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; canManage: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [users, setUsers] = useState<User[]>([]);
@@ -21,6 +21,52 @@ export function UsersScreen({ onChanged }: { onChanged: () => void }) {
   const [editing, setEditing] = useState<User | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Per-user permission overrides: 'inherit' entries are absent from the PUT
+  // payload; grant/deny map to user_permissions.granted true/false.
+  type OverrideMode = 'inherit' | 'grant' | 'deny';
+  const [overridesFor, setOverridesFor] = useState<User | null>(null);
+  const [overrideDraft, setOverrideDraft] = useState<Record<string, OverrideMode>>({});
+  const [permList, setPermList] = useState<{ code: string; module: string }[]>([]);
+  const [overridesBusy, setOverridesBusy] = useState(false);
+
+  const openOverrides = async (u: User) => {
+    try {
+      const [perms, current] = await Promise.all([
+        api.get<{ items: { code: string; module: string }[] }>('/permissions'),
+        api.get<{ items: { code: string; granted: boolean }[] }>(
+          `/users/${u.id}/permission-overrides`,
+        ),
+      ]);
+      setPermList(perms.items);
+      const draft: Record<string, OverrideMode> = {};
+      for (const p of perms.items) draft[p.code] = 'inherit';
+      for (const o of current.items) draft[o.code] = o.granted ? 'grant' : 'deny';
+      setOverrideDraft(draft);
+      setOverridesFor(u);
+    } catch (e) {
+      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+    }
+  };
+
+  const saveOverrides = async () => {
+    const target = overridesFor;
+    if (!target) return;
+    setOverridesBusy(true);
+    try {
+      const overrides = Object.entries(overrideDraft)
+        .filter(([, mode]) => mode !== 'inherit')
+        .map(([code, mode]) => ({ code, granted: mode === 'grant' }));
+      await api.put(`/users/${target.id}/permission-overrides`, { overrides });
+      toast(t('overrides.saved'), 'success');
+      setOverridesFor(null);
+      onChanged();
+    } catch (e) {
+      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+    } finally {
+      setOverridesBusy(false);
+    }
+  };
 
   const [form, setForm] = useState({ username: '', full_name: '', password: '', pin: '', role_ids: [] as string[] });
 
@@ -163,6 +209,11 @@ export function UsersScreen({ onChanged }: { onChanged: () => void }) {
                   >
                     {t('app.edit')}
                   </Button>
+                  {canManage && (
+                    <Button className="ros-btn--sm" onClick={() => void openOverrides(u)}>
+                      🔐
+                    </Button>
+                  )}
                   <Button className="ros-btn--sm" onClick={() => void revokeSessions(u)}>
                     ⏻
                   </Button>
@@ -221,9 +272,60 @@ export function UsersScreen({ onChanged }: { onChanged: () => void }) {
             ))}
           </div>
         </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={busy || (!editing && !form.username) || (!editing && form.password.length < 8)} onClick={() => void submit()}>
+        <Button variant="primary" style={{ width: '100%' }} disabled={busy || (!editing && !form.username) || (!editing && form.password.length < 10)} onClick={() => void submit()}>
           {t('app.save')}
         </Button>
+      </Dialog>
+
+      {/* Per-user permission overrides: tri-state per permission; grants are
+          bounded server-side by assert_can_grant. */}
+      <Dialog
+        open={overridesFor !== null}
+        onClose={() => setOverridesFor(null)}
+        title={t('overrides.title', { name: overridesFor?.username ?? '' })}
+        wide
+      >
+        <p style={{ color: 'var(--ros-text-muted)', fontSize: 13 }}>{t('overrides.note')}</p>
+        <div style={{ maxHeight: '55vh', overflowY: 'auto' }}>
+          {Object.entries(
+            permList.reduce<Record<string, { code: string; module: string }[]>>((acc, p) => {
+              (acc[p.module] ||= []).push(p);
+              return acc;
+            }, {}),
+          ).map(([module, perms]) => (
+            <div key={module} style={{ marginBottom: 14 }}>
+              <strong style={{ fontSize: 12.5 }}>{module}</strong>
+              {perms.map((p) => (
+                <div
+                  key={p.code}
+                  className="ros-row ros-row--spread"
+                  style={{ padding: '4px 0', borderBottom: '1px solid var(--ros-border)', fontSize: 12.5 }}
+                >
+                  <span>{p.code}</span>
+                  <span className="ros-row" style={{ gap: 10 }}>
+                    {(['inherit', 'grant', 'deny'] as OverrideMode[]).map((mode) => (
+                      <label key={mode} className="ros-row" style={{ gap: 4, fontSize: 12 }}>
+                        <input
+                          type="radio"
+                          name={`ovr-${p.code}`}
+                          checked={overrideDraft[p.code] === mode}
+                          onChange={() => setOverrideDraft({ ...overrideDraft, [p.code]: mode })}
+                        />
+                        {t(`overrides.${mode}`)}
+                      </label>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="ros-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+          <Button onClick={() => setOverridesFor(null)}>{t('app.cancel')}</Button>
+          <Button variant="primary" disabled={overridesBusy} onClick={() => void saveOverrides()}>
+            {t('app.save')}
+          </Button>
+        </div>
       </Dialog>
 
       <ConfirmDialog

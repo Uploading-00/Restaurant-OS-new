@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Health, LoginResponse, Order, SessionInfo, TableRow, TableSection, Category, Product, PaymentMethod } from '@ros/types';
-import { ConnectionBanner, ErrorBoundary, Input, Spinner, ThemeProvider, ThemeToggle, ToasterProvider, useToast } from '@ros/ui';
+import { ConnectionBanner, ErrorBoundary, ForcedPasswordChange, Input, Spinner, ThemeProvider, ThemeToggle, ToasterProvider, useToast } from '@ros/ui';
 import { LoginScreen } from './screens/LoginScreen';
 import { FloorScreen } from './screens/FloorScreen';
 import { OrderScreen } from './screens/OrderScreen';
@@ -33,6 +33,8 @@ function PosInner() {
   const [unlockPin, setUnlockPin] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
+  const [changingPw, setChangingPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   // Resume a stored session on boot.
   useEffect(() => {
@@ -143,6 +145,39 @@ function PosInner() {
         healthCheck={async (url): Promise<Health | null> => {
           api.setServerUrl(url);
           return api.health();
+        }}
+      />
+    );
+  }
+
+  // The server refuses business work until this account sets a new password:
+  // the gate is unavoidable, and success re-reads the authoritative session.
+  if (session.info.user.must_change_password) {
+    return (
+      <ForcedPasswordChange
+        title={t('pw.forcedTitle')}
+        labels={{
+          note: t('pw.forcedNote'),
+          current: t('pw.current'),
+          next: t('pw.next'),
+          confirm: t('pw.confirm'),
+          mismatch: t('pw.mismatch'),
+          submit: t('app.save'),
+        }}
+        busy={changingPw}
+        error={pwError}
+        onSubmit={async (currentPassword, newPassword) => {
+          setChangingPw(true);
+          setPwError(null);
+          try {
+            await api.changePassword(currentPassword, newPassword);
+            setSession({ info: await api.session() });
+            toast(t('pw.changed'), 'success');
+          } catch (e) {
+            setPwError(e instanceof ApiClientError ? e.message : t('errors.network'));
+          } finally {
+            setChangingPw(false);
+          }
         }}
       />
     );

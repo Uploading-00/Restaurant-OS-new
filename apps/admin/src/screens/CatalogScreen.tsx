@@ -3,9 +3,9 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Layers3 } from 'lucide-react';
+import { Layers3, Tags } from 'lucide-react';
 import { api, ApiClientError } from '@ros/api-client';
-import type { Category, InventoryItem, Product, ProductIngredient } from '@ros/types';
+import type { Category, InventoryItem, Modifier, Product, ProductIngredient } from '@ros/types';
 import { Badge, Button, Card, DataTable, Dialog, Field, Input, Select, useToast } from '@ros/ui';
 
 export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items' | 'categories' | 'add' }) {
@@ -24,6 +24,14 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
   const [ingLinks, setIngLinks] = useState<{ inventory_item_id: string; quantity: string }[]>([]);
   const [ingItems, setIngItems] = useState<InventoryItem[]>([]);
   const [ingBusy, setIngBusy] = useState(false);
+
+  // Modifiers (Phase 3 contract): what the POS offers when ordering a product.
+  const [modTarget, setModTarget] = useState<Product | null>(null);
+  const [modSelected, setModSelected] = useState<string[]>([]);
+  const [modList, setModList] = useState<Modifier[]>([]);
+  const [modBusy, setModBusy] = useState(false);
+  const [modNewName, setModNewName] = useState('');
+  const [modNewPrice, setModNewPrice] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +83,51 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
       toast(guard(e), 'error');
     } finally {
       setIngBusy(false);
+    }
+  };
+
+  const openModifiers = async (p: Product) => {
+    setModTarget(p);
+    setModSelected([]);
+    try {
+      const [detail, all] = await Promise.all([
+        api.get<{ product: Product; modifiers: Modifier[] }>(`/products/${p.id}`),
+        api.get<{ items: Modifier[] }>('/modifiers'),
+      ]);
+      setModSelected(detail.modifiers.map((m) => m.id));
+      setModList(all.items);
+    } catch (e) {
+      toast(guard(e), 'error');
+    }
+  };
+
+  const saveModifiers = async () => {
+    if (!modTarget) return;
+    setModBusy(true);
+    try {
+      await api.put(`/products/${modTarget.id}/modifiers`, { modifier_ids: modSelected });
+      toast(t('modifiers.saved'), 'success');
+      setModTarget(null);
+    } catch (e) {
+      toast(guard(e), 'error');
+    } finally {
+      setModBusy(false);
+    }
+  };
+
+  const createModifier = async () => {
+    if (!modNewName.trim() || !modNewPrice) return;
+    setModBusy(true);
+    try {
+      await api.post('/modifiers', { name: modNewName.trim(), price: modNewPrice });
+      setModNewName('');
+      setModNewPrice('');
+      const all = await api.get<{ items: Modifier[] }>('/modifiers');
+      setModList(all.items);
+    } catch (e) {
+      toast(guard(e), 'error');
+    } finally {
+      setModBusy(false);
     }
   };
 
@@ -183,6 +236,9 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
                 <Button className="ros-btn--sm" onClick={() => void openIngredients(p)} title={t('inventory.ingredients')}>
                   <Layers3 size={13} />
                 </Button>
+                <Button className="ros-btn--sm" onClick={() => void openModifiers(p)} title={t('modifiers.manage')}>
+                  <Tags size={13} />
+                </Button>
                 <Button className="ros-btn--sm" onClick={() => void toggleProduct(p)}>
                   {p.is_active ? '⛔' : '✅'}
                 </Button>
@@ -290,6 +346,76 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
         </div>
         <Button variant="primary" style={{ width: '100%' }} disabled={ingBusy} onClick={() => void saveIngredients()}>
           {t('inventory.setIngredients')}
+        </Button>
+      </Dialog>
+
+      {/* Modifier pick list (Phase 3): what the POS offers when this product is ordered */}
+      <Dialog
+        open={Boolean(modTarget)}
+        onClose={() => setModTarget(null)}
+        title={t('modifiers.forProduct', { name: modTarget?.name ?? '' })}
+        wide
+      >
+        <p style={{ color: 'var(--ros-text-muted)', fontSize: 13, marginTop: 0 }}>{t('modifiers.note')}</p>
+        {modList.filter((m) => m.is_active).length === 0 && (
+          <p style={{ color: 'var(--ros-text-muted)', fontSize: 13 }}>{t('modifiers.empty')}</p>
+        )}
+        <div style={{ maxHeight: '34vh', overflowY: 'auto', marginBottom: 10 }}>
+          {modList
+            .filter((m) => m.is_active)
+            .map((m) => (
+              <label
+                key={m.id}
+                className="ros-row ros-row--spread"
+                style={{ padding: '5px 0', borderBottom: '1px solid var(--ros-border)', fontSize: 13 }}
+              >
+                <span className="ros-row" style={{ gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={modSelected.includes(m.id)}
+                    onChange={(e) =>
+                      setModSelected((ids) =>
+                        e.target.checked ? [...ids, m.id] : ids.filter((id) => id !== m.id),
+                      )
+                    }
+                  />
+                  {m.name}
+                </span>
+                <span className="ros-num">{m.price}</span>
+              </label>
+            ))}
+        </div>
+
+        {/* Create a new modifier inline */}
+        <div className="ros-row" style={{ gap: 8, margin: '10px 0 14px', flexWrap: 'wrap' }}>
+          <Input
+            placeholder={t('modifiers.name')}
+            value={modNewName}
+            onChange={(e) => setModNewName(e.target.value)}
+            style={{ flex: 2, minWidth: 160 }}
+          />
+          <Input
+            inputMode="decimal"
+            placeholder={t('modifiers.price')}
+            value={modNewPrice}
+            onChange={(e) => setModNewPrice(e.target.value)}
+            style={{ flex: 1, minWidth: 100 }}
+          />
+          <Button
+            disabled={modBusy || !modNewName.trim() || !modNewPrice}
+            onClick={() => void createModifier()}
+          >
+            + {t('modifiers.add')}
+          </Button>
+        </div>
+
+        <Button
+          variant="primary"
+          style={{ width: '100%' }}
+          disabled={modBusy}
+          onClick={() => void saveModifiers()}
+        >
+          {t('app.save')}
         </Button>
       </Dialog>
     </div>

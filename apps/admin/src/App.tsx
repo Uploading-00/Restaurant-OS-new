@@ -30,17 +30,19 @@ import {
   UserRoundPlus,
   Users as UsersIcon,
 } from 'lucide-react';
-import { api } from '@ros/api-client';
+import { api, ApiClientError } from '@ros/api-client';
 import type { SessionInfo } from '@ros/types';
 import {
   DashboardShell,
   ErrorBoundary,
+  ForcedPasswordChange,
   ThemeProvider,
   ToasterProvider,
   useToast,
   type ShellSection,
 } from '@ros/ui';
 import { LoginScreen } from './screens/LoginScreen';
+import { InvoicesScreen } from './screens/InvoicesScreen';
 import { OverviewScreen } from './screens/OverviewScreen';
 import { AnalyticsScreen } from './screens/AnalyticsScreen';
 import { OrdersScreen } from './screens/OrdersScreen';
@@ -67,6 +69,7 @@ type Route =
   | 'catalog:categories'
   | 'catalog:add'
   | 'orders'
+  | 'invoices'
   | 'customers'
   | 'employees'
   | 'shifts'
@@ -97,6 +100,8 @@ function AdminInner() {
   const [route, setRoute] = useState<Route>(routeFromHash);
   const [ready, setReady] = useState(false);
   const [wsConnected, setWsConnected] = useState(true);
+  const [changingPw, setChangingPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   useEffect(() => {
     const onHash = () => setRoute(routeFromHash());
@@ -171,6 +176,38 @@ function AdminInner() {
     );
   }
 
+  // The server refuses business work until this account sets a new password.
+  if (session.user.must_change_password) {
+    return (
+      <ForcedPasswordChange
+        title={t('pw.forcedTitle')}
+        labels={{
+          note: t('pw.forcedNote'),
+          current: t('pw.current'),
+          next: t('pw.next'),
+          confirm: t('pw.confirm'),
+          mismatch: t('pw.mismatch'),
+          submit: t('app.save'),
+        }}
+        busy={changingPw}
+        error={pwError}
+        onSubmit={async (currentPassword, newPassword) => {
+          setChangingPw(true);
+          setPwError(null);
+          try {
+            await api.changePassword(currentPassword, newPassword);
+            setSession(await api.session());
+            toast(t('pw.changed'), 'success');
+          } catch (e) {
+            setPwError(e instanceof ApiClientError ? e.message : t('errors.network'));
+          } finally {
+            setChangingPw(false);
+          }
+        }}
+      />
+    );
+  }
+
   const perms = new Set(session.permissions);
   const can = (p: string) => perms.has(p);
   const hasReports = can('reports.view');
@@ -191,6 +228,7 @@ function AdminInner() {
           ],
         },
         ...(can('orders.view') ? [{ to: 'orders', label: t('dash.orders'), icon: icon(ShoppingCart) }] : []),
+        ...(can('payments.view') ? [{ to: 'invoices', label: t('invoices.title'), icon: icon(ScrollText) }] : []),
         ...(can('inventory.view') ? [{ to: 'inventory', label: t('inventory.title'), icon: icon(Boxes) }] : []),
         ...(can('purchasing.view') ? [{ to: 'purchasing', label: t('purchasing.title'), icon: icon(Truck) }] : []),
         ...(can('reports.view') ? [{ to: 'finreports', label: t('finrep.title'), icon: icon(BadgeDollarSign) }] : []),
@@ -252,6 +290,7 @@ function AdminInner() {
       {activePath === 'catalog:categories' && <CatalogScreen initialView="categories" />}
       {activePath === 'catalog:add' && <CatalogScreen initialView="add" />}
       {activePath === 'orders' && <OrdersScreen />}
+      {activePath === 'invoices' && <InvoicesScreen canRefund={can('orders.refund')} />}
       {activePath === 'inventory' && <InventoryScreen />}
       {activePath === 'purchasing' && <PurchasingScreen />}
       {activePath === 'finreports' && <FinReportsScreen />}
@@ -260,9 +299,9 @@ function AdminInner() {
         <LedgerScreen canPost={can('ledger.post')} canClose={can('ledger.close')} />
       )}
       {activePath === 'customers' && <CustomersScreen />}
-      {activePath === 'employees' && <EmployeesScreen />}
+      {activePath === 'employees' && <EmployeesScreen canManageUsers={can('users.view')} />}
       {activePath === 'shifts' && <ShiftsScreen />}
-      {activePath === 'users' && <UsersScreen onChanged={refreshSession} />}
+      {activePath === 'users' && <UsersScreen onChanged={refreshSession} canManage={can('users.manage')} />}
       {activePath === 'roles' && <RolesScreen onChanged={refreshSession} />}
       {activePath === 'tables' && <TablesScreen />}
       {activePath === 'devices' && <DevicesScreen />}

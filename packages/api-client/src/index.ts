@@ -480,6 +480,15 @@ export class ApiClient {
     return this.get<SessionInfo>('/auth/session');
   }
 
+  /** Self-service password change (POST /auth/change-password): verifies the
+   *  current password, clears must_change_password, revokes other sessions. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await this.post('/auth/change-password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  }
+
   // ------------------------------------------------------------------
   // WebSocket (notifications only — REST is authoritative)
   // ------------------------------------------------------------------

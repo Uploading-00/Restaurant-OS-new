@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
-import type { Category, Invoice, Order, OrderItem, OrderStatus, PaymentMethod, Product, TableRow } from '@ros/types';
+import type { Category, Invoice, Modifier, Order, OrderItem, OrderStatus, PaymentMethod, Product, TableRow } from '@ros/types';
 import { Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, Textarea, useToast } from '@ros/ui';
 import { formatMoney } from '@ros/i18n';
 
@@ -122,16 +122,57 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
     }
   };
 
-  const addItem = (product: Product) => {
-    if (busy) return;
-    void run(async () => {
+  // Modifier picker: products with modifiers ask before landing in the cart.
+  // Details are cached per product so repeated taps stay one request.
+  const [modProduct, setModProduct] = useState<Product | null>(null);
+  const [modOptions, setModOptions] = useState<Modifier[]>([]);
+  const [modPick, setModPick] = useState<Record<string, boolean>>({});
+  const detailCache = useRef<Map<string, Modifier[]>>(new Map());
+
+  const fetchProductModifiers = async (productId: string): Promise<Modifier[]> => {
+    const cached = detailCache.current.get(productId);
+    if (cached) return cached;
+    const detail = await api.get<{ product: Product; modifiers: Modifier[] }>(
+      `/products/${productId}`,
+    );
+    detailCache.current.set(productId, detail.modifiers);
+    return detail.modifiers;
+  };
+
+  const postItem = async (productId: string, modifierIds: string[]) => {
+    await run(async () => {
       const fresh = await api.post<Order>(`/orders/${order.id}/items`, {
-        items: [{ product_id: product.id, quantity: 1 }],
+        items: [{ product_id: productId, quantity: 1, modifier_ids: modifierIds }],
         expected_version: order.version,
       });
       setOrder(fresh);
       onOrderChanged(fresh);
     });
+  };
+
+  const addItem = (product: Product) => {
+    if (busy) return;
+    void (async () => {
+      let options: Modifier[] = [];
+      try {
+        options = (await fetchProductModifiers(product.id)).filter((m) => m.is_active);
+      } catch {
+        options = []; // degrade to plain add; the server still validates
+      }
+      if (options.length === 0) {
+        await postItem(product.id, []);
+        return;
+      }
+      setModPick(Object.fromEntries(options.map((m) => [m.id, false])));
+      setModOptions(options);
+      setModProduct(product);
+    })();
+  };
+
+  const confirmModifiers = (product: Product) => {
+    const modifierIds = modOptions.filter((m) => modPick[m.id]).map((m) => m.id);
+    setModProduct(null);
+    void postItem(product.id, modifierIds);
   };
 
   const changeQty = (itemId: string, delta: number) => {
@@ -287,7 +328,26 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
   };
 
   const dueAmount = useMemo(() => parseFloat(order.due_total || '0'), [order.due_total]);
-  const filteredProducts = activeCategory ? products.filter((p) => p.category_id === activeCategory) : products;
+  const [productQuery, setProductQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filteredProducts = useMemo(() => {
+    const base = activeCategory ? products.filter((p) => p.category_id === activeCategory) : products;
+    const q = productQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
+  }, [products, activeCategory, productQuery]);
+
+  // "/" focuses the product search (POS keyboard path for cashiers).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   // Follow the active locale: the i18n default ('ar') applied Arabic-locale
   // formatting even for English users.
   const money = (v: string) => formatMoney(v, order.currency, i18n.language);
@@ -318,6 +378,14 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
               {c.name}
             </button>
           ))}
+          <Input
+            ref={searchRef}
+            placeholder={`${t('app.search')} — /`}
+            aria-label={t('app.search')}
+            value={productQuery}
+            onChange={(e) => setProductQuery(e.target.value)}
+            style={{ marginInlineStart: 'auto', maxWidth: 220 }}
+          />
         </div>
 
         <div className="ros-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
@@ -334,6 +402,41 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
             </button>
           ))}
         </div>
+
+        {/* Modifier picker: shown before the item lands in the cart */}
+        <Dialog
+          open={modProduct !== null}
+          onClose={() => setModProduct(null)}
+          title={modProduct?.name ?? ''}
+        >
+          {modOptions.map((m) => (
+            <label
+              key={m.id}
+              className="ros-row ros-row--spread"
+              style={{ padding: '8px 0', borderBottom: '1px solid var(--ros-border)', fontSize: 15 }}
+            >
+              <span className="ros-row" style={{ gap: 10 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(modPick[m.id])}
+                  onChange={(e) => setModPick({ ...modPick, [m.id]: e.target.checked })}
+                />
+                {m.name}
+              </span>
+              <span className="ros-num" style={{ color: 'var(--ros-primary)' }}>
+                +{money(m.price)}
+              </span>
+            </label>
+          ))}
+          <Button
+            variant="primary"
+            style={{ width: '100%', marginTop: 14 }}
+            disabled={busy || !modProduct}
+            onClick={() => modProduct && confirmModifiers(modProduct)}
+          >
+            {t('order.addItem')}
+          </Button>
+        </Dialog>
       </div>
 
       {/* ---------------------------- Cart ------------------------------ */}
@@ -347,6 +450,11 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
                 <div style={{ color: 'var(--ros-text-muted)', fontSize: 12 }}>
                   {money(item.unit_price)} × {item.quantity} = {money(item.line_total)}
                 </div>
+                {item.modifiers && item.modifiers.length > 0 && (
+                  <div style={{ color: 'var(--ros-primary)', fontSize: 11.5 }}>
+                    {item.modifiers.map((m) => `+ ${m.name} (${money(m.price)})`).join(' · ')}
+                  </div>
+                )}
                 {item.notes && (
                   <div style={{ color: 'var(--ros-warning)', fontSize: 11.5 }}>✎ {item.notes}</div>
                 )}

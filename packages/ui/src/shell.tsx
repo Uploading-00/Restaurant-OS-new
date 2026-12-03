@@ -1,7 +1,7 @@
 /** Dashboard shell: sidebar, topbar, language switcher, clock. */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { ThemeToggle } from './theme';
 
 // ---------------------------------------------------------------------------
@@ -191,6 +191,21 @@ export function DashboardShell({ brand, brandSub, emblem, sections, activePath, 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // The search bar filters the navigation: a real action, not dead UI.
+  const q = query.trim().toLowerCase();
+  const visibleSections: ShellSection[] = q
+    ? sections
+        .map((s) => ({
+          ...s,
+          items: s.items.filter(
+            (item) =>
+              item.label.toLowerCase().includes(q) ||
+              item.children?.some((c) => c.label.toLowerCase().includes(q)),
+          ),
+        }))
+        .filter((s) => s.items.length > 0 || (s.title ?? '').toLowerCase().includes(q))
+    : sections;
+
   const initials = userName
     .split(/[\s._-]+/)
     .filter(Boolean)
@@ -225,7 +240,7 @@ export function DashboardShell({ brand, brandSub, emblem, sections, activePath, 
           {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
         </button>
 
-        {sections.map((section, i) => (
+        {visibleSections.map((section, i) => (
           <React.Fragment key={i}>
             {i > 0 && <div className="ros-sidebar__divider" />}
             {section.title && !collapsed && <div className="ros-sidebar__section">{section.title}</div>}
@@ -234,6 +249,11 @@ export function DashboardShell({ brand, brandSub, emblem, sections, activePath, 
             ))}
           </React.Fragment>
         ))}
+        {q && visibleSections.length === 0 && !collapsed && (
+          <div style={{ color: 'var(--ros-text-muted)', fontSize: 12, padding: '8px 14px' }}>
+            {query} — 0
+          </div>
+        )}
 
         <div style={{ marginTop: 'auto', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {footer}
@@ -276,9 +296,6 @@ export function DashboardShell({ brand, brandSub, emblem, sections, activePath, 
 
           <div className="ros-topbar__actions">
             <ThemeToggle />
-            <button className="ros-icon-btn" aria-label="notifications">
-              <Bell size={16} />
-            </button>
             <div className="ros-profile">
               <span className="ros-profile__avatar">{initials}</span>
               <span className="ros-profile__name">{userName}</span>

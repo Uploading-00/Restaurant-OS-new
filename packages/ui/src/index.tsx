@@ -7,7 +7,7 @@
  * unchanged so all screens keep compiling; the dashboard layer
  * (DashboardShell, KpiCard, BarChart, GaugeArc, ThemeToggle) is additive.
  */
-import React, { forwardRef, useEffect, useId, useRef } from 'react';
+import React, { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import './styles.css';
@@ -263,6 +263,103 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel 
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Forced password change (must_change_password)
+// ---------------------------------------------------------------------------
+
+export function ForcedPasswordChange({ labels, onSubmit, busy, error, title }: {
+  title: string;
+  labels: {
+    note: string;
+    current: string;
+    next: string;
+    confirm: string;
+    mismatch: string;
+    submit: string;
+  };
+  onSubmit: (currentPassword: string, newPassword: string) => void;
+  busy?: boolean;
+  error?: string | null;
+}) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (next !== confirmPw) {
+      setLocalError(labels.mismatch);
+      return;
+    }
+    setLocalError(null);
+    onSubmit(current, next);
+  };
+
+  return (
+    <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 16 }}>
+      <form
+        className="ros-card"
+        style={{ width: 400 }}
+        onSubmit={submit}
+        aria-live="polite"
+      >
+        <h2 style={{ marginTop: 0 }}>{title}</h2>
+        <p style={{ color: 'var(--ros-text-muted)', fontSize: 13 }}>{labels.note}</p>
+        <div className="ros-field">
+          <label className="ros-label" htmlFor="fpc-current">{labels.current}</label>
+          <input
+            id="fpc-current"
+            className="ros-input"
+            type="password"
+            autoComplete="current-password"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            required
+          />
+        </div>
+        <div className="ros-field">
+          <label className="ros-label" htmlFor="fpc-next">{labels.next}</label>
+          <input
+            id="fpc-next"
+            className="ros-input"
+            type="password"
+            autoComplete="new-password"
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+            required
+          />
+        </div>
+        <div className="ros-field">
+          <label className="ros-label" htmlFor="fpc-confirm">{labels.confirm}</label>
+          <input
+            id="fpc-confirm"
+            className="ros-input"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPw}
+            onChange={(e) => setConfirmPw(e.target.value)}
+            required
+          />
+        </div>
+        {(localError || error) && (
+          <div style={{ color: 'var(--ros-danger)', fontSize: 13, marginBottom: 10 }} role="alert">
+            {localError ?? error}
+          </div>
+        )}
+        <button
+          type="submit"
+          className="ros-btn ros-btn--primary"
+          style={{ width: '100%' }}
+          disabled={busy || !current || !next}
+        >
+          {busy ? '…' : labels.submit}
+        </button>
+      </form>
+    </div>
   );
 }
 

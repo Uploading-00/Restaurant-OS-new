@@ -167,6 +167,12 @@ export interface Modifier {
   is_active: boolean;
 }
 
+/** GET /products/{id} → { product, modifiers }: the modifier pick list. */
+export interface ProductDetail {
+  product: Product;
+  modifiers: Modifier[];
+}
+
 // ---------------------------------------------------------------------------
 // Tables
 // ---------------------------------------------------------------------------
@@ -206,6 +212,8 @@ export interface OrderItem {
   line_total: string;
   notes: string | null;
   status: 'pending' | 'sent' | 'void';
+  /** Chosen modifiers (name + price), included since the POS shows them in the cart. */
+  modifiers?: { name: string; price: string }[];
 }
 
 export interface OrderDiscount {

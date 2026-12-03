@@ -20,6 +20,7 @@ import {
   ErrorState,
   Field,
   Input,
+  Select,
   Spinner,
   useToast,
 } from '@ros/ui';
@@ -30,11 +31,18 @@ interface FormState {
   phone: string;
   email: string;
   hire_date: string;
+  user_id: string;
 }
 
-const EMPTY: FormState = { full_name: '', position: '', phone: '', email: '', hire_date: '' };
+const EMPTY: FormState = { full_name: '', position: '', phone: '', email: '', hire_date: '', user_id: '' };
 
-export function EmployeesScreen() {
+/** A login account the employee can be linked to (users.view required). */
+interface UserOption {
+  id: string;
+  username: string;
+}
+
+export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [items, setItems] = useState<Employee[]>([]);
@@ -45,6 +53,7 @@ export function EmployeesScreen() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Employee | null>(null);
+  const [userOptions, setUserOptions] = useState<UserOption[]>([]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -63,6 +72,24 @@ export function EmployeesScreen() {
     void load();
   }, [load]);
 
+  // Login accounts for the link select — only fetched when the actor can
+  // actually read users; the field hides otherwise.
+  useEffect(() => {
+    if (!dialogOpen || !canManageUsers) return;
+    let cancelled = false;
+    api
+      .get<{ items: UserOption[] }>('/users?page_size=100')
+      .then((data) => {
+        if (!cancelled) setUserOptions(data.items);
+      })
+      .catch(() => {
+        /* the select simply stays empty */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dialogOpen, canManageUsers]);
+
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY);
@@ -77,6 +104,7 @@ export function EmployeesScreen() {
       phone: employee.phone ?? '',
       email: employee.email ?? '',
       hire_date: employee.hire_date ?? '',
+      user_id: employee.user_id ?? '',
     });
     setDialogOpen(true);
   };
@@ -89,6 +117,7 @@ export function EmployeesScreen() {
       phone: form.phone.trim() || null,
       email: form.email.trim() || null,
       hire_date: form.hire_date || null,
+      user_id: form.user_id || null,
     };
     try {
       if (editing) {
@@ -251,6 +280,21 @@ export function EmployeesScreen() {
               onChange={(e) => setForm({ ...form, hire_date: e.target.value })}
             />
           </Field>
+          {canManageUsers && (
+            <Field label={t('employees.account')}>
+              <Select
+                value={form.user_id}
+                onChange={(e) => setForm({ ...form, user_id: e.target.value })}
+              >
+                <option value="">{t('employees.noAccount')}</option>
+                {userOptions.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.username}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
         <div className="ros-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
           <Button onClick={() => setDialogOpen(false)}>✕</Button>

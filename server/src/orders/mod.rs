@@ -302,6 +302,29 @@ async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<se
     .await
     .map_err(ApiError::from)?;
 
+    // Chosen modifiers per item, so the cart can show "+ extra cheese (+2.00)"
+    // without a second round-trip per line.
+    let item_modifiers: Vec<(Uuid, String, Decimal)> = sqlx::query_as(
+        r#"
+        SELECT oim.order_item_id, oim.modifier_name, oim.modifier_price
+        FROM order_item_modifiers oim
+        JOIN order_items oi ON oi.id = oim.order_item_id
+        WHERE oi.order_id = $1
+        ORDER BY oim.modifier_name
+        "#,
+    )
+    .bind(order_id)
+    .fetch_all(pool)
+    .await
+    .map_err(ApiError::from)?;
+    let mut modifiers_by_item: std::collections::HashMap<Uuid, Vec<serde_json::Value>> =
+        std::collections::HashMap::new();
+    for (item_id, name, price) in &item_modifiers {
+        modifiers_by_item.entry(*item_id).or_default().push(json!({
+            "name": name, "price": price.to_string()
+        }));
+    }
+
     let discounts: Vec<OrderDiscountRow> = sqlx::query_as(
         "SELECT id, discount_type, value, amount, name FROM order_discounts WHERE order_id = $1",
     )
@@ -351,11 +374,13 @@ async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<se
         "completed_at": h.completed_at,
         "created_at": h.created_at,
         "items": items.into_iter().map(|it| {
+            let modifiers = modifiers_by_item.remove(&it.id).unwrap_or_default();
             json!({
                 "id": it.id, "product_id": it.product_id, "product_name": it.product_name,
                 "unit_price": it.unit_price.to_string(), "quantity": it.quantity,
                 "line_discount": it.line_discount.to_string(), "line_total": it.line_total.to_string(),
                 "notes": it.notes, "status": it.status,
+                "modifiers": modifiers,
             })
         }).collect::<Vec<_>>(),
         "discounts": discounts.into_iter().map(|d| {
