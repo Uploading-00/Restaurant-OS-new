@@ -78,7 +78,7 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            for (const app of ["pos", "admin"]) {
+            for (const app of ["pos", "admin", "kds"]) {
               const conf = JSON.parse(fs.readFileSync(`apps/${app}/src-tauri/tauri.conf.json`, "utf8"));
               const pkg = JSON.parse(fs.readFileSync(`apps/${app}/package.json`, "utf8"));
               if (conf.version !== pkg.version) {
@@ -132,3 +132,69 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser E2E suite
         run: npm run e2e
+
+  security-audit:
+    name: Security audit (cargo · npm)
+    runs-on: ubuntu-latest
+    # Advisory by design: known-unfixable advisories must surface without
+    # blocking unrelated work; triage happens in the release checklist.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: cargo audit
+        working-directory: server
+        run: cargo audit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev
+
+  coverage:
+    name: Coverage report (cargo llvm-cov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      ROS_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      ROS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/restaurant_os_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Install cargo-llvm-cov (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Generate LCOV report (unit + integration)
+        working-directory: server
+        run: cargo llvm-cov --lcov --output-path lcov.info
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: server/lcov.info

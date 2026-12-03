@@ -10,9 +10,10 @@
 #   Linux    → .deb + .AppImage
 #
 # Usage:
-#   scripts/package.sh                 # POS + Admin, default bundle targets
-#   scripts/package.sh pos             # one app
-#   scripts/package.sh admin dmg       # one app, explicit bundle targets
+#   scripts/package.sh                     # POS + Admin + KDS, default targets
+#   scripts/package.sh pos                 # one app
+#   scripts/package.sh admin dmg           # one app, explicit bundle targets
+#   scripts/package.sh kds                 # Kitchen Display installer
 #
 # Everything lands in dist-packages/<os>/ for hand-off.
 # ---------------------------------------------------------------------------
@@ -25,7 +26,7 @@ APP_ARG="${1:-all}"
 BUNDLES="${2:-}"
 
 case "$APP_ARG" in
-  all|pos|admin) ;;
+  all|pos|admin|kds) ;;
   *) echo "usage: scripts/package.sh [all|pos|admin] [bundle targets]" >&2; exit 2 ;;
 esac
 
@@ -69,6 +70,10 @@ if [ "$APP_ARG" = "all" ] || [ "$APP_ARG" = "admin" ]; then
   echo "==> Building Admin web bundle"
   npm run build -w @ros/app-admin
 fi
+if [ "$APP_ARG" = "all" ] || [ "$APP_ARG" = "kds" ]; then
+  echo "==> Building KDS web bundle"
+  npm run build -w @ros/app-kds
+fi
 
 build_bundle() {
   local app="$1"
@@ -85,9 +90,10 @@ build_bundle() {
 
 [ "$APP_ARG" = "all" ] || [ "$APP_ARG" = "pos" ] && build_bundle pos
 [ "$APP_ARG" = "all" ] || [ "$APP_ARG" = "admin" ] && build_bundle admin
+[ "$APP_ARG" = "all" ] || [ "$APP_ARG" = "kds" ] && build_bundle kds
 
 echo "==> Collecting artifacts into $OUT"
-for app in pos admin; do
+for app in pos admin kds; do
   src="apps/$app/src-tauri/target/release/bundle"
   [ -d "$src" ] || continue
   mkdir -p "$OUT/$app"
