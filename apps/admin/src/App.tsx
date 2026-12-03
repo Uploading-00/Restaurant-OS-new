@@ -95,6 +95,8 @@ function AdminInner() {
   const toast = useToast();
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [route, setRoute] = useState<Route>(routeFromHash);
+  const [ready, setReady] = useState(false);
+  const [wsConnected, setWsConnected] = useState(true);
 
   useEffect(() => {
     const onHash = () => setRoute(routeFromHash());
@@ -120,8 +122,24 @@ function AdminInner() {
           api.clearSession();
         }
       }
+      setReady(true);
     })();
   }, []);
+
+  // Realtime status for the shell's live dot — hardcoded "connected" lied
+  // while offline. Admin screens reload their own data on navigation; the
+  // socket here reports reachability (and enables future live sections).
+  useEffect(() => {
+    if (!session) return;
+    const unsubscribe = api.connectWs(
+      () => undefined,
+      (connected) => setWsConnected(connected),
+    );
+    return () => {
+      unsubscribe();
+      api.disconnectWs();
+    };
+  }, [session]);
 
   const refreshSession = useCallback(async () => {
     try {
@@ -130,6 +148,12 @@ function AdminInner() {
       /* session refresh is best-effort */
     }
   }, []);
+
+  if (!ready) {
+    // Restoring a stored session: render nothing rather than flashing the
+    // login screen for users who are already signed in.
+    return null;
+  }
 
   if (!session) {
     return (
@@ -211,7 +235,7 @@ function AdminInner() {
       greeting={t('shell.greeting')}
       userName={session.user.username}
       searchPlaceholder={t('shell.search')}
-      connected
+      connected={wsConnected}
       logoutLabel={t('nav.logout')}
       onLogout={async () => {
         try {

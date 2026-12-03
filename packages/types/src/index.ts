@@ -93,6 +93,8 @@ export interface User {
   locale: 'ar' | 'en' | 'fr';
   must_change_password: boolean;
   roles: RoleRef[];
+  /** Present on users-list rows; the session profile omits it. */
+  is_active?: boolean;
 }
 
 export interface LoginResponse {
@@ -378,7 +380,17 @@ export interface PrintJob {
   kind: 'receipt' | 'kitchen_ticket' | 'z_report';
   order_id: string | null;
   invoice_id: string | null;
-  status: 'pending' | 'sent' | 'failed' | 'printed';
+  // Matches migration 0014's print_jobs_status_check exactly: claim/send are
+  // transient lease states a spool row can legitimately carry.
+  status:
+    | 'pending'
+    | 'retrying'
+    | 'claimed'
+    | 'sending'
+    | 'sent'
+    | 'printed'
+    | 'failed'
+    | 'cancelled';
   attempts: number;
   error: string | null;
   printer: string | null;

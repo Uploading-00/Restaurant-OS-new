@@ -87,7 +87,7 @@ export function UsersScreen({ onChanged }: { onChanged: () => void }) {
     }
   };
 
-  const user_is_active = (u: User) => (u as unknown as { is_active?: boolean }).is_active !== false;
+  const user_is_active = (u: User) => u.is_active !== false;
 
   const revokeSessions = async (user: User) => {
     try {

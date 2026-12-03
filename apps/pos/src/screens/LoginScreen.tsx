@@ -38,7 +38,6 @@ export function LoginScreen({ onLoggedIn, healthCheck }: Props) {
     setBusy(true);
     try {
       api.setServerUrl(serverUrl);
-      api.setServerUrl(serverUrl);
       const info =
         mode === 'pin'
           ? await api.pinLogin(username.trim(), pin.trim())
@@ -49,7 +48,11 @@ export function LoginScreen({ onLoggedIn, healthCheck }: Props) {
         setError(
           e.code === 'FORBIDDEN'
             ? t('login.devicePending')
-            : t('login.invalid'),
+            : // status 0 = NETWORK_ERROR/TIMEOUT: the server was never
+              // reached — reporting "invalid credentials" would be a lie.
+              e.status === 0
+              ? t('errors.network')
+              : t('login.invalid'),
         );
       } else {
         setError(t('errors.network'));

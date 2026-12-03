@@ -907,7 +907,10 @@ h1, h2, h3, h4 {
 .ros-chart__tooltip {
   position: absolute;
   bottom: calc(100% + 8px);
-  inset-inline-start: 50%;
+  /* Physical left + translateX centers the tooltip in both LTR and RTL;
+     mixing a logical inset-inline-start with translateX shifted it a full
+     tooltip-width off-center in Arabic. */
+  left: 50%;
   transform: translateX(-50%);
   background: var(--ros-panel);
   border: 1px solid var(--ros-border);

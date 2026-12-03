@@ -21,6 +21,7 @@ import type {
   BackupRecord,
   BackupSchedule,
   PitrStatus,
+  PrintJob,
   RestoreDrill,
   Warehouse,
 } from '@ros/types';
@@ -29,6 +30,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  ErrorState,
   Field,
   Input,
   LanguageSwitcher,
@@ -552,26 +554,17 @@ function SystemStatusCard() {
   );
 }
 
-interface PrintJobRow {
-  id: string;
-  kind: string;
-  status: string;
-  attempts: number;
-  error: string | null;
-  created_at: string;
-}
-
 /** Print spool with the two operator actions: retry and cancel. */
 function PrintQueueCard() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [jobs, setJobs] = useState<PrintJobRow[]>([]);
+  const [jobs, setJobs] = useState<PrintJob[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const data = await api.get<{ items: PrintJobRow[] }>('/print/jobs?page_size=10');
+      const data = await api.get<{ items: PrintJob[] }>('/print/jobs?page_size=10');
       setJobs(data.items);
       setError(null);
     } catch (e) {
@@ -761,14 +754,17 @@ export function SettingsScreen({ onChanged }: { onChanged: () => void }) {
   const toast = useToast();
   const [form, setForm] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       // Real persisted settings, not a placeholder form.
       const settings = await api.get<Settings>('/system/settings');
       setForm(settings);
+      setLoadError(null);
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      // A blank screen tells the operator nothing: keep the error visible.
+      setLoadError(e instanceof ApiClientError ? e.message : t('errors.network'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -792,7 +788,13 @@ export function SettingsScreen({ onChanged }: { onChanged: () => void }) {
     }
   };
 
-  if (!form) return null;
+  if (!form) {
+    return loadError ? (
+      <div style={{ maxWidth: 720 }}>
+        <ErrorState message={loadError} onRetry={() => void load()} retryLabel={t('app.retry')} />
+      </div>
+    ) : null;
+  }
 
   return (
     <div style={{ maxWidth: 720 }}>

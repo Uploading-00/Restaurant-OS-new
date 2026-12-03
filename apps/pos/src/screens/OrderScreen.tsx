@@ -27,7 +27,7 @@ const STATUS_TONE: Record<OrderStatus, 'default' | 'warning' | 'primary' | 'succ
 };
 
 export function OrderScreen({ order: initial, onOrderChanged, onBack, permissions }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const can = (permission: string) => permissions.includes(permission);
 
@@ -288,7 +288,9 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
 
   const dueAmount = useMemo(() => parseFloat(order.due_total || '0'), [order.due_total]);
   const filteredProducts = activeCategory ? products.filter((p) => p.category_id === activeCategory) : products;
-  const money = (v: string) => formatMoney(v, order.currency);
+  // Follow the active locale: the i18n default ('ar') applied Arabic-locale
+  // formatting even for English users.
+  const money = (v: string) => formatMoney(v, order.currency, i18n.language);
   const editable = order.status === 'draft' || order.status === 'held' || order.status === 'submitted';
 
   return (

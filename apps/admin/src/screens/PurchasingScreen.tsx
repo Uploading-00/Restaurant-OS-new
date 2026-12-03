@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { InventoryItem, PurchaseOrder, PurchaseOrderLine, Supplier } from '@ros/types';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, Spinner, useToast } from '@ros/ui';
+import { Badge, Button, Card, Dialog, EmptyState, ErrorState, Field, Input, Select, Spinner, useToast } from '@ros/ui';
 
 type Tab = 'pos' | 'suppliers';
 
@@ -41,6 +41,8 @@ export function PurchasingScreen() {
   const [sEmail, setSEmail] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     try {
       const [poData, supData, itemData] = await Promise.all([
@@ -51,8 +53,11 @@ export function PurchasingScreen() {
       setPos(poData.items);
       setSuppliers(supData.items);
       setItems(itemData.items.filter((i) => i.is_active));
+      setLoadError(null);
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      // A failed initial fetch must not leave the screen on a spinner
+      // forever — surface the error with a retry.
+      setLoadError(e instanceof ApiClientError ? e.message : t('errors.network'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -182,7 +187,9 @@ export function PurchasingScreen() {
         {t('purchasing.costNote')}
       </div>
 
-      {pos === null ? (
+      {loadError && pos === null ? (
+        <ErrorState message={loadError} onRetry={() => void load()} retryLabel={t('app.retry')} />
+      ) : pos === null ? (
         <Spinner />
       ) : tab === 'pos' ? (
         pos.length === 0 ? (

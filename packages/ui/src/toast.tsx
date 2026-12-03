@@ -53,7 +53,10 @@ export function ToasterProvider({ children }: { children: React.ReactNode }) {
           {toasts.map((t) => (
             <motion.div
               key={t.id}
-              className={`ros-toast ros-toast--${t.tone === 'info' ? '' : t.tone}`.trimEnd()}
+              className={`ros-toast ${t.tone !== 'info' ? `ros-toast--${t.tone}` : ''}`.trim()}
+              // Errors must be announced assertively (role=alert implies
+              // aria-live=assertive); the container stays polite for the rest.
+              role={t.tone === 'error' ? 'alert' : undefined}
               initial={{ opacity: 0, y: 16, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.92 }}

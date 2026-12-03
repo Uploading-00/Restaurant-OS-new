@@ -12,7 +12,16 @@ import { AlarmClock, ChefHat, RotateCcw, UtensilsCrossed } from 'lucide-react';
 import { api } from '@ros/api-client';
 import { createI18n, detectLanguage, setLanguage } from '@ros/i18n';
 import type { KdsStation, KdsTicket } from '@ros/types';
-import { ConnectionBanner, ThemeProvider, ToasterProvider, useToast } from '@ros/ui';
+import {
+  Button,
+  ConfirmDialog,
+  ConnectionBanner,
+  ErrorBoundary,
+  ErrorState,
+  ThemeProvider,
+  ToasterProvider,
+  useToast,
+} from '@ros/ui';
 import { LoginScreen } from './LoginScreen';
 
 api.setAppType('kds');
@@ -35,6 +44,10 @@ function KdsApp() {
   const [tickets, setTickets] = useState<KdsTicket[]>([]);
   const [wsConnected, setWsConnected] = useState(true);
   const [now, setNow] = useState(Date.now());
+  // A wall display must never silently show "no tickets" while the server is
+  // unreachable — surface the failure and offer a retry.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [voidTarget, setVoidTarget] = useState<KdsTicket | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -44,10 +57,11 @@ function KdsApp() {
       ]);
       setStations(s.items);
       setTickets(tk.items);
-    } catch {
-      /* transient network error — WS reconnect will retry */
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : t('errors.network'));
     }
-  }, []);
+  }, [t]);
 
   // Session bootstrap (resume stored session like the POS app).
   useEffect(() => {
@@ -63,6 +77,10 @@ function KdsApp() {
       setReady(true);
     })();
   }, []);
+
+  // A revoked/expired session returns to the login screen instead of a dead
+  // display that keeps showing stale tickets.
+  useEffect(() => api.onAuthLost(() => setSession(false)), []);
 
   // Live loop: REST reload on any kds/order event + minute ticker for the
   // elapsed timers.
@@ -80,7 +98,11 @@ function KdsApp() {
           if (event.event !== 'subscriptions') void load();
         }
       },
-      (connected) => setWsConnected(connected),
+      (connected) => {
+        setWsConnected(connected);
+        // Anything loaded while the socket was down is stale.
+        if (connected) void load();
+      },
     );
     return () => {
       window.clearInterval(timer);
@@ -195,10 +217,29 @@ function KdsApp() {
           <span className="ros-num ros-muted" style={{ fontSize: 20, marginInlineStart: 8 }}>
             {new Date(now).toLocaleTimeString(detectLanguage(), { hour: '2-digit', minute: '2-digit' })}
           </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={async () => {
+              try {
+                await api.logout();
+              } finally {
+                setSession(false);
+              }
+            }}
+          >
+            {t('nav.logout')}
+          </Button>
         </div>
       </div>
 
-      {visibleTickets.length === 0 ? (
+      {loadError && (
+        <div style={{ marginBottom: 14 }}>
+          <ErrorState message={loadError} onRetry={() => void load()} retryLabel={t('app.retry')} />
+        </div>
+      )}
+
+      {visibleTickets.length === 0 && !loadError ? (
         <div className="ros-card" style={{ padding: 48, textAlign: 'center', color: 'var(--ros-text-muted)' }}>
           <UtensilsCrossed size={32} style={{ marginInlineEnd: 8, verticalAlign: 'middle' }} />
           {t('kds.empty')}
@@ -355,7 +396,10 @@ function KdsApp() {
                       </button>
                     </>
                   )}
-                  <button className="ros-btn ros-btn--danger ros-btn--sm" onClick={() => void bumpTicket(tk, 'void')}>
+                  <button
+                    className="ros-btn ros-btn--danger ros-btn--sm"
+                    onClick={() => setVoidTarget(tk)}
+                  >
                     {t('kds.voidTicket')}
                   </button>
                 </div>
@@ -370,14 +414,31 @@ function KdsApp() {
           })}
         </div>
       )}
+
+      {/* Voiding a ticket is destructive: a stray tap must not discard it. */}
+      <ConfirmDialog
+        open={voidTarget !== null}
+        title={`${t('kds.voidTicket')} #${voidTarget?.ticket_number ?? ''}`}
+        confirmLabel={t('app.confirm')}
+        cancelLabel={t('app.cancel')}
+        danger
+        onConfirm={() => {
+          const target = voidTarget;
+          setVoidTarget(null);
+          if (target) void bumpTicket(target, 'void');
+        }}
+        onCancel={() => setVoidTarget(null)}
+      />
     </div>
   );
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <ThemeProvider>
-    <ToasterProvider>
-      <KdsApp />
-    </ToasterProvider>
-  </ThemeProvider>,
+  <ErrorBoundary>
+    <ThemeProvider>
+      <ToasterProvider>
+        <KdsApp />
+      </ToasterProvider>
+    </ThemeProvider>
+  </ErrorBoundary>,
 );

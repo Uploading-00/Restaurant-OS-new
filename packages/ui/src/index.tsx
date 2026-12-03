@@ -149,6 +149,12 @@ export function Dialog({ open, onClose, title, children, wide }: {
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Screens pass inline lambdas for onClose; keeping it in a ref lets the
+  // effect depend on `open` alone. Re-running on every render (identity
+  // changes each time) would refocus the first control after every keystroke
+  // and reset the scroll lock.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -170,7 +176,7 @@ export function Dialog({ open, onClose, title, children, wide }: {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -192,7 +198,7 @@ export function Dialog({ open, onClose, title, children, wide }: {
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // Rendered in a portal: a transformed/animated ancestor (e.g. .ros-anim-in)
   // becomes the containing block for position:fixed, which clipped dialogs.

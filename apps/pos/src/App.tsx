@@ -58,7 +58,12 @@ function PosInner() {
         if (event.event === 'subscriptions') return;
         window.dispatchEvent(new CustomEvent('ros-refresh'));
       },
-      (connected) => setWsConnected(connected),
+      (connected) => {
+        setWsConnected(connected);
+        // State fetched while offline is stale: when the socket comes back,
+        // screens listening on ros-refresh reload from REST (spec 7).
+        if (connected) window.dispatchEvent(new CustomEvent('ros-refresh'));
+      },
     );
     return () => api.disconnectWs();
   }, [session]);

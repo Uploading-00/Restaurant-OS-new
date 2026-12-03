@@ -2,7 +2,7 @@
  * Roles & permissions matrix (roles.view / roles.manage).
  * Roles remain configurable — seeded ones cannot be renamed or deleted.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import { Badge, Button, Card, Dialog, Field, Input, useToast } from '@ros/ui';
@@ -32,6 +32,12 @@ export function RolesScreen({ onChanged }: { onChanged: () => void }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [newRole, setNewRole] = useState({ name: '', description: '' });
 
+  // Read the selection through a ref: `selected` captured by the useCallback
+  // closure was frozen at null, so saving a role's permissions never
+  // refreshed the selected role or its draft.
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+
   const load = useCallback(async () => {
     try {
       const [r, p] = await Promise.all([
@@ -40,8 +46,9 @@ export function RolesScreen({ onChanged }: { onChanged: () => void }) {
       ]);
       setRoles(r.items);
       setPermissions(p.items);
-      if (selected) {
-        const fresh = r.items.find((x) => x.id === selected.id);
+      const current = selectedRef.current;
+      if (current) {
+        const fresh = r.items.find((x) => x.id === current.id);
         if (fresh) {
           setSelected(fresh);
           setDraft(new Set(fresh.permissions));
@@ -50,8 +57,7 @@ export function RolesScreen({ onChanged }: { onChanged: () => void }) {
     } catch (e) {
       toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [t, toast]);
 
   useEffect(() => {
     void load();

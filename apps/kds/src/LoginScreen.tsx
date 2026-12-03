@@ -46,7 +46,11 @@ export function LoginScreen({ onLoggedIn, healthCheck }: Props) {
         setError(
           e.code === 'FORBIDDEN'
             ? t('login.devicePending')
-            : t('login.invalid'),
+            : // status 0 = NETWORK_ERROR/TIMEOUT: the server was never
+              // reached — reporting "invalid credentials" would be a lie.
+              e.status === 0
+              ? t('errors.network')
+              : t('login.invalid'),
         );
       } else {
         setError(t('errors.network'));
@@ -103,6 +107,7 @@ export function LoginScreen({ onLoggedIn, healthCheck }: Props) {
         ) : (
           <Field label={t('login.pin')}>
             <Input
+              type="password"
               inputMode="numeric"
               maxLength={6}
               value={pin}

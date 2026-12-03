@@ -70,6 +70,26 @@ export class ApiClient {
   /** App type used when self-registering a device ('pos' | 'admin' | ...). */
   private appType = 'pos';
 
+  constructor() {
+    // Multi-tab: when another tab rotates the tokens (login/logout/refresh),
+    // adopt the new values from storage instead of retrying with a revoked
+    // refresh token — which would read as "session lost" on this tab.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (!e.key?.startsWith(STORAGE_PREFIX)) return;
+        if (e.key === `${STORAGE_PREFIX}access`) this.accessToken = e.newValue;
+        if (e.key === `${STORAGE_PREFIX}refresh`) this.refreshToken = e.newValue;
+        if (e.key === `${STORAGE_PREFIX}access_expires`) {
+          this.accessExpiresAt = Number(e.newValue ?? 0);
+        }
+        if (e.newValue === null && e.key === `${STORAGE_PREFIX}refresh`) {
+          // Another tab logged out: drop the session here too.
+          this.notifyAuthLost();
+        }
+      });
+    }
+  }
+
   /**
    * Notified when a session can no longer be refreshed. Apps use it to clear
    * their in-memory session instead of leaving a dead shell on screen.
@@ -269,6 +289,11 @@ export class ApiClient {
         await this.refreshTokens();
         result = await this.rawRequest<T>(method, path, body, requestId);
       } catch (e) {
+        // A transient failure (network drop, timeout, gateway 5xx) must not
+        // destroy a valid session: only a server auth rejection does.
+        const transient =
+          e instanceof ApiClientError && (e.status === 0 || e.status >= 500);
+        if (transient) throw e;
         this.notifyAuthLost();
         if (e instanceof ApiClientError) throw e;
         throw new ApiClientError(
@@ -325,8 +350,15 @@ export class ApiClient {
 
     let resp = await fetchFile();
     if (resp.status === 401 && this.refreshToken) {
-      await this.refreshTokens();
-      resp = await fetchFile();
+      try {
+        await this.refreshTokens();
+        resp = await fetchFile();
+      } catch (e) {
+        // Auth rejection clears the session; a transient error keeps it.
+        const authRejected = e instanceof ApiClientError && e.status !== 0 && e.status < 500;
+        if (authRejected) this.notifyAuthLost();
+        throw e;
+      }
     }
     if (!resp.ok) {
       let message = 'download failed';
@@ -363,10 +395,11 @@ export class ApiClient {
   // Auth helpers
   // ------------------------------------------------------------------
 
-  /** Reachability check before login (spec 2.3). */
+  /** Reachability check before login (spec 2.3). Bounded by the request
+   *  timeout so an unreachable LAN IP cannot hang the login screen. */
   async health(): Promise<Health | null> {
     try {
-      const resp = await fetch(`${this.serverUrl}/api/v1/system/health`);
+      const resp = await this.fetchWithTimeout(`${this.serverUrl}/api/v1/system/health`, {});
       if (!resp.ok) return null;
       const json = (await resp.json()) as ApiEnvelope<Health>;
       return json.success === true && json.data.database === true ? json.data : null;
@@ -520,7 +553,14 @@ export class ApiClient {
       if (this.refreshToken && !this.hasFreshAccessToken()) {
         try {
           await this.refreshTokens();
-        } catch {
+        } catch (e) {
+          // The refresh token itself was rejected → the session is gone:
+          // stop the loop instead of retrying forever with no tokens.
+          const authRejected = e instanceof ApiClientError && e.status !== 0 && e.status < 500;
+          if (authRejected) {
+            this.notifyAuthLost();
+            return;
+          }
           this.scheduleReconnect();
           return;
         }
