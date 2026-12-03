@@ -91,6 +91,11 @@ jobs:
 
   e2e:
     name: Browser E2E (Playwright · chromium)
+    needs: server
+    # After `server` completes, its rust-cache (saved with the same job key
+    # family) makes the spawned `cargo run` an incremental build; starting
+    # this job in parallel forced a cold 5-minute build that starved the Vite
+    # dev servers past their 120s readiness window.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The failure-evidence step pushes the digest to the ci-evidence branch.
