@@ -3,12 +3,20 @@
 ## Connecting
 
 ```
-GET /api/v1/ws?token=<access JWT>
+GET /api/v1/ws
 ```
 
-Browser WebSocket clients cannot set headers, so the access token travels in
-the `token` query parameter. The server validates the token and the session
-(revocation-aware), then announces the channels the subscriber is authorized
+Authentication happens on the socket's **first frame** (query-string tokens
+leak into proxies, browser history and access logs):
+
+```json
+{ "action": "auth", "token": "<access JWT>" }
+```
+
+The socket must authenticate within 10 seconds. The server validates the
+token and the session (revocation-aware) — a rejected socket receives an
+error frame with `error.code = "UNAUTHORIZED"` and is closed. Once
+authenticated, the server announces the channels the subscriber is authorized
 to receive:
 
 ```json
@@ -21,6 +29,10 @@ to receive:
   "data": { "channels": ["orders.created", "orders.updated", "..."] }
 }
 ```
+
+Sessions are re-validated every 60 seconds: a socket whose session is
+revoked, expired, or whose user was deactivated is closed by the server
+instead of living until the TCP connection dies.
 
 ## Event envelope (spec 7.2)
 

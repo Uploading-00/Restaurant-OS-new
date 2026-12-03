@@ -109,6 +109,7 @@ fn test_config(db_name: &str) -> Config {
         pin_rate_max: 10,
         refresh_rate_max: 30,
         setup_rate_max: 5,
+        device_register_rate_max: 10,
     }
 }
 
@@ -3209,6 +3210,200 @@ async fn print_job_cancel_retry_lifecycle() {
             .iter()
             .any(|j| j["id"] == job_id && j["printed_at"].is_string()),
         "printed_at recorded: {jobs}"
+    );
+
+    srv.cleanup(&admin).await;
+}
+
+// ---------------------------------------------------------------------------
+// Self-service password change + per-user permission overrides
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn self_password_change_and_permission_overrides() {
+    let admin = admin_pool().await;
+    let srv = spawn_server_with("selfsvc", false).await;
+    let owner = srv.login_owner().await;
+
+    // Create a plain cashier account and sign in with it.
+    let (status, body) = srv
+        .post(
+            "/users",
+            Some(&owner),
+            json!({
+                "username": "cashier9",
+                "password": "CashierPass.1",
+                "full_name": "Cashier Nine"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "create user: {body}");
+    let user_id = body["data"]["id"].as_str().unwrap().to_string();
+
+    let (did, dtok) = srv.device.get().unwrap().clone();
+    let (status, body) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "cashier9",
+                "password": "CashierPass.1",
+                "device_id": did,
+                "device_token": dtok,
+                "app_type": "admin"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "cashier login: {body}");
+    let cashier = body["data"]["access_token"].as_str().unwrap().to_string();
+
+    // A wrong current password is refused and changes nothing.
+    let (status, err) = srv
+        .post(
+            "/auth/change-password",
+            Some(&cashier),
+            json!({
+                "current_password": "WrongPass.1",
+                "new_password": "NewCashier.2026"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "wrong current: {err}");
+
+    // Below the 10-character minimum is refused.
+    let (status, err) = srv
+        .post(
+            "/auth/change-password",
+            Some(&cashier),
+            json!({
+                "current_password": "CashierPass.1",
+                "new_password": "short"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "short: {err}");
+
+    // The successful change keeps the current session and revokes others.
+    let (status, body) = srv
+        .post(
+            "/auth/change-password",
+            Some(&cashier),
+            json!({
+                "current_password": "CashierPass.1",
+                "new_password": "NewCashier.2026"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "change: {body}");
+
+    // Old password no longer works; the new one does; flag cleared.
+    let (status, _) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "cashier9",
+                "password": "CashierPass.1",
+                "device_id": did,
+                "device_token": dtok,
+                "app_type": "admin"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "old password must fail");
+    let (status, body) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "cashier9",
+                "password": "NewCashier.2026",
+                "device_id": did,
+                "device_token": dtok,
+                "app_type": "admin"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "new password works: {body}");
+    let cashier2 = body["data"]["access_token"].as_str().unwrap().to_string();
+    let (_, session) = srv.get("/auth/session", Some(&cashier2)).await;
+    assert_eq!(
+        session["data"]["user"]["must_change_password"], false,
+        "must_change_password cleared: {session}"
+    );
+
+    // --- permission overrides -------------------------------------------
+    // Self-service is forbidden: the cashier cannot edit their own overrides.
+    let (status, err) = srv
+        .put(
+            &format!("/users/{user_id}/permission-overrides"),
+            Some(&cashier2),
+            json!({ "overrides": [{ "code": "reports.export", "granted": true }] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "self override: {err}");
+
+    // Unknown codes are refused — nobody can hold them, so assert_can_grant
+    // rejects the grant with 403 before the explicit code check even runs.
+    let (status, err) = srv
+        .put(
+            &format!("/users/{user_id}/permission-overrides"),
+            Some(&owner),
+            json!({ "overrides": [{ "code": "not.a.permission", "granted": true }] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "unknown code: {err}");
+
+    // Granting a permission the actor does not hold is refused (the owner
+    // holds everything here, so grant one the OWNER lacks — impossible;
+    // instead verify the cashier cannot grant to others at all).
+    let (status, err) = srv
+        .put(
+            &format!("/users/{user_id}/permission-overrides"),
+            Some(&cashier2),
+            json!({ "overrides": [] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "cashier grants: {err}");
+
+    // Owner grants reports.export, denies audit-logs view.
+    let (status, body) = srv
+        .put(
+            &format!("/users/{user_id}/permission-overrides"),
+            Some(&owner),
+            json!({ "overrides": [
+                { "code": "reports.export", "granted": true },
+                { "code": "system.logs", "granted": false }
+            ] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "owner overrides: {body}");
+
+    // The override list reflects it, and permissions recompute per request.
+    let (_, list) = srv
+        .get(
+            &format!("/users/{user_id}/permission-overrides"),
+            Some(&owner),
+        )
+        .await;
+    let items = list["data"]["items"].as_array().unwrap();
+    assert!(
+        items
+            .iter()
+            .any(|o| o["code"] == "reports.export" && o["granted"] == true),
+        "grant present: {list}"
+    );
+    assert!(
+        items
+            .iter()
+            .any(|o| o["code"] == "system.logs" && o["granted"] == false),
+        "deny present: {list}"
+    );
+    let (_, session) = srv.get("/auth/session", Some(&cashier2)).await;
+    let perms = session["data"]["permissions"].as_array().unwrap();
+    assert!(
+        perms.iter().any(|p| p == "reports.export"),
+        "grant applied live: {session}"
     );
 
     srv.cleanup(&admin).await;

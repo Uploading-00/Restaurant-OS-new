@@ -31,6 +31,7 @@ pub enum AuthBucket {
     Pin,
     Refresh,
     Setup,
+    DeviceRegister,
     General,
 }
 
@@ -46,6 +47,10 @@ impl AuthBucket {
             // Only the write path is bucketed as Setup; GET /setup/status is
             // a public read that shares the general per-IP budget.
             AuthBucket::Setup
+        } else if path.ends_with("/devices/register") {
+            // Open endpoint that creates rows: its own tight budget stops
+            // pending-device spam without touching the login budgets.
+            AuthBucket::DeviceRegister
         } else {
             AuthBucket::General
         }
@@ -57,6 +62,7 @@ impl AuthBucket {
             AuthBucket::Pin => limits.pin,
             AuthBucket::Refresh => limits.refresh,
             AuthBucket::Setup => limits.setup,
+            AuthBucket::DeviceRegister => limits.device_register,
             AuthBucket::General => limits.per_ip,
         }
     }
@@ -71,6 +77,7 @@ pub struct RateLimits {
     pub pin: usize,
     pub refresh: usize,
     pub setup: usize,
+    pub device_register: usize,
 }
 
 impl RateLimits {
@@ -82,6 +89,7 @@ impl RateLimits {
             pin: config.pin_rate_max.max(1),
             refresh: config.refresh_rate_max.max(1),
             setup: config.setup_rate_max.max(1),
+            device_register: config.device_register_rate_max.max(1),
         }
     }
 }
@@ -619,6 +627,83 @@ pub fn protected_router() -> Router<AppState> {
         .route("/auth/session", get(session_info))
         .route("/auth/sessions", get(my_sessions))
         .route("/auth/sessions/{id}/revoke", post(revoke_my_session))
+        .route("/auth/change-password", post(change_password))
+}
+
+#[derive(Deserialize)]
+pub struct ChangePasswordBody {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+/// Self-service password change: verifies the current password, enforces the
+/// same 10-character minimum as the wizard, clears must_change_password and
+/// revokes every OTHER session (the current one keeps working).
+async fn change_password(
+    State(state): State<AppState>,
+    RequestId(request_id): RequestId,
+    auth: AuthContext,
+    Json(body): Json<ChangePasswordBody>,
+) -> ApiResult<Response> {
+    if body.new_password.chars().count() < 10 {
+        return Err(ApiError::Validation(
+            "new password must be at least 10 characters".into(),
+        ));
+    }
+
+    let (hash,): (Option<String>,) =
+        sqlx::query_as("SELECT password_hash FROM users WHERE id = $1 AND deleted_at IS NULL")
+            .bind(auth.user_id)
+            .fetch_one(&state.pool)
+            .await
+            .map_err(ApiError::from)?;
+
+    let Some(hash) = hash else {
+        return Err(ApiError::Unprocessable(
+            "this account signs in with a PIN only".into(),
+        ));
+    };
+    if !service::verify_secret(&body.current_password, &hash) {
+        return Err(ApiError::Unauthorized);
+    }
+
+    let new_hash = service::hash_secret(&body.new_password)?;
+    let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
+    sqlx::query(
+        "UPDATE users SET password_hash = $2, must_change_password = FALSE, updated_at = now() WHERE id = $1",
+    )
+    .bind(auth.user_id)
+    .bind(&new_hash)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::from)?;
+    sqlx::query(
+        "UPDATE sessions SET revoked_at = now(), revoked_reason = 'password changed' WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL",
+    )
+    .bind(auth.user_id)
+    .bind(auth.session_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(ApiError::from)?;
+    tx.commit().await.map_err(ApiError::from)?;
+
+    let actor = AuditActor {
+        user_id: Some(auth.user_id),
+        username: Some(auth.username.clone()),
+        ip: None,
+    };
+    record(
+        &state.pool,
+        request_id,
+        &actor,
+        "auth.password_changed",
+        "user",
+        Some(auth.user_id),
+        json!({ "self_service": true }),
+    )
+    .await?;
+
+    Ok(ok(&request_id.to_string(), json!({ "changed": true })))
 }
 
 #[cfg(test)]
@@ -635,6 +720,7 @@ mod tests {
             pin: 2,
             refresh: 5,
             setup: 1,
+            device_register: 3,
         }
     }
 

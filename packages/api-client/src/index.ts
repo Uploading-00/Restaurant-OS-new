@@ -516,11 +516,14 @@ export class ApiClient {
     const token = this.accessToken;
     if (!token || !this.serverUrl) return;
 
-    const wsUrl = `${this.serverUrl.replace(/^http/, 'ws')}/api/v1/ws?token=${encodeURIComponent(token)}`;
+    // No token in the URL: query strings leak into proxies, history and logs.
+    // The access token is sent as the socket's first frame instead.
+    const wsUrl = `${this.serverUrl.replace(/^http/, 'ws')}/api/v1/ws`;
     const ws = new WebSocket(wsUrl);
     this.ws = ws;
 
     ws.onopen = () => {
+      ws.send(JSON.stringify({ action: 'auth', token }));
       this.reconnectAttempts = 0;
       this.setWsStatus(true);
     };

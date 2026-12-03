@@ -84,6 +84,7 @@ pub struct Config {
     pub pin_rate_max: usize,
     pub refresh_rate_max: usize,
     pub setup_rate_max: usize,
+    pub device_register_rate_max: usize,
 }
 
 /// Boolean environment flag: `1`/`true`/`yes` enable, anything else disables.
@@ -303,6 +304,7 @@ impl Config {
             pin_rate_max: usize_env("ROS_PIN_RATE_MAX", 10),
             refresh_rate_max: usize_env("ROS_REFRESH_RATE_MAX", 30),
             setup_rate_max: usize_env("ROS_SETUP_RATE_MAX", 5),
+            device_register_rate_max: usize_env("ROS_DEVICE_REGISTER_RATE_MAX", 10),
         })
     }
 }

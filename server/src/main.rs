@@ -108,6 +108,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(ros_server::backup::scheduler_loop(state.clone()));
     tracing::info!("backup scheduler started (interval is configured in the database)");
 
+    // Keep the sessions table bounded (expired/revoked rows past the audit
+    // window are deleted every 6 hours; recent rows stay for auditing).
+    tokio::spawn(ros_server::system::session_prune_loop(state.clone()));
+    tracing::info!("session prune loop started");
+
     let app = ros_server::build_router(state);
 
     match tls_material {

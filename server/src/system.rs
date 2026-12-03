@@ -2,12 +2,12 @@
 //! before login), basic metrics, and the WebSocket event channel (spec 7).
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
+use axum::extract::State;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
+use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::StreamExt;
-use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -199,36 +199,13 @@ async fn metrics(
 // WebSocket (spec 7): authorized notification channel
 // ---------------------------------------------------------------------------
 
-#[derive(Deserialize)]
-struct WsQuery {
-    #[serde(default)]
-    token: Option<String>,
-}
-
 async fn ws_route(
     State(state): State<AppState>,
     ws: WebSocketUpgrade,
-    Query(q): Query<WsQuery>,
 ) -> Result<Response, ApiError> {
-    // Browser WebSocket clients cannot set Authorization headers; the token
-    // arrives in the `token` query parameter (documented in docs/WEBSOCKET.md).
-    let token = q.token.ok_or(ApiError::Unauthorized)?;
-
-    let claims = service::decode_access_token(&state.config, &token)?;
-    // Session liveness check (revocation-aware).
-    let alive: Option<(Uuid,)> = sqlx::query_as(
-        "SELECT id FROM sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()",
-    )
-    .bind(claims.sid)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(ApiError::from)?;
-    if alive.is_none() {
-        return Err(ApiError::Unauthorized);
-    }
-    let permissions = crate::rbac::middleware::load_permissions(&state.pool, claims.sub).await?;
-
-    Ok(ws.on_upgrade(move |socket| ws_connection(state, socket, claims.sid, permissions)))
+    // Authentication happens on the first frame (see ws_connection): a token
+    // in the query string leaks into proxies, browser history and server logs.
+    Ok(ws.on_upgrade(move |socket| ws_connection(state, socket)))
 }
 
 /// Which channels this connection may receive, derived from permissions.
@@ -240,13 +217,78 @@ fn allowed_channels(permissions: &std::collections::HashSet<String>) -> Vec<Stri
         .collect()
 }
 
-async fn ws_connection(
-    state: AppState,
-    socket: WebSocket,
-    session_id: Uuid,
-    permissions: std::collections::HashSet<String>,
-) {
+/// Authenticate the first frame of a socket: `{"action":"auth","token":JWT}`.
+/// A socket that says nothing valid within 10 seconds is closed unopened.
+async fn ws_authenticate(
+    state: &AppState,
+    receiver: &mut SplitStream<WebSocket>,
+    sender: &mut SplitSink<WebSocket, Message>,
+) -> Option<(Uuid, std::collections::HashSet<String>)> {
+    let first = tokio::time::timeout(std::time::Duration::from_secs(10), receiver.next()).await;
+    let token = match first {
+        Ok(Some(Ok(Message::Text(text)))) => serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .filter(|v| v.get("action").and_then(|a| a.as_str()) == Some("auth"))
+            .and_then(|v| v.get("token").and_then(|t| t.as_str()).map(String::from)),
+        _ => None,
+    };
+    let Some(token) = token else {
+        reject_ws(sender).await;
+        return None;
+    };
+
+    let claims = match service::decode_access_token(&state.config, &token) {
+        Ok(claims) => claims,
+        Err(_) => {
+            reject_ws(sender).await;
+            return None;
+        }
+    };
+    // Session liveness check (revocation-aware).
+    let alive: Option<(Uuid,)> = sqlx::query_as(
+        "SELECT id FROM sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()",
+    )
+    .bind(claims.sid)
+    .fetch_optional(&state.pool)
+    .await
+    .ok()
+    .flatten();
+    if alive.is_none() {
+        reject_ws(sender).await;
+        return None;
+    }
+    let permissions = match crate::rbac::middleware::load_permissions(&state.pool, claims.sub).await
+    {
+        Ok(p) => p,
+        Err(_) => {
+            reject_ws(sender).await;
+            return None;
+        }
+    };
+    Some((claims.sid, permissions))
+}
+
+/// Tell the client why it is being dropped, then close.
+async fn reject_ws(sender: &mut SplitSink<WebSocket, Message>) {
+    let _ = sender
+        .send(Message::Text(
+            json!({
+                "success": false,
+                "error": { "code": "UNAUTHORIZED", "message": "authentication required" }
+            })
+            .to_string()
+            .into(),
+        ))
+        .await;
+    let _ = sender.send(Message::Close(None)).await;
+}
+
+async fn ws_connection(state: AppState, socket: WebSocket) {
     let (mut sender, mut receiver) = socket.split();
+    let Some((session_id, permissions)) = ws_authenticate(&state, &mut receiver, &mut sender).await
+    else {
+        return;
+    };
     let mut rx = state.hub.subscribe();
     let allowed = allowed_channels(&permissions);
 
@@ -330,11 +372,36 @@ async fn ws_connection(
 }
 
 /// Public routes: health (pre-login LAN reachability) and the WebSocket
-/// channel (token comes via query param — cannot use the header middleware).
+/// channel (authentication happens on the first frame — see ws_connection).
 pub fn open_router() -> Router<AppState> {
     Router::new()
         .route("/system/health", get(health))
         .route("/ws", get(ws_route))
+}
+
+/// Bound the sessions table: rows that can never authenticate again and are
+/// past the audit window are deleted. Recent (≤7 days) revoked/expired rows
+/// stay queryable for auditing.
+pub async fn session_prune_loop(state: AppState) {
+    let mut interval = tokio::time::interval(std::time::Duration::from_secs(6 * 3600));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    interval.tick().await; // first tick fires immediately — prune on boot too
+    loop {
+        match sqlx::query(
+            "DELETE FROM sessions WHERE expires_at < now() - interval '7 days' \
+             OR (revoked_at IS NOT NULL AND revoked_at < now() - interval '7 days')",
+        )
+        .execute(&state.pool)
+        .await
+        {
+            Ok(result) if result.rows_affected() > 0 => {
+                tracing::info!(pruned = result.rows_affected(), "expired sessions pruned");
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!(error = %e, "session prune failed"),
+        }
+        interval.tick().await;
+    }
 }
 
 /// Protected routes (behind auth middleware).
