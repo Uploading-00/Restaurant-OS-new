@@ -146,6 +146,9 @@ jobs:
             e2e/test-results/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Summarize E2E failures (public step summary)
+        if: failure()
+        run: node scripts/e2e-summary.mjs
 
   security-audit:
     name: Security audit (cargo · npm)
