@@ -101,6 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config: Arc::new(config),
         started_at,
         version: ros_server::VERSION,
+        auth_rate: std::sync::Arc::default(),
     };
 
     // Phase 9: in-process scheduled backups + retention (still one deployable).

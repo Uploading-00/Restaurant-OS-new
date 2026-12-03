@@ -179,6 +179,7 @@ async fn spawn_server_with(db_name: &str, setup_wizard: bool) -> TestServer {
         config: Arc::new(config),
         started_at: std::time::Instant::now(),
         version: ros_server::VERSION,
+        auth_rate: std::sync::Arc::default(),
     };
 
     let app = ros_server::build_router(state);
@@ -3173,7 +3174,26 @@ async fn print_job_cancel_retry_lifecycle() {
         .await;
     assert_eq!(status, StatusCode::CONFLICT);
 
-    // The agent path can mark it printed and the row records when.
+    // The agent path can mark it printed and the row records when. Under the
+    // ROS-PRINT-001 lease contract the worker must claim the job first: a
+    // freshly retried row is 'pending' with no claim holder, so marking it
+    // directly is a 409 by design.
+    let (status, claimed) = srv
+        .post(
+            "/print/jobs/claim",
+            Some(&owner),
+            json!({ "worker": "test-agent" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "claim: {claimed}");
+    assert!(
+        claimed["data"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|j| j["id"] == job_id),
+        "re-queued job must be claimable: {claimed}"
+    );
     let (status, _) = srv
         .post(
             &format!("/print/jobs/{job_id}/mark"),

@@ -5,7 +5,9 @@
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serializer};
 
-/// Serde helper: serialize Decimal as string; accept string or number on input.
+/// Serde helper: serialize Decimal as string; accept only strings on input.
+/// JSON numbers go through f64 and silently lose precision past ~15-17
+/// significant digits, so they are rejected (financial-integrity skill).
 pub mod decimal_string {
     use super::*;
 
@@ -17,13 +19,10 @@ pub mod decimal_string {
         let v = serde_json::Value::deserialize(d)?;
         match v {
             serde_json::Value::String(s) => s.parse::<Decimal>().map_err(serde::de::Error::custom),
-            serde_json::Value::Number(n) => n
-                .to_string()
-                .parse::<Decimal>()
-                .map_err(serde::de::Error::custom),
-            _ => Err(serde::de::Error::custom(
-                "expected numeric string or number",
+            serde_json::Value::Number(_) => Err(serde::de::Error::custom(
+                "money amounts must be JSON strings to preserve exact precision (send \"12.50\", not 12.50)",
             )),
+            _ => Err(serde::de::Error::custom("expected numeric string")),
         }
     }
 }
@@ -47,14 +46,10 @@ pub mod decimal_string_opt {
                 .parse::<Decimal>()
                 .map(Some)
                 .map_err(serde::de::Error::custom),
-            serde_json::Value::Number(n) => n
-                .to_string()
-                .parse::<Decimal>()
-                .map(Some)
-                .map_err(serde::de::Error::custom),
-            _ => Err(serde::de::Error::custom(
-                "expected numeric string or number",
+            serde_json::Value::Number(_) => Err(serde::de::Error::custom(
+                "money amounts must be JSON strings to preserve exact precision (send \"12.50\", not 12.50)",
             )),
+            _ => Err(serde::de::Error::custom("expected numeric string")),
         }
     }
 }
@@ -98,5 +93,31 @@ mod tests {
         assert_eq!(json, r#"{"amount":"123.45"}"#);
         let back: M = serde_json::from_str(&json).unwrap();
         assert_eq!(back.amount, Decimal::new(12345, 2));
+    }
+
+    #[test]
+    fn rejects_json_numbers() {
+        #[derive(Deserialize)]
+        struct M {
+            #[serde(with = "decimal_string")]
+            amount: Decimal,
+        }
+        // A JSON number would be parsed as f64 and can silently lose
+        // precision; the deserializer must refuse it.
+        assert!(serde_json::from_str::<M>(r#"{"amount":123.45}"#).is_err());
+        let ok: M = serde_json::from_str(r#"{"amount":"123.45"}"#).unwrap();
+        assert_eq!(ok.amount.to_string(), "123.45");
+    }
+
+    #[test]
+    fn optional_accepts_null_rejects_numbers() {
+        #[derive(Deserialize)]
+        struct M {
+            #[serde(with = "decimal_string_opt", default)]
+            amount: Option<Decimal>,
+        }
+        let m: M = serde_json::from_str(r#"{"amount":null}"#).unwrap();
+        assert_eq!(m.amount, None);
+        assert!(serde_json::from_str::<M>(r#"{"amount":1.5}"#).is_err());
     }
 }

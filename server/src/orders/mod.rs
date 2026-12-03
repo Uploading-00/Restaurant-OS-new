@@ -1371,6 +1371,17 @@ async fn merge_order(
     let settings = service::load_settings(&state.pool).await?;
     let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
 
+    // Lock both orders in a deterministic (id) order first: fetching headers
+    // in handler-argument order locks target-then-source in one direction and
+    // source-then-target in the opposite one, deadlocking concurrent reverse
+    // merges.
+    let _lock_order: Vec<(Uuid,)> =
+        sqlx::query_as("SELECT id FROM orders WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+            .bind(vec![order_id, body.source_order_id])
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(ApiError::from)?;
+
     let target = service::fetch_order_header_conn(&mut tx, order_id).await?;
     let source = service::fetch_order_header_conn(&mut tx, body.source_order_id).await?;
 
@@ -1595,6 +1606,16 @@ async fn add_note(
     auth.require("orders.edit")?;
     if body.note.trim().is_empty() {
         return Err(ApiError::Validation("note is empty".into()));
+    }
+    // Verify the order exists so a bad id surfaces as 404, not as a raw FK
+    // violation mapped to the generic 409 constraint error.
+    let exists: Option<(Uuid,)> = sqlx::query_as("SELECT id FROM orders WHERE id = $1")
+        .bind(order_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(ApiError::from)?;
+    if exists.is_none() {
+        return Err(ApiError::NotFound("order not found".into()));
     }
     sqlx::query("INSERT INTO order_notes (order_id, note, created_by) VALUES ($1, $2, $3)")
         .bind(order_id)

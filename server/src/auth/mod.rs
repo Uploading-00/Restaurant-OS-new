@@ -11,7 +11,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
-use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Instant;
 use uuid::Uuid;
@@ -43,7 +42,9 @@ impl AuthBucket {
             AuthBucket::Pin
         } else if path.ends_with("/auth/refresh") {
             AuthBucket::Refresh
-        } else if path.contains("/setup/") {
+        } else if path.ends_with("/setup/initialize") {
+            // Only the write path is bucketed as Setup; GET /setup/status is
+            // a public read that shares the general per-IP budget.
             AuthBucket::Setup
         } else {
             AuthBucket::General
@@ -107,9 +108,6 @@ pub async fn auth_rate_limit_mw(
     req: Request,
     next: Next,
 ) -> Response {
-    static WINDOWS: std::sync::OnceLock<tokio::sync::Mutex<HashMap<IpAddr, Vec<Instant>>>> =
-        std::sync::OnceLock::new();
-    let windows = WINDOWS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()));
     let limits = RateLimits::from_config(&state.config);
     let bucket = AuthBucket::for_path(req.uri().path());
     let ip = req
@@ -118,18 +116,39 @@ pub async fn auth_rate_limit_mw(
         .map(|c| c.0.ip());
 
     if let Some(ip) = ip {
-        let mut map = windows.lock().await;
         let now = Instant::now();
         let window = std::time::Duration::from_secs(limits.window_secs);
-        // Drop every entry that has fully expired so the map cannot grow
-        // without bound over the process lifetime.
+
+        // Layer 1 — the IP's total budget: every authenticated-adjacent
+        // request from this address counts against `per_ip`, regardless of
+        // which bucket it belongs to.
+        {
+            let mut map = state.auth_rate.per_ip.lock().await;
+            map.retain(|_, entries| {
+                entries.retain(|t| now.duration_since(*t) < window);
+                !entries.is_empty()
+            });
+            if !admit(map.entry(ip).or_default(), now, window, limits.per_ip) {
+                return ApiError::RateLimited.into_response();
+            }
+        }
+
+        // Layer 2 — the operation's own budget: buckets are counted
+        // separately so a burst of general traffic cannot exhaust the small
+        // login/setup windows (a refused request already consumed one layer-1
+        // slot, which errs strict — acceptable for a throttle).
+        let key = format!("{bucket:?}:{ip}");
+        let mut map = state.auth_rate.per_bucket.lock().await;
         map.retain(|_, entries| {
             entries.retain(|t| now.duration_since(*t) < window);
             !entries.is_empty()
         });
-        let max = bucket.max(&limits).min(limits.per_ip);
-        let entries = map.entry(ip).or_default();
-        if !admit(entries, now, window, max) {
+        if !admit(
+            map.entry(key).or_default(),
+            now,
+            window,
+            bucket.max(&limits),
+        ) {
             return ApiError::RateLimited.into_response();
         }
     }
@@ -146,12 +165,13 @@ const ACCOUNT_MAX_ATTEMPTS: usize = 10;
 /// Throttle failed login attempts per account and method. This is deliberately
 /// short-lived (five minutes) and never persisted: an attacker can slow one
 /// account down but cannot lock it for the whole restaurant or for hours.
-async fn throttle_account(method: &str, username: &str) -> ApiResult<()> {
-    static WINDOWS: std::sync::OnceLock<tokio::sync::Mutex<HashMap<String, Vec<Instant>>>> =
-        std::sync::OnceLock::new();
-    let windows = WINDOWS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()));
+async fn throttle_account(
+    windows: &crate::state::AuthRateWindows,
+    method: &str,
+    username: &str,
+) -> ApiResult<()> {
     let key = format!("{method}:{}", username.trim().to_lowercase());
-    let mut map = windows.lock().await;
+    let mut map = windows.per_account.lock().await;
     let now = Instant::now();
     let window = std::time::Duration::from_secs(ACCOUNT_WINDOW_SECS);
     map.retain(|_, entries| {
@@ -230,7 +250,7 @@ async fn login(
     Json(body): Json<LoginBody>,
 ) -> ApiResult<Response> {
     let app_type = validated_app_type(body.app_type.as_deref())?;
-    throttle_account("password", &body.username).await?;
+    throttle_account(&state.auth_rate, "password", &body.username).await?;
     issue_pair(
         &state,
         addr.ip(),
@@ -252,7 +272,7 @@ async fn pin_login(
     Json(body): Json<PinLoginBody>,
 ) -> ApiResult<Response> {
     let app_type = validated_app_type(body.app_type.as_deref())?;
-    throttle_account("pin", &body.username).await?;
+    throttle_account(&state.auth_rate, "pin", &body.username).await?;
     issue_pair(
         &state,
         addr.ip(),
@@ -455,13 +475,6 @@ async fn session_info(
     auth: AuthContext,
 ) -> ApiResult<Response> {
     let user = rbac_user_profile(&state.pool, auth.user_id).await?;
-    let session: Option<(chrono::DateTime<chrono::Utc>, Option<Uuid>)> =
-        sqlx::query_as("SELECT expires_at, device_id FROM sessions WHERE id = $1")
-            .bind(auth.session_id)
-            .fetch_optional(&state.pool)
-            .await
-            .map_err(ApiError::from)?;
-    let _ = session;
     Ok(ok(
         &request_id.to_string(),
         json!({

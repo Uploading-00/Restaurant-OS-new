@@ -342,6 +342,15 @@ pub async fn verify_password_login(
                 inactive: false,
             });
         }
+        // Lock expired: clear the counter, otherwise the next single mistake
+        // re-locks the account immediately (same rule as the PIN path).
+        sqlx::query(
+            "UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = $1",
+        )
+        .bind(user_id)
+        .execute(pool)
+        .await
+        .map_err(ApiError::from)?;
     }
 
     let ok = hash

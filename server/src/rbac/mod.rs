@@ -196,9 +196,9 @@ async fn create_user(
             "username must be 3+ chars of [a-zA-Z0-9._-]".into(),
         ));
     }
-    if body.password.len() < 8 {
+    if body.password.chars().count() < 10 {
         return Err(ApiError::Validation(
-            "password must be at least 8 characters".into(),
+            "password must be at least 10 characters".into(),
         ));
     }
     if let Some(pin) = &body.pin {
@@ -275,9 +275,9 @@ async fn update_user(
         validate_pin(pin)?;
     }
     if let Some(password) = &body.password {
-        if password.len() < 8 {
+        if password.chars().count() < 10 {
             return Err(ApiError::Validation(
-                "password must be at least 8 characters".into(),
+                "password must be at least 10 characters".into(),
             ));
         }
     }
@@ -304,8 +304,11 @@ async fn update_user(
     }
 
     // Resetting another account's password is an account-takeover primitive:
-    // an Owner account may only be reset by another Owner (F-26).
-    if body.password.is_some() && user_id != auth.user_id {
+    // an Owner account may only be reset by another Owner (F-26). Setting or
+    // clearing a PIN is equivalent — pin-login accepts the PIN alone.
+    let credential_change =
+        body.password.is_some() || body.pin.is_some() || body.pin_clear == Some(true);
+    if credential_change && user_id != auth.user_id {
         let (target_is_owner,): (i64,) = sqlx::query_as(
             r#"
             SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
@@ -329,7 +332,7 @@ async fn update_user(
             .map_err(ApiError::from)?;
             if actor_is_owner == 0 {
                 return Err(ApiError::Forbidden(
-                    "only an Owner may reset another Owner's password".into(),
+                    "only an Owner may reset another Owner's password or PIN".into(),
                 ));
             }
         }
@@ -375,6 +378,8 @@ async fn update_user(
         .map_err(ApiError::from)?;
     }
 
+    // A PIN is a full login credential (pin-login); changing it revokes the
+    // target's live sessions, exactly like a password change does above.
     if let Some(pin) = &body.pin {
         let hash = service::hash_secret(pin)?;
         sqlx::query("UPDATE users SET pin_hash = $2 WHERE id = $1")
@@ -383,12 +388,26 @@ async fn update_user(
             .execute(&mut *tx)
             .await
             .map_err(ApiError::from)?;
+        sqlx::query(
+            "UPDATE sessions SET revoked_at = now(), revoked_reason = 'pin changed' WHERE user_id = $1 AND revoked_at IS NULL",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::from)?;
     } else if body.pin_clear == Some(true) {
         sqlx::query("UPDATE users SET pin_hash = NULL WHERE id = $1")
             .bind(user_id)
             .execute(&mut *tx)
             .await
             .map_err(ApiError::from)?;
+        sqlx::query(
+            "UPDATE sessions SET revoked_at = now(), revoked_reason = 'pin removed' WHERE user_id = $1 AND revoked_at IS NULL",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::from)?;
     }
 
     // Deactivation also revokes sessions.

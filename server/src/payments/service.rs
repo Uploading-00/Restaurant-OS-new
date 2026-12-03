@@ -130,10 +130,14 @@ pub async fn record_payment(
     }
 
     // Idempotent insert: duplicate key ⇒ fetch and return the stored payment.
+    // The open-shift lookup takes FOR UPDATE so it serializes against
+    // close_shift's own row lock: a payment either commits before the close
+    // snapshot (and is counted in the variance) or lands shift-less on a
+    // closed shift — it can never straddle both.
     let inserted = sqlx::query_as::<_, (Uuid,)>(
         r#"
         INSERT INTO payments (order_id, payment_method_id, amount, currency, reference, idempotency_key, received_by, shift_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE status = 'open' LIMIT 1))
+        VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE status = 'open' LIMIT 1 FOR UPDATE))
         ON CONFLICT (order_id, idempotency_key) DO NOTHING
         RETURNING id
         "#,

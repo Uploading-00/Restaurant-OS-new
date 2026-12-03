@@ -18,6 +18,24 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub started_at: std::time::Instant,
     pub version: &'static str,
+    /// Auth rate-limit windows (per-IP and per-account buckets). Held on the
+    /// state instead of a process-global static: each server instance owns its
+    /// buckets, and parallel test servers stay isolated from one another.
+    pub auth_rate: Arc<AuthRateWindows>,
+}
+
+/// Sliding-window buckets backing the auth throttle. In-memory by design
+/// (resetting on restart is accepted — docs/OPERATIONS.md).
+#[derive(Default)]
+pub struct AuthRateWindows {
+    /// Layer 1: the address's total budget across all buckets.
+    pub per_ip:
+        tokio::sync::Mutex<std::collections::HashMap<std::net::IpAddr, Vec<std::time::Instant>>>,
+    /// Layer 2: per-(bucket, address) budget — login/pin/refresh/setup are
+    /// counted separately from general traffic.
+    pub per_bucket: tokio::sync::Mutex<std::collections::HashMap<String, Vec<std::time::Instant>>>,
+    /// Failed-login throttle per account and method (never persisted).
+    pub per_account: tokio::sync::Mutex<std::collections::HashMap<String, Vec<std::time::Instant>>>,
 }
 
 tokio::task_local! {

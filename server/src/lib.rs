@@ -136,6 +136,40 @@ pub fn build_router(state: AppState) -> axum::Router {
         .fallback(|| async { crate::error::ApiError::NotFound("unknown API route".into()) })
         .layer(axum::middleware::from_fn(state::request_id_mw))
         .layer(cors)
-        .layer(tower_http::trace::TraceLayer::new_for_http())
+        .layer(
+            tower_http::trace::TraceLayer::new_for_http().make_span_with(
+                |request: &axum::http::Request<axum::body::Body>| {
+                    tracing::info_span!(
+                        "http_request",
+                        method = %request.method(),
+                        uri = %redact_query(request.uri()),
+                        version = ?request.version(),
+                    )
+                },
+            ),
+        )
         .with_state(state)
+}
+
+/// Redact secret query parameters (the WebSocket access token arrives as
+/// `?token=…`) so the request line never lands in the logs with a live JWT.
+fn redact_query(uri: &axum::http::Uri) -> String {
+    let Some(query) = uri.query() else {
+        return uri.path().to_string();
+    };
+    let sanitized: Vec<&str> = query
+        .split('&')
+        .map(|pair| {
+            if pair.starts_with("token=") {
+                "token=[redacted]"
+            } else {
+                pair
+            }
+        })
+        .collect();
+    if sanitized.is_empty() {
+        uri.path().to_string()
+    } else {
+        format!("{}?{}", uri.path(), sanitized.join("&"))
+    }
 }

@@ -266,8 +266,30 @@ async fn ws_connection(
         ))
         .await;
 
+    // Re-validate the session periodically: a socket whose session was
+    // revoked, expired, or whose user was deactivated must stop receiving
+    // events instead of living until the TCP connection dies.
+    let mut session_check = tokio::time::interval(std::time::Duration::from_secs(60));
+    session_check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
     loop {
         tokio::select! {
+            _ = session_check.tick() => {
+                let alive = sqlx::query_as::<_, (Uuid,)>(
+                    "SELECT id FROM sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()",
+                )
+                .bind(session_id)
+                .fetch_optional(&state.pool)
+                .await;
+                match alive {
+                    Ok(Some(_)) => {}
+                    _ => {
+                        tracing::info!(session_id = %session_id, "ws session no longer valid; closing");
+                        let _ = sender.send(Message::Close(None)).await;
+                        break;
+                    }
+                }
+            }
             event = rx.recv() => {
                 match event {
                     Ok(ev) => {

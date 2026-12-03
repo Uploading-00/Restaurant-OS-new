@@ -180,6 +180,18 @@ async fn initialize(
 
     let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
 
+    // Serialize first-run initialization: two parallel wizard submissions must
+    // not both succeed. The advisory lock is held until this transaction ends,
+    // so the second submission sees the first one's committed owner row in the
+    // count below and aborts with a conflict. (pg_advisory_xact_lock returns
+    // void — execute it, never decode it.)
+    const SETUP_LOCK_KEY: i64 = 0x524F_5300_0000_0001; // "ROS" + setup wizard
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(SETUP_LOCK_KEY)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::from)?;
+
     // Re-check inside the transaction: two parallel wizard submissions must
     // not both succeed.
     let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM users WHERE deleted_at IS NULL")
