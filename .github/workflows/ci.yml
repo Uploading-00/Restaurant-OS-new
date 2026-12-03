@@ -140,6 +140,18 @@ jobs:
           key: playwright-${{ runner.os }}-chromium
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
+      - name: Probe vite dev startup (diagnostic)
+        run: |
+          (npm run dev -w @ros/app-pos -- --port 5191 > /tmp/vite-probe.log 2>&1 &)
+          sleep 25
+          curl -sS -m 5 -o /dev/null -w "ipv4 127.0.0.1: %{http_code}\n" http://127.0.0.1:5191 || echo "ipv4: FAILED"
+          curl -sS -m 5 -o /dev/null -w "ipv6 [::1]: %{http_code}\n" "http://[::1]:5191" || echo "ipv6: FAILED"
+          curl -sS -m 5 -o /dev/null -w "localhost: %{http_code}\n" http://localhost:5191 || echo "localhost: FAILED"
+          echo "--- vite process ---"
+          ps aux | grep -E "vite|npm run dev" | grep -v grep | head -5 || true
+          echo "--- vite output ---"
+          head -30 /tmp/vite-probe.log
+
       - name: Run browser E2E suite
         run: |
           npm run e2e 2>&1 | tee /tmp/e2e-run.log
@@ -165,6 +177,7 @@ jobs:
           mkdir -p /tmp/evidence
           cp e2e/.artifacts/results.json /tmp/evidence/ 2>/dev/null || true
           cp /tmp/e2e-run.log /tmp/evidence/e2e-run.log 2>/dev/null || true
+          cp /tmp/vite-probe.log /tmp/evidence/vite-probe.log 2>/dev/null || true
           node scripts/e2e-summary.mjs > /tmp/evidence/digest.md || true
           cp -R e2e/test-results /tmp/evidence/test-results 2>/dev/null || true
           cd /tmp/evidence
