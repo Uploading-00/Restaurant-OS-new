@@ -3,7 +3,7 @@
  * notes, discounts (permission-gated), hold/resume, submit, split, merge,
  * transfer and checkout with idempotent payments (financial-integrity skill).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Category, Invoice, Modifier, Order, OrderItem, OrderStatus, PaymentMethod, Product, TableRow } from '@ros/types';
@@ -25,6 +25,28 @@ const STATUS_TONE: Record<OrderStatus, 'default' | 'warning' | 'primary' | 'succ
   completed: 'success',
   cancelled: 'danger',
 };
+
+/** Memoized menu tile: with ~200 products, parent re-renders (dialogs, cart
+ *  ticks) must not re-render every card. `price` is precomputed; `onPick`
+ *  stays stable via a ref at the call site. */
+const ProductCard = React.memo(function ProductCard({ product, price, disabled, onPick }: {
+  product: Product;
+  price: string;
+  disabled: boolean;
+  onPick: (p: Product) => void;
+}) {
+  return (
+    <button
+      className="ros-card"
+      style={{ cursor: 'pointer', textAlign: 'start', padding: 12 }}
+      disabled={disabled}
+      onClick={() => onPick(product)}
+    >
+      <div style={{ fontWeight: 600 }}>{product.name}</div>
+      <div style={{ color: 'var(--ros-primary)', marginTop: 4 }}>{price}</div>
+    </button>
+  );
+});
 
 export function OrderScreen({ order: initial, onOrderChanged, onBack, permissions }: Props) {
   const { t, i18n } = useTranslation();
@@ -153,7 +175,7 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
   const addItem = (product: Product) => {
     if (busy) return;
     void (async () => {
-      let options: Modifier[] = [];
+      let options: Modifier[];
       try {
         options = (await fetchProductModifiers(product.id)).filter((m) => m.is_active);
       } catch {
@@ -174,6 +196,12 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
     setModProduct(null);
     void postItem(product.id, modifierIds);
   };
+
+  // Stable identity for memoized cards: the latest addItem without breaking
+  // React.memo prop equality across re-renders.
+  const addItemRef = useRef(addItem);
+  addItemRef.current = addItem;
+  const addItemStable = useCallback((p: Product) => addItemRef.current(p), []);
 
   const changeQty = (itemId: string, delta: number) => {
     if (busy) return;
@@ -390,16 +418,13 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
 
         <div className="ros-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
           {filteredProducts.map((p) => (
-            <button
+            <ProductCard
               key={p.id}
-              className="ros-card"
-              style={{ cursor: 'pointer', textAlign: 'start', padding: 12 }}
+              product={p}
+              price={money(p.price)}
               disabled={!editable || busy}
-              onClick={() => void addItem(p)}
-            >
-              <div style={{ fontWeight: 600 }}>{p.name}</div>
-              <div style={{ color: 'var(--ros-primary)', marginTop: 4 }}>{money(p.price)}</div>
-            </button>
+              onPick={addItemStable}
+            />
           ))}
         </div>
 

@@ -13,6 +13,7 @@ export const ar = {
     edit: 'تعديل',
     copy: 'نسخ',
     create: 'إضافة',
+    loadMore: 'تحميل المزيد',
     search: 'بحث',
     none: 'لا يوجد',
     all: 'الكل',

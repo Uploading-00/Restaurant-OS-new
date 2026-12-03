@@ -13,6 +13,7 @@ export const en = {
     edit: 'Edit',
     copy: 'Copy',
     create: 'Create',
+    loadMore: 'Load more',
     search: 'Search',
     none: 'None',
     all: 'All',

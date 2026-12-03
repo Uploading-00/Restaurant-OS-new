@@ -29,7 +29,6 @@ export function InvoicesScreen({ canRefund }: { canRefund: boolean }) {
     } catch (e) {
       setLoadError(e instanceof ApiClientError ? e.message : t('errors.network'));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t]);
 
   useEffect(() => {

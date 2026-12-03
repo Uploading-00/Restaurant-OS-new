@@ -13,6 +13,7 @@ export const fr = {
     edit: 'Modifier',
     copy: 'Copier',
     create: 'Créer',
+    loadMore: 'Charger plus',
     search: 'Rechercher',
     none: 'Aucun',
     all: 'Tous',

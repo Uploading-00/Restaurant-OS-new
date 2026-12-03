@@ -53,22 +53,35 @@ export function InventoryScreen() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const params = new URLSearchParams({ page_size: '200' });
-      if (lowOnly) params.set('low_only', 'true');
-      if (query.trim()) params.set('q', query.trim());
-      const data = await api.get<{ items: InventoryItem[] }>(`/inventory?${params}`);
-      setItems(data.items);
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : t('errors.network'));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lowOnly, query]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  // Debounced query: the server should not see one request per keystroke.
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const load = useCallback(
+    async (nextPage: number) => {
+      setError(null);
+      try {
+        const params = new URLSearchParams({ page_size: '100', page: String(nextPage) });
+        if (lowOnly) params.set('low_only', 'true');
+        if (debouncedQuery.trim()) params.set('q', debouncedQuery.trim());
+        const data = await api.get<{ items: InventoryItem[] }>(`/inventory?${params}`);
+        setItems((prev) => (nextPage > 1 && prev ? [...prev, ...data.items] : data.items));
+        setHasMore(data.items.length === 100);
+        setPage(nextPage);
+      } catch (e) {
+        setError(e instanceof ApiClientError ? e.message : t('errors.network'));
+      }
+    },
+    [lowOnly, debouncedQuery, t],
+  );
 
   useEffect(() => {
-    void load();
+    void load(1);
   }, [load]);
 
   const loadWarehouses = useCallback(async () => {
@@ -107,7 +120,7 @@ export function InventoryScreen() {
       toast(`${t('inventory.addItem')} ✓`, 'success');
       setAddOpen(false);
       setSku(''); setName(''); setReorder('0'); setCost('0'); setOpening('0');
-      await load();
+      await load(page);
     } catch (e) {
       toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
     } finally {
@@ -126,7 +139,7 @@ export function InventoryScreen() {
       });
       toast(t('inventory.adjust') + ' ✓', 'success');
       setAdjustTarget(null); setCountedQty(''); setNote('');
-      await load();
+      await load(page);
     } catch (e) {
       toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
     } finally {
@@ -145,7 +158,7 @@ export function InventoryScreen() {
       });
       toast(t('inventory.waste') + ' ✓', 'success');
       setWasteTarget(null); setWasteQty(''); setNote('');
-      await load();
+      await load(page);
     } catch (e) {
       toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
     } finally {
@@ -198,7 +211,7 @@ export function InventoryScreen() {
       setTransferTarget(null);
       setTransferQty('');
       setNote('');
-      await load();
+      await load(page);
     } catch (e) {
       toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
     } finally {
@@ -223,7 +236,7 @@ export function InventoryScreen() {
 
   const isLow = (i: InventoryItem) => parseFloat(i.current_qty) <= parseFloat(i.reorder_level);
 
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
+  if (error) return <ErrorState message={error} onRetry={() => void load(1)} />;
 
   return (
     <div className="ros-anim-in">
@@ -299,6 +312,11 @@ export function InventoryScreen() {
               </tbody>
             </table>
           </div>
+          {hasMore && (
+            <div style={{ display: 'grid', placeItems: 'center', padding: '10px 0 4px' }}>
+              <Button onClick={() => void load(page + 1)}>{t('app.loadMore')}</Button>
+            </div>
+          )}
         </Card>
       )}
 
