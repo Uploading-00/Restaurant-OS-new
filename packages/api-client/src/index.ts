@@ -228,9 +228,15 @@ export class ApiClient {
       }
     }
 
-    // A proxy/gateway page (502 HTML) or an empty body is not an envelope:
-    // surface it as an ApiClientError instead of a raw SyntaxError.
-    if (!json) {
+    // A proxy/gateway page (502 HTML), an empty body, or valid JSON that is
+    // not an envelope (a bare string, an error object of some middlebox) is
+    // not a server answer: surface it as an ApiClientError instead of
+    // crashing later on a missing `success` field.
+    const looksLikeEnvelope =
+      json !== null &&
+      typeof json === 'object' &&
+      typeof (json as { success?: unknown }).success === 'boolean';
+    if (!looksLikeEnvelope) {
       throw new ApiClientError(
         resp.ok ? 'INVALID_RESPONSE' : 'HTTP_ERROR',
         resp.ok ? 'server returned a non-JSON response' : `HTTP ${resp.status}`,
@@ -238,11 +244,12 @@ export class ApiClient {
         headerRequestId,
       );
     }
+    const envelope = json as ApiEnvelope<T>;
 
     return {
-      json,
+      json: envelope,
       status: resp.status,
-      requestId: headerRequestId || json.meta?.request_id || '',
+      requestId: headerRequestId || envelope.meta?.request_id || '',
     };
   }
 

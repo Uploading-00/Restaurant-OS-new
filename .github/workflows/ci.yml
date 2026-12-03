@@ -68,6 +68,8 @@ jobs:
       - run: npm ci
       - name: Lint (ESLint flat config, app + package sources)
         run: npm run lint
+      - name: Unit tests (Vitest · api-client auth logic, i18n parity)
+        run: npm test
       - name: Typecheck (every workspace with a typecheck script)
         run: npm run typecheck
       - name: Build (tsc -b + vite build, all apps)
