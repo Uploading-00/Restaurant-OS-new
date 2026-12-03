@@ -36,7 +36,11 @@ export default defineConfig({
   retries: 0,
   timeout: 90_000,
   expect: { timeout: 15_000 },
-  reporter: [['list']],
+  reporter: [
+    ['list'],
+    // Machine-readable summary next to the traces: CI uploads it on failure.
+    ['json', { outputFile: 'e2e/.artifacts/results.json' }],
+  ],
   use: {
     baseURL: E2E_UI_URL,
     channel: process.env.E2E_BROWSER_CHANNEL ?? 'chrome',
