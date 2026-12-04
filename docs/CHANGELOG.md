@@ -4,6 +4,30 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1-ب: تفكيك `SettingsScreen.tsx` (877 سطراً)
+
+الشاشة صارت تركيباً رفيعاً (148 سطراً)، وكل بطاقة في ملفها مع الحالة التي تملكها:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `screens/SettingsScreen.tsx` | 148 | نموذج الإعدادات + تركيب البطاقات الأربع |
+| `settings/types.ts` | 45 | `Settings` · `Metrics` |
+| `settings/format.ts` | 20 | `formatBytes` · `errorText` |
+| `settings/SystemStatusCard.tsx` | 97 | مؤشرات `/system/metrics` (عرض فقط) |
+| `settings/PrintQueueCard.tsx` | 101 | طابور الطباعة (retry/cancel) |
+| `settings/WarehouseCard.tsx` | 96 | إنشاء المخازن (`inventory.manage`) |
+| `settings/backup/BackupCard.tsx` | 313 | الحالة + الأفعال + قائمة الأرشيف |
+| `settings/backup/BackupScheduleForm.tsx` | 96 | نموذج الجدولة والاحتفاظ (عرضي) |
+| `settings/backup/BackupDestinations.tsx` | 78 | الوجهات الإضافية (عرضي) |
+| `settings/backup/BackupDrills.tsx` | 56 | تدريبات الاستعادة + PITR (عرضي) |
+
+- بلا تغيير سلوكي: نفس مفاتيح i18n، نفس النصوص/الأنماط/الصلاحيات، ونفس مسار الاستيراد
+  (`./screens/SettingsScreen`) في `App.tsx`.
+- الشعار الوحيد المسموح أن يُنقل: `Input`/`Select` لم يعودا يحتاجهما `BackupCard`
+  بعد فصل نموذج الجدولة.
+- التحقق: `lint` 0 أخطاء/0 تحذيرات · `typecheck` (admin) · `build` (الخمس تطبيقات)
+  · **حزمة e2e كاملة 24/24** بعد التفكيك (وليس فقط شاشة الإعدادات).
+
 ### 2026-12-04 — M1: تقسيم `reports/center.rs` (952 سطراً) إلى وحدات — مرحلتان
 
 **المرحلة 1 — فصل التصدير:** `reports/center.rs` → `reports/center/mod.rs` +
