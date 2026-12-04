@@ -6,7 +6,6 @@
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { E2E_API_URL } from '../env';
 
 test.describe.configure({ mode: 'serial' });
 
