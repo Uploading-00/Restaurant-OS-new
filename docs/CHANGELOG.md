@@ -4,6 +4,26 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1-ب: تفكيك `PurchasingScreen.tsx` (357 سطراً)
+
+الشاشة مالك الجلب والكتابة ونماذج الإدخال (259 سطراً)، والقوائم والحوارات الثلاثة في `screens/purchasing/`:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `screens/PurchasingScreen.tsx` | 259 | التبويب · `load` · إنشاء/إرسال/إلغاء/استلام · حوارات |
+| `purchasing/CreatePurchaseOrderDialog.tsx` | 106 | مورّد + ملاحظة + محرر البنود (صنف/كمية/تكلفة) |
+| `purchasing/ReceivePurchaseOrderDialog.tsx` | 84 | تفاصيل الأمر + كميات الاستلام (حالة `sent` فقط) |
+| `purchasing/PurchaseOrderList.tsx` | 60 | أوامر الشراء + إجراءات حسب الحالة |
+| `purchasing/AddSupplierDialog.tsx` | 51 | إضافة مورّد |
+| `purchasing/SupplierList.tsx` | 32 | قائمة المورّدين (قراءة فقط) |
+| `purchasing/format.ts` | 19 | `poNumber` · `statusTone` · نوع `BadgeTone` |
+| `purchasing/types.ts` | 15 | `PoDetail` · `PoLineDraft` |
+
+- بلا تغيير سلوكي: نفس مفاتيح i18n والنصوص والأنماط، ونفس شروط تعطيل زر الإنشاء،
+  ونفس تصفية البنود بـ `parseFloat > 0` قبل الاستلام، وإعادة التحميل بعد كل كتابة كما كانت.
+- التحقق: `lint` 0/0 · `typecheck` (admin) · `build` (الخمس تطبيقات) ·
+  **e2e كامل 24/24** بعد التفكيك (يشمل `purchasing`: دورة أمر شراء كاملة حتى الاستلام).
+
 ### 2026-12-04 — M1-ب: تفكيك `ReportsScreen.tsx` (376 سطراً)
 
 الشاشة مالك المدى والتقرير المختار والجلب/التصدير والتوست (109 سطراً)، وكل تقرير في بطاقة عرضية:
