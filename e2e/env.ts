@@ -28,6 +28,10 @@ export const E2E_UI_URL = `http://127.0.0.1:${E2E_UI_PORT}`;
 export const E2E_POS_PORT = Number(process.env.E2E_POS_PORT ?? 5191);
 export const E2E_KDS_PORT = Number(process.env.E2E_KDS_PORT ?? 5192);
 
+/** QR Menu dev server (Product Scope v1.1, W2). */
+export const E2E_QR_PORT = Number(process.env.E2E_QR_PORT ?? 5193);
+export const E2E_QR_URL = `http://127.0.0.1:${E2E_QR_PORT}`;
+
 export const E2E_POS_URL = `http://127.0.0.1:${E2E_POS_PORT}`;
 export const E2E_KDS_URL = `http://127.0.0.1:${E2E_KDS_PORT}`;
 

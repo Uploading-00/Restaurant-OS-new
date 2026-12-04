@@ -29,11 +29,16 @@ export async function ensureDevice(): Promise<void> {
   const existingId = localStorage.getItem(LS.deviceId);
   const existingToken = localStorage.getItem(LS.deviceToken);
   if (existingId && existingToken) {
-    // Probe: if the stored device is still valid we're done.
+    // Probe: if the stored device is still valid we're done — and we must
+    // CLEAR the pending flag, or the UI stays stuck on "awaiting
+    // authorization" forever even though the device was authorized.
     const probe = await fetch(`${base}/api/v1/device/menu`, {
       headers: { 'x-device-id': existingId, 'x-device-token': existingToken },
     });
-    if (probe.ok) return;
+    if (probe.ok) {
+      localStorage.setItem('rosqr.pending', '0');
+      return;
+    }
   }
   const resp = await fetch(`${base}/api/v1/devices/register`, {
     method: 'POST',

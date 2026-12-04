@@ -19,11 +19,13 @@ import {
   E2E_KDS_URL,
   E2E_POS_PORT,
   E2E_POS_URL,
+  E2E_QR_PORT,
+  E2E_QR_URL,
   E2E_UI_PORT,
   E2E_UI_URL,
 } from './env';
 
-const ALLOWED_ORIGINS = [E2E_UI_URL, E2E_POS_URL, E2E_KDS_URL].join(',');
+const ALLOWED_ORIGINS = [E2E_UI_URL, E2E_POS_URL, E2E_KDS_URL, E2E_QR_URL].join(',');
 
 export default defineConfig({
   testDir: '.',
@@ -70,6 +72,13 @@ export default defineConfig({
       testMatch: /kds\.spec\.ts/,
       dependencies: ['pos'],
       use: { baseURL: E2E_KDS_URL, storageState: 'e2e/.auth/kds.json' },
+    },
+    {
+      // Product Scope v1.1 W2: guest orders from the QR Menu.
+      name: 'qr',
+      testMatch: /qr\.spec\.ts/,
+      dependencies: ['seed'],
+      use: { baseURL: E2E_QR_URL },
     },
     {
       name: 'reports',
@@ -141,6 +150,13 @@ export default defineConfig({
     {
       command: `npm run dev -w @ros/app-kds -- --port ${E2E_KDS_PORT} --host 127.0.0.1`,
       url: E2E_KDS_URL,
+      cwd: '..',
+      timeout: 300_000,
+      reuseExistingServer: false,
+    },
+    {
+      command: `npm run dev -w @ros/app-qr -- --port ${E2E_QR_PORT} --host 127.0.0.1`,
+      url: E2E_QR_URL,
       cwd: '..',
       timeout: 300_000,
       reuseExistingServer: false,

@@ -1,0 +1,461 @@
+{
+  "config": {
+    "argv": [
+      "/Users/abdull/.local/nodejs/bin/node",
+      "/Users/abdull/Documents/Default Project/Restaurant-OS-new/node_modules/.bin/playwright",
+      "test",
+      "-c",
+      "e2e/playwright.config.ts",
+      "--project=setup",
+      "--project=seed",
+      "--project=qr"
+    ],
+    "configFile": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/playwright.config.ts",
+    "rootDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/global-setup.ts",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "seed",
+        "name": "seed",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/seed\\.setup\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "admin",
+        "name": "admin",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/(dialogs|inventory)\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "pos",
+        "name": "pos",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/pos\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "kds",
+        "name": "kds",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/kds\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "qr",
+        "name": "qr",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/qr\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "reports",
+        "name": "reports",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/reports\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "devices",
+        "name": "devices",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/devices\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "printing",
+        "name": "printing",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/printing\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "reportscenter",
+        "name": "reportscenter",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/reports-center\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "roles",
+        "name": "roles",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/roles\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "setup",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "snapshotDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": {},
+        "timeout": 90000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5190",
+          "channel": "chromium",
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "setup"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "seed",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "snapshotDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": {},
+        "timeout": 90000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5190",
+          "channel": "chromium",
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure"
+        },
+        "dependencies": [
+          "setup"
+        ],
+        "ignoreSnapshots": false,
+        "__projectId": "seed"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "qr",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "snapshotDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": {},
+        "timeout": 90000,
+        "use": {
+          "baseURL": "http://127.0.0.1:5193",
+          "channel": "chromium",
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure"
+        },
+        "dependencies": [
+          "seed"
+        ],
+        "ignoreSnapshots": false,
+        "__projectId": "qr"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "e2e/.artifacts/results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "specs/auth.setup.ts",
+      "file": "specs/auth.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "owner signs in once",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "setup",
+              "projectName": "setup",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2084,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:17:37.194Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "993c7b1570175265715e-42878b282e541927d7c9",
+          "file": "specs/auth.setup.ts",
+          "line": 11,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "seed.setup.ts",
+      "file": "seed.setup.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "seed catalog, tables and app devices",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "seed",
+              "projectName": "seed",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1067,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:17:40.392Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "1220a08af2bb92ed4908-43a54ecd694c4bb716e3",
+          "file": "seed.setup.ts",
+          "line": 60,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "specs/qr.spec.ts",
+      "file": "specs/qr.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "guest orders from the QR menu — pending → authorized → order with source=qr",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "qr",
+              "projectName": "qr",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1281,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:17:41.943Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "c6f1d3c41cd62034c1ee-96f194562318afbd172a",
+          "file": "specs/qr.spec.ts",
+          "line": 25,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-04T12:17:25.185Z",
+    "duration": 18643.916,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

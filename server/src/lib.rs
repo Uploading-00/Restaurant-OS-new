@@ -109,6 +109,11 @@ pub fn build_router(state: AppState) -> axum::Router {
             axum::http::header::AUTHORIZATION,
             axum::http::header::CONTENT_TYPE,
             axum::http::header::HeaderName::from_static("x-request-id"),
+            // Device-channel identity headers (qr/kiosk — scope v1.1): the
+            // browser preflight must allow them or customers see
+            // "Failed to fetch" on every call.
+            axum::http::HeaderName::from_static("x-device-id"),
+            axum::http::HeaderName::from_static("x-device-token"),
         ]);
     if state.config.allowed_origins.is_empty() {
         tracing::warn!(
