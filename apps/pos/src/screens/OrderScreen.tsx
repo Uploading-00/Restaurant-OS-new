@@ -2,13 +2,39 @@
  * Order editor (POS core): menu grid, cart with quantities and kitchen
  * notes, discounts (permission-gated), hold/resume, submit, split, merge,
  * transfer and checkout with idempotent payments (financial-integrity skill).
+ *
+ * This screen owns the order, the reference data, every write and the dialog
+ * state; the panels and dialogs in `./order/` are presentational.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
-import type { Category, Invoice, Modifier, Order, OrderItem, OrderStatus, PaymentMethod, Product, TableRow } from '@ros/types';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, Textarea, useToast } from '@ros/ui';
+import type {
+  Category,
+  Invoice,
+  Modifier,
+  Order,
+  OrderItem,
+  OrderStatus,
+  PaymentMethod,
+  Product,
+  TableRow,
+} from '@ros/types';
+import { Badge, Button, useToast } from '@ros/ui';
 import { formatMoney } from '@ros/i18n';
+import { CancelDialog } from './order/CancelDialog';
+import { CartPanel } from './order/CartPanel';
+import { CheckoutDialog } from './order/CheckoutDialog';
+import { DiscountDialog } from './order/DiscountDialog';
+import { MenuPanel } from './order/MenuPanel';
+import { MergeDialog } from './order/MergeDialog';
+import { ModifierDialog } from './order/ModifierDialog';
+import { NoteDialog } from './order/NoteDialog';
+import { OrderActions } from './order/OrderActions';
+import { ReceiptCard } from './order/ReceiptCard';
+import { SplitDialog } from './order/SplitDialog';
+import { STATUS_TONE } from './order/format';
+import { TransferDialog } from './order/TransferDialog';
 
 interface Props {
   order: Order;
@@ -17,36 +43,6 @@ interface Props {
   /** Permissions from the server session; the UI only mirrors them. */
   permissions: string[];
 }
-
-const STATUS_TONE: Record<OrderStatus, 'default' | 'warning' | 'primary' | 'success' | 'danger'> = {
-  draft: 'default',
-  held: 'warning',
-  submitted: 'primary',
-  completed: 'success',
-  cancelled: 'danger',
-};
-
-/** Memoized menu tile: with ~200 products, parent re-renders (dialogs, cart
- *  ticks) must not re-render every card. `price` is precomputed; `onPick`
- *  stays stable via a ref at the call site. */
-const ProductCard = React.memo(function ProductCard({ product, price, disabled, onPick }: {
-  product: Product;
-  price: string;
-  disabled: boolean;
-  onPick: (p: Product) => void;
-}) {
-  return (
-    <button
-      className="ros-card"
-      style={{ cursor: 'pointer', textAlign: 'start', padding: 12 }}
-      disabled={disabled}
-      onClick={() => onPick(product)}
-    >
-      <div style={{ fontWeight: 600 }}>{product.name}</div>
-      <div style={{ color: 'var(--ros-primary)', marginTop: 4 }}>{price}</div>
-    </button>
-  );
-});
 
 export function OrderScreen({ order: initial, onOrderChanged, onBack, permissions }: Props) {
   const { t, i18n } = useTranslation();
@@ -393,336 +389,143 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
           </div>
         </div>
 
-        <div className="ros-row" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
-          <button className={`ros-btn ros-btn--sm ${!activeCategory ? 'ros-btn--primary' : ''}`} onClick={() => setActiveCategory(null)}>
-            {t('app.all')}
-          </button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              className={`ros-btn ros-btn--sm ${activeCategory === c.id ? 'ros-btn--primary' : ''}`}
-              onClick={() => setActiveCategory(c.id)}
-            >
-              {c.name}
-            </button>
-          ))}
-          <Input
-            ref={searchRef}
-            placeholder={`${t('app.search')} — /`}
-            aria-label={t('app.search')}
-            value={productQuery}
-            onChange={(e) => setProductQuery(e.target.value)}
-            style={{ marginInlineStart: 'auto', maxWidth: 220 }}
-          />
-        </div>
+        <MenuPanel
+          categories={categories}
+          activeCategory={activeCategory}
+          onCategory={setActiveCategory}
+          products={filteredProducts}
+          productQuery={productQuery}
+          onProductQuery={setProductQuery}
+          searchRef={searchRef}
+          money={money}
+          editable={editable}
+          busy={busy}
+          onPick={addItemStable}
+        />
 
-        <div className="ros-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
-          {filteredProducts.map((p) => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              price={money(p.price)}
-              disabled={!editable || busy}
-              onPick={addItemStable}
-            />
-          ))}
-        </div>
-
-        {/* Modifier picker: shown before the item lands in the cart */}
-        <Dialog
-          open={modProduct !== null}
+        <ModifierDialog
+          product={modProduct}
+          options={modOptions}
+          picked={modPick}
+          onToggle={(id, checked) => setModPick({ ...modPick, [id]: checked })}
           onClose={() => setModProduct(null)}
-          title={modProduct?.name ?? ''}
-        >
-          {modOptions.map((m) => (
-            <label
-              key={m.id}
-              className="ros-row ros-row--spread"
-              style={{ padding: '8px 0', borderBottom: '1px solid var(--ros-border)', fontSize: 15 }}
-            >
-              <span className="ros-row" style={{ gap: 10 }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(modPick[m.id])}
-                  onChange={(e) => setModPick({ ...modPick, [m.id]: e.target.checked })}
-                />
-                {m.name}
-              </span>
-              <span className="ros-num" style={{ color: 'var(--ros-primary)' }}>
-                +{money(m.price)}
-              </span>
-            </label>
-          ))}
-          <Button
-            variant="primary"
-            style={{ width: '100%', marginTop: 14 }}
-            disabled={busy || !modProduct}
-            onClick={() => modProduct && confirmModifiers(modProduct)}
-          >
-            {t('order.addItem')}
-          </Button>
-        </Dialog>
+          money={money}
+          busy={busy}
+          onConfirm={() => modProduct && confirmModifiers(modProduct)}
+        />
       </div>
 
       {/* ---------------------------- Cart ------------------------------ */}
       <div style={{ position: 'sticky', top: 12, alignSelf: 'start' }}>
-        <Card style={{ maxHeight: 'calc(100vh - 210px)', overflowY: 'auto' }}>
-          {order.items.length === 0 && <EmptyState message={t('order.empty')} />}
-          {order.items.map((item) => (
-            <div key={item.id} className="ros-row ros-row--spread" style={{ padding: '6px 0', borderBottom: '1px solid var(--ros-border)' }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{item.product_name}</div>
-                <div style={{ color: 'var(--ros-text-muted)', fontSize: 12 }}>
-                  {money(item.unit_price)} × {item.quantity} = {money(item.line_total)}
-                </div>
-                {item.modifiers && item.modifiers.length > 0 && (
-                  <div style={{ color: 'var(--ros-primary)', fontSize: 11.5 }}>
-                    {item.modifiers.map((m) => `+ ${m.name} (${money(m.price)})`).join(' · ')}
-                  </div>
-                )}
-                {item.notes && (
-                  <div style={{ color: 'var(--ros-warning)', fontSize: 11.5 }}>✎ {item.notes}</div>
-                )}
-              </div>
-              {editable && (
-                <div className="ros-row">
-                  <Button size="sm" onClick={() => changeQty(item.id, -1)} disabled={busy}>−</Button>
-                  <strong style={{ minWidth: 22, textAlign: 'center' }}>{item.quantity}</strong>
-                  <Button size="sm" onClick={() => changeQty(item.id, +1)} disabled={busy}>+</Button>
-                  <Button
-                    size="sm"
-                    aria-label={`${t('order.notes')} ${item.product_name}`}
-                    title={t('order.notes')}
-                    onClick={() => openNote(item)}
-                  >
-                    ✎
-                  </Button>
-                  {can('orders.edit') &&
-                    (item.status !== 'sent' || can('orders.void')) && (
-                      <Button
-                        size="sm"
-                        className="ros-btn--danger"
-                        aria-label={`${t('order.voidItem')} ${item.product_name}`}
-                        title={t('order.voidItem')}
-                        onClick={() => voidItem(item)}
-                        disabled={busy}
-                      >
-                        🗑
-                      </Button>
-                    )}
-                </div>
-              )}
-            </div>
-          ))}
+        <CartPanel
+          order={order}
+          editable={editable}
+          busy={busy}
+          can={can}
+          money={money}
+          onChangeQty={changeQty}
+          onOpenNote={openNote}
+          onVoidItem={voidItem}
+        />
 
-          <div style={{ marginTop: 12, fontSize: 13 }}>
-            <div className="ros-row ros-row--spread"><span>{t('order.subtotal')}</span><span>{money(order.subtotal)}</span></div>
-            {parseFloat(order.discount_total) > 0 && (
-              <div className="ros-row ros-row--spread" style={{ color: 'var(--ros-warning)' }}>
-                <span>{t('order.discountTotal')}</span><span>− {money(order.discount_total)}</span>
-              </div>
-            )}
-            {parseFloat(order.tax_total) > 0 && (
-              <div className="ros-row ros-row--spread"><span>{t('order.tax')}</span><span>{money(order.tax_total)}</span></div>
-            )}
-            <div className="ros-row ros-row--spread" style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>
-              <span>{t('order.total')}</span><span>{money(order.total)}</span>
-            </div>
-            {parseFloat(order.paid_total) > 0 && (
-              <>
-                <div className="ros-row ros-row--spread" style={{ color: 'var(--ros-success)' }}>
-                  <span>{t('order.paid')}</span><span>{money(order.paid_total)}</span>
-                </div>
-                <div className="ros-row ros-row--spread">
-                  <span>{t('order.due')}</span><span>{money(order.due_total)}</span>
-                </div>
-              </>
-            )}
-          </div>
-        </Card>
+        <OrderActions
+          order={order}
+          busy={busy}
+          can={can}
+          money={money}
+          onTransition={transition}
+          onCheckout={openCheckout}
+          onDiscount={() => setDiscountOpen(true)}
+          onSplit={() => setSplitOpen(true)}
+          onTransfer={() => setTransferOpen(true)}
+          onMerge={() => setMergeOpen(true)}
+          onCancel={() => setCancelOpen(true)}
+        />
 
-        {/* Actions */}
-        <Card style={{ marginTop: 12 }}>
-          <div className="ros-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            {order.status === 'held' ? (
-              <Button variant="primary" onClick={() => transition('resume')}>{t('order.resume')}</Button>
-            ) : (
-              order.status === 'draft' && (
-                <Button onClick={() => transition('hold')} disabled={busy}>{t('order.hold')}</Button>
-              )
-            )}
-            {(order.status === 'draft' || order.status === 'held') && (
-              <Button variant="primary" onClick={() => transition('submit')} disabled={busy || order.items.length === 0}>
-                {t('order.submit')} →
-              </Button>
-            )}
-            {order.status === 'submitted' && (
-              <Button variant="success" style={{ gridColumn: '1 / -1' }} onClick={openCheckout}>
-                💳 {t('order.checkout')} · {money(order.due_total)}
-              </Button>
-            )}
-            {editable && (
-              <>
-                {can('orders.discount') && (
-                  <Button onClick={() => setDiscountOpen(true)}>{t('order.discount')}</Button>
-                )}
-                {can('orders.edit') && (
-                  <>
-                    <Button onClick={() => setSplitOpen(true)}>{t('order.split')}</Button>
-                    <Button onClick={() => setTransferOpen(true)} disabled={!order.table_id}>{t('order.transfer')}</Button>
-                    <Button onClick={() => setMergeOpen(true)}>{t('order.merge')}</Button>
-                  </>
-                )}
-                {can('orders.cancel') && (
-                  <Button variant="danger" style={{ gridColumn: '1 / -1' }} onClick={() => setCancelOpen(true)}>
-                    {t('order.cancelOrder')}
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </Card>
-
-        {/* Receipt / last invoice */}
         {lastInvoice && (
-          <Card title={`${t('checkout.receipt')} ${lastInvoice.invoice_number}`} style={{ marginTop: 12 }}>
-            <div className="ros-print-area" style={{ fontSize: 12 }}>
-              {lastInvoice.items.map((it, idx) => (
-                <div key={idx} className="ros-row ros-row--spread">
-                  <span>{it.quantity} × {it.name}</span>
-                  <span>{it.line_total}</span>
-                </div>
-              ))}
-              <hr />
-              <div className="ros-row ros-row--spread"><strong>{t('order.total')}</strong><strong>{lastInvoice.total}</strong></div>
-            </div>
-            <div className="ros-row" style={{ gap: 8, marginTop: 10 }}>
-              <Button className="ros-btn--sm" onClick={() => window.print()}>
-                🖨 {t('checkout.print')}
-              </Button>
-              {/* Phase 4: server-side ESC/POS receipt job (spool or LAN printer). */}
-              <Button
-                className="ros-btn--sm"
-                variant="primary"
-                onClick={() => {
-                  void api
-                    .post('/print/jobs', { kind: 'receipt', invoice_id: lastInvoice.id, order_id: order.id })
-                    .then(() => toast(t('printing.sent'), 'success'))
-                    .catch((e) => toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error'));
-                }}
-              >
-                ⏚ {t('printing.printReceipt')}
-              </Button>
-            </div>
-          </Card>
+          <ReceiptCard
+            invoice={lastInvoice}
+            onPrint={() => window.print()}
+            onPrintServer={() => {
+              void api
+                .post('/print/jobs', { kind: 'receipt', invoice_id: lastInvoice.id, order_id: order.id })
+                .then(() => toast(t('printing.sent'), 'success'))
+                .catch((e) => toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error'));
+            }}
+          />
         )}
       </div>
 
       {/* --------------------------- Dialogs ---------------------------- */}
-      <Dialog open={discountOpen} onClose={() => setDiscountOpen(false)} title={t('order.discount')}>
-        <Field label={t('order.discountType')}>
-          <Select value={discountType} onChange={(e) => setDiscountType(e.target.value as 'percentage' | 'fixed_amount')}>
-            <option value="percentage">{t('order.percentage')} %</option>
-            <option value="fixed_amount">{t('order.fixed')}</option>
-          </Select>
-        </Field>
-        <Field label={t('order.value')}>
-          <Input inputMode="decimal" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} />
-        </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={busy || !discountValue} onClick={applyDiscount}>
-          {t('order.applyDiscount')}
-        </Button>
-      </Dialog>
+      <DiscountDialog
+        open={discountOpen}
+        onClose={() => setDiscountOpen(false)}
+        type={discountType}
+        onType={setDiscountType}
+        value={discountValue}
+        onValue={setDiscountValue}
+        busy={busy}
+        onApply={applyDiscount}
+      />
 
-      <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} title={t('order.transfer')}>
-        <Field label={t('nav.tables')}>
-          <Select value={transferTarget} onChange={(e) => setTransferTarget(e.target.value)}>
-            <option value="">—</option>
-            {tables
-              .filter((tb) => tb.id !== order.table_id && tb.status !== 'occupied' && tb.status !== 'out_of_service')
-              .map((tb) => (
-                <option key={tb.id} value={tb.id}>{tb.name}</option>
-              ))}
-          </Select>
-        </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={!transferTarget} onClick={doTransfer}>
-          {t('order.transfer')}
-        </Button>
-      </Dialog>
+      <TransferDialog
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        tables={tables}
+        currentTableId={order.table_id}
+        target={transferTarget}
+        onTarget={setTransferTarget}
+        onConfirm={doTransfer}
+      />
 
-      <Dialog open={splitOpen} onClose={() => setSplitOpen(false)} title={t('order.split')} wide>
-        {order.items.map((item) => (
-          <div key={item.id} className="ros-row ros-row--spread" style={{ marginBottom: 8 }}>
-            <span>{item.product_name} <span style={{ color: 'var(--ros-text-muted)' }}>({item.quantity})</span></span>
-            <Input
-              type="number"
-              min={0}
-              max={item.quantity}
-              value={splitQty[item.id] ?? 0}
-              onChange={(e) => setSplitQty({ ...splitQty, [item.id]: Math.min(item.quantity, Number(e.target.value)) })}
-              style={{ width: 90 }}
-            />
-          </div>
-        ))}
-        <Button variant="primary" style={{ width: '100%' }} onClick={doSplit}>{t('order.split')}</Button>
-      </Dialog>
+      <SplitDialog
+        open={splitOpen}
+        onClose={() => setSplitOpen(false)}
+        order={order}
+        splitQty={splitQty}
+        onSplitQty={setSplitQty}
+        onConfirm={doSplit}
+      />
 
-      <Dialog open={mergeOpen} onClose={() => setMergeOpen(false)} title={t('order.merge')}>
-        <Field label={t('order.mergeSource')}>
-          <Input value={mergeSource} onChange={(e) => setMergeSource(e.target.value)} placeholder="order id" />
-        </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={!mergeSource} onClick={doMerge}>
-          {t('order.merge')}
-        </Button>
-      </Dialog>
+      <MergeDialog
+        open={mergeOpen}
+        onClose={() => setMergeOpen(false)}
+        source={mergeSource}
+        onSource={setMergeSource}
+        onConfirm={doMerge}
+      />
 
-      <Dialog open={checkoutOpen} onClose={closeCheckout} title={t('checkout.title')}>
-        <Field label={t('checkout.method')}>
-          <Select value={checkoutMethod} onChange={(e) => setCheckoutMethod(e.target.value)}>
-            {methods.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={`${t('checkout.amount')} (${money(order.due_total)})`}>
-          <Input inputMode="decimal" value={checkoutAmount} onChange={(e) => setCheckoutAmount(e.target.value)} />
-        </Field>
-        {parseFloat(checkoutAmount || '0') > dueAmount && (
-          <div style={{ color: 'var(--ros-danger)', fontSize: 12, marginBottom: 8 }}>{t('checkout.overpay')}</div>
-        )}
-        <Button
-          variant="success"
-          size="lg"
-          style={{ width: '100%' }}
-          disabled={
-            busy ||
-            !checkoutMethod ||
-            parseFloat(checkoutAmount || '0') <= 0 ||
-            parseFloat(checkoutAmount || '0') > dueAmount
-          }
-          onClick={confirmPayment}
-        >
-          {busy ? t('app.loading') : t('checkout.confirmPayment')}
-        </Button>
-      </Dialog>
+      <CheckoutDialog
+        open={checkoutOpen}
+        onClose={closeCheckout}
+        methods={methods}
+        method={checkoutMethod}
+        onMethod={setCheckoutMethod}
+        amount={checkoutAmount}
+        onAmount={setCheckoutAmount}
+        dueTotal={order.due_total}
+        dueAmount={dueAmount}
+        money={money}
+        busy={busy}
+        onConfirm={confirmPayment}
+      />
 
-      <Dialog open={Boolean(noteItem)} onClose={() => setNoteItem(null)} title={t('order.kitchenNotes')}>
-        <Field label={t('order.notes')}>
-          <Textarea value={noteValue} onChange={(e) => setNoteValue(e.target.value)} rows={3} />
-        </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={busy} onClick={saveNote}>
-          {t('app.save')}
-        </Button>
-      </Dialog>
+      <NoteDialog
+        open={Boolean(noteItem)}
+        onClose={() => setNoteItem(null)}
+        value={noteValue}
+        onValue={setNoteValue}
+        busy={busy}
+        onSave={saveNote}
+      />
 
-      <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)} title={t('order.cancelOrder')}>
-        <Field label={t('order.cancelReason')}>
-          <Textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
-        </Field>
-        <Button variant="danger" style={{ width: '100%' }} disabled={!cancelReason.trim()} onClick={doCancel}>
-          {t('order.cancelOrder')}
-        </Button>
-      </Dialog>
+      <CancelDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        reason={cancelReason}
+        onReason={setCancelReason}
+        onConfirm={doCancel}
+      />
     </div>
   );
 }
