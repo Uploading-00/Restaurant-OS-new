@@ -74,7 +74,7 @@ export function createI18n(): I18n {
       nonExplicitSupportedLngs: true,
       load: 'languageOnly',
       interpolation: { escapeValue: false },
-      returnNull: false,
+      returnEmptyString: false,
     });
   }
   applyDocumentLanguage(initial);
