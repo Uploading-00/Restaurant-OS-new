@@ -2,43 +2,20 @@
  * General ledger (Phase 9, ledger.view): trial balance, journal entries,
  * manual postings (ledger.post) and accounting-period locks (ledger.close).
  * Every figure is server-computed; this screen only formats it.
+ *
+ * This screen owns the state and the writes; `ledger/` renders it.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Lock, LockOpen, RefreshCw, Plus } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { api, ApiClientError } from '@ros/api-client';
-import { formatMoney } from '@ros/i18n';
 import type { JournalEntry, LedgerAccount, LedgerPeriod, TrialBalance } from '@ros/types';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Input,
-  Select,
-  Spinner,
-  useToast,
-} from '@ros/ui';
-
-/** Local calendar date as YYYY-MM-DD (never shifted by the UTC offset). */
-function localIso(date: Date): string {
-  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return shifted.toISOString().slice(0, 10);
-}
-
-const CURRENT_MONTH = (() => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-})();
-
-const SOURCE_KEY: Record<JournalEntry['source_type'], string> = {
-  payment: 'payment',
-  invoice: 'invoice',
-  purchase_receipt: 'purchaseReceipt',
-  manual: 'manual',
-  reversal: 'reversal',
-};
+import { Badge, Button, Card, ErrorState, Input, Spinner, useToast } from '@ros/ui';
+import { CURRENT_MONTH, localIso } from './ledger/format';
+import { JournalCard } from './ledger/JournalCard';
+import { ManualEntryCard } from './ledger/ManualEntryCard';
+import { PeriodsCard } from './ledger/PeriodsCard';
+import { TrialBalanceCard } from './ledger/TrialBalanceCard';
 
 export function LedgerScreen({
   canPost,
@@ -47,9 +24,8 @@ export function LedgerScreen({
   canPost: boolean;
   canClose: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const toast = useToast();
-  const lang = i18n.language;
   const today = new Date();
   const [from, setFrom] = useState(
     localIso(new Date(today.getFullYear(), today.getMonth(), 1)),
@@ -97,10 +73,6 @@ export function LedgerScreen({
   useEffect(() => {
     void load();
   }, [load]);
-
-  const money = (value: string) => formatMoney(value, tb?.currency ?? 'SAR', lang);
-  const accountName = (a: { name_ar: string; name_en: string }) =>
-    lang === 'ar' ? a.name_ar : a.name_en;
 
   const postEntry = async () => {
     if (!memo.trim() || !amount.trim()) return;
@@ -183,175 +155,33 @@ export function LedgerScreen({
       {!loading && error && <ErrorState message={error} onRetry={() => void load()} />}
       {!loading && !error && tb && (
         <>
-          <Card title={t('ledger.trialBalance')}>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="ros-table">
-                <thead>
-                  <tr>
-                    <th>{t('ledger.code')}</th>
-                    <th>{t('ledger.account')}</th>
-                    <th>{t('ledger.type')}</th>
-                    <th>{t('ledger.debit')}</th>
-                    <th>{t('ledger.credit')}</th>
-                    <th>{t('ledger.balance')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tb.items.map((row) => (
-                    <tr key={row.code}>
-                      <td className="ros-num">{row.code}</td>
-                      <td>{accountName(row)}</td>
-                      <td className="ros-muted">{t(`ledger.${row.type}`)}</td>
-                      <td className="ros-num">{money(row.debit)}</td>
-                      <td className="ros-num">{money(row.credit)}</td>
-                      <td className="ros-num" style={{ fontWeight: 700 }}>{money(row.balance)}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td colSpan={3} style={{ fontWeight: 800 }}>{t('ledger.total')}</td>
-                    <td className="ros-num" style={{ fontWeight: 800 }}>{money(tb.debit_total)}</td>
-                    <td className="ros-num" style={{ fontWeight: 800 }}>{money(tb.credit_total)}</td>
-                    <td />
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          <Card title={t('ledger.entries')}>
-            {entries.length === 0 ? (
-              <EmptyState message={t('ledger.empty')} />
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table className="ros-table">
-                  <thead>
-                    <tr>
-                      <th>{t('ledger.entryNumber')}</th>
-                      <th>{t('ledger.date')}</th>
-                      <th>{t('ledger.memo')}</th>
-                      <th>{t('ledger.lines')}</th>
-                      <th>{t('ledger.source')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((entry) => (
-                      <tr key={entry.id}>
-                        <td className="ros-num">#{entry.entry_number}</td>
-                        <td className="ros-num">{entry.entry_date}</td>
-                        <td>{entry.memo}</td>
-                        <td style={{ fontSize: 12 }}>
-                          {entry.lines.map((line, i) => (
-                            <div key={`${entry.id}-${i}`} className="ros-num ros-muted">
-                              {line.account_code} · {line.account_name} ·{' '}
-                              {line.debit !== '0.00'
-                                ? `${t('ledger.debit')} ${money(line.debit)}`
-                                : `${t('ledger.credit')} ${money(line.credit)}`}
-                            </div>
-                          ))}
-                        </td>
-                        <td>
-                          <Badge tone={entry.source_type === 'reversal' ? 'warning' : 'success'}>
-                            {t(`ledger.${SOURCE_KEY[entry.source_type]}`)}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+          <TrialBalanceCard balance={tb} />
+          <JournalCard entries={entries} currency={tb.currency} />
 
           <div className="ros-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, marginTop: 16 }}>
-            <Card title={t('ledger.manualEntry')}>
-              {!canPost ? (
-                <div className="ros-muted">{t('ledger.readOnly')}</div>
-              ) : (
-                <div style={{ display: 'grid', gap: 10 }}>
-                  <label className="ros-field">
-                    <span className="ros-label">{t('ledger.memo')}</span>
-                    <Input value={memo} onChange={(e) => setMemo(e.target.value)} />
-                  </label>
-                  <label className="ros-field">
-                    <span className="ros-label">{t('ledger.debitAccount')}</span>
-                    <Select value={debitCode} onChange={(e) => setDebitCode(e.target.value)}>
-                      {accounts.map((a) => (
-                        <option key={a.code} value={a.code}>
-                          {a.code} — {accountName(a)}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <label className="ros-field">
-                    <span className="ros-label">{t('ledger.creditAccount')}</span>
-                    <Select value={creditCode} onChange={(e) => setCreditCode(e.target.value)}>
-                      {accounts.map((a) => (
-                        <option key={a.code} value={a.code}>
-                          {a.code} — {accountName(a)}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <label className="ros-field">
-                    <span className="ros-label">{t('ledger.amount')}</span>
-                    <Input
-                      inputMode="decimal"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      placeholder="0.00"
-                    />
-                  </label>
-                  <Button
-                    onClick={() => void postEntry()}
-                    disabled={busy || !memo.trim() || !amount.trim()}
-                  >
-                    <Plus size={14} style={{ marginInlineEnd: 6 }} />
-                    {t('ledger.post')}
-                  </Button>
-                </div>
-              )}
-            </Card>
-
-            <Card title={t('ledger.periods')}>
-              {canClose && (
-                <div className="ros-row" style={{ gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                  <Input
-                    value={period}
-                    onChange={(e) => setPeriod(e.target.value)}
-                    placeholder="YYYY-MM"
-                    style={{ maxWidth: 130 }}
-                  />
-                  <Button onClick={() => void lockPeriod()} disabled={busy}>
-                    <Lock size={14} style={{ marginInlineEnd: 6 }} />
-                    {t('ledger.lock')}
-                  </Button>
-                </div>
-              )}
-              {periods.length === 0 ? (
-                <div className="ros-muted">{t('ledger.empty')}</div>
-              ) : (
-                periods.map((p) => (
-                  <div
-                    key={p.period}
-                    className="ros-row ros-row--spread"
-                    style={{ padding: '8px 0', borderBottom: '1px solid var(--ros-border)' }}
-                  >
-                    <div>
-                      <strong className="ros-num">{p.period}</strong>
-                      <div className="ros-muted" style={{ fontSize: 12 }}>
-                        {t('ledger.lockedBy')}: {p.locked_by_name ?? '—'}
-                      </div>
-                    </div>
-                    {canClose && (
-                      <Button size="sm" onClick={() => void unlockPeriod(p.period)} disabled={busy}>
-                        <LockOpen size={13} style={{ marginInlineEnd: 6 }} />
-                        {t('ledger.unlock')}
-                      </Button>
-                    )}
-                  </div>
-                ))
-              )}
-            </Card>
+            <ManualEntryCard
+              canPost={canPost}
+              busy={busy}
+              accounts={accounts}
+              memo={memo}
+              debitCode={debitCode}
+              creditCode={creditCode}
+              amount={amount}
+              onMemo={setMemo}
+              onDebit={setDebitCode}
+              onCredit={setCreditCode}
+              onAmount={setAmount}
+              onPost={() => void postEntry()}
+            />
+            <PeriodsCard
+              periods={periods}
+              period={period}
+              busy={busy}
+              canClose={canClose}
+              onPeriod={setPeriod}
+              onLock={() => void lockPeriod()}
+              onUnlock={(value) => void unlockPeriod(value)}
+            />
           </div>
         </>
       )}
