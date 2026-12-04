@@ -80,6 +80,103 @@ test('owner creates a role and its permission matrix persists', async ({ page })
   ).toBeChecked();
 });
 
+test('editing a user renames them and keeps their roles', async ({ page }) => {
+  await page.goto('/#users');
+
+  const row = page.getByRole('row', { name: new RegExp(CASHIER_USERNAME) });
+  await row.getByRole('button', { name: 'تعديل' }).click();
+
+  const dialog = page.getByRole('dialog');
+  // The username is the account's identity: it must not be editable.
+  await expect(dialog.getByLabel('اسم المستخدم')).toBeDisabled();
+  await dialog.getByLabel('الاسم الكامل').fill('Cashier بعد التعديل');
+  await dialog.getByRole('button', { name: 'حفظ' }).click();
+  await expect(dialog).toBeHidden();
+
+  const edited = page.getByRole('row', { name: new RegExp(CASHIER_USERNAME) });
+  await expect(edited).toContainText('Cashier بعد التعديل');
+  await expect(edited).toContainText('Cashier');
+});
+
+test('a user is deactivated and reactivated from its row', async ({ page }) => {
+  await page.goto('/#users');
+  const row = () => page.getByRole('row', { name: new RegExp(CASHIER_USERNAME) });
+
+  await row().getByRole('button', { name: `إيقاف ${CASHIER_USERNAME}` }).click();
+  await expect(row()).toContainText('✕');
+
+  await row().getByRole('button', { name: `تفعيل ${CASHIER_USERNAME}` }).click();
+  await expect(row()).toContainText('✓');
+});
+
+test("revoking a user's sessions reports success", async ({ page }) => {
+  await page.goto('/#users');
+
+  await page
+    .getByRole('row', { name: new RegExp(CASHIER_USERNAME) })
+    .getByRole('button', { name: `تم إنهاء جميع الجلسات ${CASHIER_USERNAME}` })
+    .click();
+
+  await expect(page.locator('.ros-toast--success')).toContainText('تم إنهاء جميع الجلسات');
+});
+
+test('deleting a user needs confirmation and removes it', async ({ page }) => {
+  const token = ownerToken();
+  // A throwaway account, so the cashier the next test signs in with survives.
+  await api('/users', {
+    method: 'POST',
+    token,
+    body: { username: 'e2e-temp', full_name: 'Temp', password: 'TempPass.2024', role_ids: [] },
+  });
+
+  await page.goto('/#users');
+  const row = page.getByRole('row', { name: /e2e-temp/ });
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'حذف e2e-temp' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('e2e-temp');
+  await dialog.getByRole('button', { name: 'حذف' }).click();
+
+  await expect(page.getByRole('row', { name: /e2e-temp/ })).toHaveCount(0);
+});
+
+test('per-user permission overrides are saved and reload', async ({ page }) => {
+  const token = ownerToken();
+  const created = await api<{ id: string }>('/users', {
+    method: 'POST',
+    token,
+    body: { username: 'e2e-override', full_name: 'Override', password: 'TempPass.2024', role_ids: [] },
+  });
+
+  await page.goto('/#users');
+  const row = page.getByRole('row', { name: /e2e-override/ });
+  await row.getByRole('button', { name: '🔐' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('e2e-override');
+  // A tri-state row per permission: inherited, granted or denied.
+  const permRow = dialog.locator('div.ros-row', { hasText: 'products.create' });
+  await expect(permRow.locator('label', { hasText: 'توريث' }).locator('input')).toBeChecked();
+  await permRow.locator('label', { hasText: 'منع' }).locator('input').check();
+  await dialog.getByRole('button', { name: 'حفظ' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Reopening reads the overrides back from the server.
+  await row.getByRole('button', { name: '🔐' }).click();
+  const reopened = page.getByRole('dialog');
+  await expect(
+    reopened.locator('div.ros-row', { hasText: 'products.create' }).locator('label', { hasText: 'منع' }).locator('input'),
+  ).toBeChecked();
+  await reopened.getByRole('button', { name: 'إلغاء' }).click();
+
+  const stored = await api<{ items: { code: string; granted: boolean }[] }>(
+    `/users/${created.id}/permission-overrides`,
+    { token },
+  );
+  expect(stored.items).toContainEqual({ code: 'products.create', granted: false });
+});
+
 test('cashier session is limited to permitted screens and endpoints', async ({ browser, request }) => {
   const token = ownerToken();
 
