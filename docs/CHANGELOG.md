@@ -4,6 +4,27 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1-ب: تفكيك شاشة المطبخ `apps/kds/src/main.tsx` (444 سطراً)
+
+لا يوجد ملف باسم `KdsScreen.tsx` في المستودع؛ شاشة KDS كاملة كانت داخل `apps/kds/src/main.tsx`
+مع نقطة الدخول. فُصلت الآن: `main.tsx` نقطة دخول فقط، والشاشة في `KdsApp.tsx`، والعرض في `src/kds/`.
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `apps/kds/src/main.tsx` | 25 | `setAppType` · اللغة · التحميل داخل ErrorBoundary/Theme/Toaster |
+| `apps/kds/src/KdsApp.tsx` | 197 | الجلسة · الخادم · حلقة WebSocket · المؤقت · الكتابات · `ConfirmDialog` |
+| `kds/TicketCard.tsx` | 180 | بطاقة تذكرة واحدة: البنود + الإجراءات + عداد المنتهي |
+| `kds/TicketBoard.tsx` | 82 | الفلترة بالحالة/المحطة + الترتيب + الحالة الفارغة |
+| `kds/KdsHeader.tsx` | 71 | الشعار · فلاتر المحطات · الساعة · الخروج |
+| `kds/format.ts` | 15 | `elapsedMinutes` · `clockTime` · `LATE_AFTER_MINUTES` |
+
+- بلا تغيير سلوكي: نفس ترتيب التذاكر (`pending → cooking → ready` ثم الأقدم أولاً)،
+  ونفس شرط "متأخرة" (`مضى ≥ 12` وليست `ready`)، ونفس دورة حياة WebSocket
+  (إعادة تحميل على `kds.*`/`orders.*`، وتجاهل `subscriptions` نفسه)، ونفس
+  إخفاء الحالة الفارغة أثناء خطأ التحميل (`hideEmpty`)، ونفس `bumpItem`.
+- التحقق: `lint` 0/0 · `typecheck` (kds + باقي التطبيقات) · `build` (الخمس تطبيقات) ·
+  **e2e كامل 24/24** بعد التفكيك (يشمل `kds`: بدء التذكرة وإنهاءها من المطبخ).
+
 ### 2026-12-04 — M1-ب: تفكيك `PurchasingScreen.tsx` (357 سطراً)
 
 الشاشة مالك الجلب والكتابة ونماذج الإدخال (259 سطراً)، والقوائم والحوارات الثلاثة في `screens/purchasing/`:
