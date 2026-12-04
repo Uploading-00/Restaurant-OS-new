@@ -10,12 +10,14 @@
   "scripts": {
     "dev:pos": "npm run dev -w @ros/app-pos",
     "dev:admin": "npm run dev -w @ros/app-admin",
-    "build": "npm run build -w @ros/app-pos && npm run build -w @ros/app-admin && npm run build -w @ros/app-kds",
+    "build": "npm run build -w @ros/app-pos && npm run build -w @ros/app-admin && npm run build -w @ros/app-kds && npm run build -w @ros/app-qr && npm run build -w @ros/app-kiosk",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "lint": "eslint .",
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "dev:kds": "npm run dev -w @ros/app-kds"
+    "dev:kds": "npm run dev -w @ros/app-kds",
+    "dev:qr": "npm run dev -w @ros/app-qr",
+    "dev:kiosk": "npm run dev -w @ros/app-kiosk"
   },
   "engines": {
     "node": ">=20"

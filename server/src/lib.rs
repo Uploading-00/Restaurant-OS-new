@@ -85,6 +85,7 @@ pub fn build_router(state: AppState) -> axum::Router {
     let public = axum::Router::new()
         .merge(auth::router())
         .merge(rbac::public_router())
+        .merge(orders::device_channel::router())
         .merge(install::router())
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),

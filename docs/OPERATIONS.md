@@ -334,3 +334,18 @@ ROS_ALERT_WEBHOOK=https://hooks.example.com/backup-alert
   `ROS_TRUST_PROXY_HEADERS=1` ليأخذ الحجب عنوان العميل من `X-Forwarded-For`
   (آخر مدخلة فقط) — **لا تفعّله أبدًا بدون وكيب تتحكم به** وإلا مكنت العملاء
   من تحريف هوية الحجب.
+
+## قنوات الطلب الذاتي — QR Menu وKiosk (v1.1)
+
+تسجَّل الأجهزة عبر `POST /api/v1/devices/register` بـ `app_type=qr` أو
+`kiosk` ثم يُعتمدها مدير من شاشة الأجهزة. قبل الاعتماد تعرض واجهة الزبون
+حالة «بانتظار الاعتماد». بعد الاعتماد تستخدم الواجهة رأسَي
+`X-Device-Id`/`X-Device-Token` للنقاط:
+- `GET /api/v1/device/menu` — القائمة (حقيقة الخادم)
+- `POST /api/v1/device/orders` — إنشاء طلب **غير مدفوع** (مصدره qr/kiosk
+  مشتق من نوع الجهاز، ولا يمكن للزبون دفعه أو تعديله بعد الإنشاء — الدفع
+  عند الكاشير) مع `client_ref` لمنع التكرار
+- `GET /api/v1/device/orders/{id}` و`/{id}/status` — قراءة طلبه هو فقط
+
+توليد رموز QR: الرمز يغلف رابط الواجهة مع معاملات `?server=…&table=…`
+(ربط طاولة اختياري — قرار المالك معلق). الكشك: `?server=…&mode=dinein|takeaway|both`.

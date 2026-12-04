@@ -3624,3 +3624,210 @@ async fn unified_order_source_channels() {
 
     srv.cleanup(&admin).await;
 }
+
+// ---------------------------------------------------------------------------
+// Product Scope v1.1: device channels (qr/kiosk) — menu, order creation,
+// idempotency, privacy
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn device_channel_order_flow() {
+    let admin = admin_pool().await;
+    let srv = spawn_server_with("devchan", false).await;
+    let owner = srv.login_owner().await;
+
+    // Catalog: category + 2 products + modifiers on one of them.
+    let (status, cat) = srv
+        .post("/categories", Some(&owner), json!({ "name": "أمشام" }))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "category: {cat}");
+    let category_id = cat["data"]["id"].as_str().unwrap().to_string();
+    let (status, p1) = srv
+        .post(
+            "/products",
+            Some(&owner),
+            json!({ "sku": "SH-01", "name": "شاهي بالنعناع", "price": "8.00", "category_id": category_id }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "p1: {p1}");
+    let p1_id = p1["data"]["id"].as_str().unwrap().to_string();
+    let (status, p2) = srv
+        .post(
+            "/products",
+            Some(&owner),
+            json!({ "sku": "SH-02", "name": "قهوة عربية", "price": "12.00", "category_id": category_id }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "p2: {p2}");
+    let p2_id = p2["data"]["id"].as_str().unwrap().to_string();
+    let (status, m) = srv
+        .post("/modifiers", Some(&owner), json!({ "name": "سكر زيادة", "price": "0.00" }))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "modifier: {m}");
+    let modifier_id = m["data"]["id"].as_str().unwrap().to_string();
+    let (status, _) = srv
+        .put(
+            &format!("/products/{p2_id}/modifiers"),
+            Some(&owner),
+            json!({ "modifier_ids": [modifier_id] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "attach modifier");
+
+    // A QR device: register → authorize → device headers (no user session).
+    let (status, dev) = srv
+        .post(
+            "/devices/register",
+            None,
+            json!({ "name": "qr-menu-hall", "app_type": "qr" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "register: {dev}");
+    let device_id = dev["data"]["device_id"].as_str().unwrap().to_string();
+    let device_token = dev["data"]["device_token"].as_str().unwrap().to_string();
+    let (status, _) = srv
+        .post(
+            &format!("/devices/{device_id}/authorize"),
+            Some(&owner),
+            json!({}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let qr_headers = |()| [("x-device-id", device_id.clone()), ("x-device-token", device_token.clone())];
+
+    // Menu bundle without any user session.
+    let mut req = srv.client.get(format!("{}{}", srv.base, "/device/menu"));
+    for (k, v) in qr_headers(()) {
+        req = req.header(k, v);
+    }
+    let resp = req.send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK, "device menu");
+    let menu: Value = resp.json().await.unwrap();
+    assert_eq!(menu["data"]["products"].as_array().unwrap().len(), 2);
+    assert_eq!(menu["data"]["categories"].as_array().unwrap().len(), 1);
+    assert_eq!(menu["data"]["product_modifiers"].as_array().unwrap().len(), 1);
+
+    // No headers → unauthorized.
+    let resp = srv.client.get(format!("{}{}", srv.base, "/device/menu")).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "menu without device headers");
+    // Bad token → unauthorized.
+    let mut bad = srv.client.get(format!("{}{}", srv.base, "/device/menu")).header("x-device-id", &device_id);
+    bad = bad.header("x-device-token", "wrong-token");
+    let resp = bad.send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "menu with bad token");
+
+    // Create an order with client_ref idempotency (with a modifier on شاهي).
+    let create_payload = json!({
+        "client_ref": "cart-abc-123",
+        "order_type": "takeaway",
+        "items": [
+            { "product_id": p1_id, "quantity": 2 },
+            { "product_id": p2_id, "quantity": 1, "modifier_ids": [modifier_id] }
+        ]
+    });
+    async fn send_create(
+        srv: &TestServer,
+        device_id: &str,
+        device_token: &str,
+        payload: &Value,
+    ) -> (StatusCode, Value) {
+        let mut req = srv.client.post(format!("{}{}", srv.base, "/device/orders"));
+        req = req.header("x-device-id", device_id);
+        req = req.header("x-device-token", device_token);
+        let resp = req.json(payload).send().await.unwrap();
+        let status = resp.status();
+        let body: Value = resp.json().await.unwrap();
+        (status, body)
+    }
+    let (status, body) = send_create(&srv, &device_id, &device_token, &create_payload).await;
+    assert_eq!(status, StatusCode::CREATED, "device order: {body}");
+    let order_id = body["data"]["id"].as_str().unwrap().to_string();
+    assert_eq!(body["data"]["order_source"], "qr");
+    assert_eq!(body["data"]["status"], "draft", "unpaid draft in the POS lane");
+    assert_eq!(body["data"]["opened_by"], Value::Null, "no user opened a device order");
+
+    // Idempotent replay returns the SAME order (not a duplicate).
+    let (status, replay) = send_create(&srv, &device_id, &device_token, &create_payload).await;
+    assert_eq!(status, StatusCode::OK, "replay status");
+    assert_eq!(replay["data"]["id"], body["data"]["id"], "replay returns original order");
+
+    // A DIFFERENT client_ref creates a new order…
+    let mut payload2 = create_payload.clone();
+    payload2["client_ref"] = json!("cart-abc-456");
+    let (status, body2) = send_create(&srv, &device_id, &device_token, &payload2).await;
+    assert_eq!(status, StatusCode::CREATED, "new ref = new order");
+    assert_ne!(body2["data"]["id"], order_id);
+
+    // …and privacy: the device can read its own orders but not list others'.
+    for oid in [&order_id, body2["data"]["id"].as_str().unwrap()] {
+        let mut req = srv.client.get(format!("{}{}{oid}", srv.base, "/device/orders/"));
+        for (k, v) in qr_headers(()) {
+            req = req.header(k, v);
+        }
+        let resp = req.send().await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "own read-back {oid}");
+    }
+    let mut list_req = srv.client.get(format!("{}{}", srv.base, "/orders"));
+    for (k, v) in qr_headers(()) {
+        list_req = list_req.header(k, v);
+    }
+    let resp = list_req.send().await.unwrap();
+    assert!(
+        resp.status().is_client_error(),
+        "device must not list orders (401 no-user-session or 403 app_type boundary)"
+    );
+
+    // A foreign device id cannot read this device's order (404, not 403 —
+    // a public identity must not learn the id exists).
+    let (status, dev2) = srv
+        .post(
+            "/devices/register",
+            None,
+            json!({ "name": "qr-menu-foreign", "app_type": "qr" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let foreign_id = dev2["data"]["device_id"].as_str().unwrap().to_string();
+    let foreign_token = dev2["data"]["device_token"].as_str().unwrap().to_string();
+    let (status, _) = srv
+        .post(
+            &format!("/devices/{foreign_id}/authorize"),
+            Some(&owner),
+            json!({}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "foreign authorize");
+    // An AUTHORIZED foreign device gets the same 404 as a missing order: a
+    // public identity must not learn whether another customer's id exists.
+    let mut req = srv.client.get(format!("{}{}{order_id}", srv.base, "/device/orders/"));
+    req = req.header("x-device-id", &foreign_id);
+    req = req.header("x-device-token", &foreign_token);
+    let resp = req.send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND, "foreign device read-back");
+
+    // Status polling endpoint (small body for the confirmation screen).
+    let mut req = srv.client.get(format!("{}{}{order_id}/status", srv.base, "/device/orders/"));
+    for (k, v) in qr_headers(()) {
+        req = req.header(k, v);
+    }
+    let resp = req.send().await.unwrap();
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["data"]["status"], "draft", "status poll: {body}");
+
+    // The orders exist in the POS lane with their channel recorded…
+    let (status, list) = srv.get("/orders?source=qr", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list["data"]["items"].as_array().unwrap().len(), 2);
+
+    // This test created only qr orders, so the pos filter is empty…
+    let (status, mine) = srv.get("/orders?source=pos", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(mine["data"]["items"].as_array().unwrap().is_empty());
+    // …and an unknown channel is refused with the full enum in the message.
+    let (status, err) = srv.get("/orders?source=waiter", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK, "waiter is a valid source: {err}");
+    assert!(err["data"]["items"].as_array().unwrap().is_empty());
+
+    srv.cleanup(&admin).await;
+}

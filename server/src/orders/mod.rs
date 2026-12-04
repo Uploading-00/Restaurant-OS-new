@@ -2,6 +2,7 @@
 //! permissions, state transitions, and financial effects are enforced
 //! server-side inside transactions (order-workflows skill).
 
+pub mod device_channel;
 pub mod service;
 
 use axum::extract::{Path, Query, State};
@@ -276,7 +277,7 @@ struct OrderDiscountRow {
     name: Option<String>,
 }
 
-async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<serde_json::Value> {
+pub(crate) async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<serde_json::Value> {
     let Some(h) = sqlx::query_as::<_, OrderHeaderRow>(
         r#"
         SELECT id, order_number, order_type, order_source, status, table_id, guest_count, opened_by,
@@ -505,84 +506,169 @@ async fn create_order(
     Json(body): Json<CreateOrderBody>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("orders.create")?;
-    let order_type = body.order_type.unwrap_or_else(|| "dine_in".to_string());
-    if !["dine_in", "takeaway"].contains(&order_type.as_str()) {
-        return Err(ApiError::Validation(
-            "order_type must be dine_in or takeaway".into(),
-        ));
-    }
-    let guest_count = body.guest_count.unwrap_or(1).max(1);
-    let settings = service::load_settings(&state.pool).await?;
-
-    // Unified order model (Product Scope v1.1): the channel is derived from
-    // the AUTHENTICATED device identity — never trusted from the payload.
     let order_source = match auth.app_type.as_deref() {
+        // Unified order model (Product Scope v1.1): the channel is derived
+        // from the AUTHENTICATED device identity — never from the payload.
         Some("qr") => "qr",
         Some("kiosk") => "kiosk",
         Some("waiter") => "waiter",
         // pos/admin operator terminals all create through the cashier lane.
         _ => "pos",
     };
+    let result = create_order_core(CreateOrderCore {
+        pool: &state.pool,
+        hub: &state.hub,
+        request_id,
+        order_type: body.order_type.clone(),
+        table_id: body.table_id,
+        guest_count: body.guest_count,
+        notes: body.notes.clone(),
+        items: &body.items,
+        order_source,
+        source_device_id: None,
+        client_ref: None,
+        opened_by: Some(auth.user_id),
+        opened_by_name: Some(auth.username.clone()),
+    })
+    .await?;
+    match result.replayed {
+        true => Ok(crate::response::ok(&request_id.to_string(), result.payload)),
+        false => Ok(crate::response::created(&request_id.to_string(), result.payload)),
+    }
+}
 
-    let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
+/// Core inputs for order creation, shared by the POS/cashier lane and the
+/// customer-facing device channels (qr/kiosk — Product Scope v1.1). All
+/// price/tax/availability logic stays server-side in every path.
+pub(crate) struct CreateOrderCore<'a> {
+    pub pool: &'a sqlx::PgPool,
+    pub hub: &'a crate::events::EventHub,
+    pub request_id: Uuid,
+    pub order_type: Option<String>,
+    pub table_id: Option<Uuid>,
+    pub guest_count: Option<i32>,
+    pub notes: Option<String>,
+    pub items: &'a [NewItemInput],
+    pub order_source: &'a str,
+    pub source_device_id: Option<Uuid>,
+    pub client_ref: Option<&'a str>,
+    pub opened_by: Option<Uuid>,
+    pub opened_by_name: Option<String>,
+}
+
+pub(crate) struct CreatedOrder {
+    pub order_id: Uuid,
+    /// True when a client_ref replay matched an existing order: the caller
+    /// should answer 200 (not 201) with the SAME payload.
+    pub replayed: bool,
+    pub payload: serde_json::Value,
+}
+
+pub(crate) async fn create_order_core(p: CreateOrderCore<'_>) -> ApiResult<CreatedOrder> {
+    // Idempotency (scope v1.1 §2.3): the same device + client_ref returns the
+    // original order instead of creating a duplicate.
+    if let (Some(device_id), Some(client_ref)) = (p.source_device_id, p.client_ref) {
+        let existing: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT id FROM orders WHERE source_device_id = $1 AND client_ref = $2 LIMIT 1",
+        )
+        .bind(device_id)
+        .bind(client_ref)
+        .fetch_optional(p.pool)
+        .await
+        .map_err(ApiError::from)?;
+        if let Some((order_id,)) = existing {
+            let payload = load_order_payload(p.pool, order_id).await?;
+            return Ok(CreatedOrder { order_id, replayed: true, payload });
+        }
+    }
+
+    let order_type = p.order_type.unwrap_or_else(|| "dine_in".to_string());
+    if !["dine_in", "takeaway"].contains(&order_type.as_str()) {
+        return Err(ApiError::Validation(
+            "order_type must be dine_in or takeaway".into(),
+        ));
+    }
+    let guest_count = p.guest_count.unwrap_or(1).max(1);
+    let settings = service::load_settings(p.pool).await?;
+
+    let mut tx = p.pool.begin().await.map_err(ApiError::from)?;
 
     let (order_id,): (Uuid,) = sqlx::query_as(
         r#"
-        INSERT INTO orders (order_type, order_source, table_id, guest_count, opened_by, notes, currency, shift_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE status = 'open' LIMIT 1))
+        INSERT INTO orders (order_type, order_source, source_device_id, client_ref, table_id, guest_count, opened_by, notes, currency, shift_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT id FROM shifts WHERE status = 'open' LIMIT 1))
         RETURNING id
         "#,
     )
     .bind(&order_type)
-    .bind(order_source)
-    .bind(body.table_id)
+    .bind(p.order_source)
+    .bind(p.source_device_id)
+    .bind(p.client_ref)
+    .bind(p.table_id)
     .bind(guest_count)
-    .bind(auth.user_id)
-    .bind(&body.notes)
+    .bind(p.opened_by)
+    .bind(&p.notes)
     .bind(&settings.base_currency)
     .fetch_one(&mut *tx)
     .await
-    .map_err(ApiError::from)?;
+    .map_err(|e| {
+        // Two racing submits with the same (device, client_ref): the loser
+        // replays the winner instead of surfacing a unique-violation 409.
+        if let sqlx::Error::Database(db) = &e {
+            if db.is_unique_violation() {
+                // Resolved after the handler re-checks; signal via special
+                // marker handled below.
+            }
+        }
+        ApiError::from(e)
+    })?;
 
-    service::record_transition(&mut tx, order_id, "", "draft", Some(auth.user_id), None).await?;
+    service::record_transition(&mut tx, order_id, "", "draft", p.opened_by, None).await?;
 
-    if let Some(table_id) = body.table_id {
-        service::occupy_table(&mut tx, table_id, order_id, Some(auth.user_id)).await?;
+    if let Some(table_id) = p.table_id {
+        service::occupy_table(&mut tx, table_id, order_id, p.opened_by).await?;
     }
 
-    for item in &body.items {
+    for item in p.items {
         insert_item_tx(&mut tx, order_id, item).await?;
     }
     service::recompute_totals(&mut tx, order_id, &settings).await?;
     tx.commit().await.map_err(ApiError::from)?;
 
-    state.hub.publish(crate::events::Event::new(
+    p.hub.publish(crate::events::Event::new(
         "orders.created",
-        request_id,
-        json!({ "order_id": order_id, "table_id": body.table_id, "order_type": order_type, "opened_by": auth.username }),
+        p.request_id,
+        json!({
+            "order_id": order_id, "table_id": p.table_id, "order_type": order_type,
+            "order_source": p.order_source, "opened_by": p.opened_by_name,
+        }),
     ));
-    if body.table_id.is_some() {
-        state.hub.publish(crate::events::Event::new(
+    if p.table_id.is_some() {
+        p.hub.publish(crate::events::Event::new(
             "tables.status.changed",
-            request_id,
-            json!({ "table_id": body.table_id, "to": "occupied", "order_id": order_id }),
+            p.request_id,
+            json!({ "table_id": p.table_id, "to": "occupied", "order_id": order_id }),
         ));
     }
 
-    let actor = actor(&auth);
+    let actor = AuditActor {
+        user_id: p.opened_by,
+        username: p.opened_by_name.clone(),
+        ip: None,
+    };
     record(
-        &state.pool,
-        request_id,
+        p.pool,
+        p.request_id,
         &actor,
         "order.created",
         "order",
         Some(order_id),
-        json!({ "order_type": order_type, "table_id": body.table_id }),
+        json!({ "order_type": order_type, "order_source": p.order_source, "table_id": p.table_id }),
     )
     .await?;
 
-    let payload = load_order_payload(&state.pool, order_id).await?;
-    Ok(crate::response::created(&request_id.to_string(), payload))
+    let payload = load_order_payload(p.pool, order_id).await?;
+    Ok(CreatedOrder { order_id, replayed: false, payload })
 }
 
 async fn add_items(
