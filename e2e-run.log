@@ -1,0 +1,54 @@
+
+> restaurant-os@1.4.0 e2e
+> playwright test -c e2e/playwright.config.ts
+
+[WebServer]     Updating crates.io index
+[WebServer]    Compiling ros-server v1.4.0 (/home/runner/work/Restaurant-OS-new/Restaurant-OS-new/server)
+[WebServer]     Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.30s
+[WebServer]      Running `server/target/debug/ros-server`
+
+Running 17 tests using 1 worker
+
+  ✘   1 [setup] › e2e/specs/auth.setup.ts:11:1 › owner signs in once (15.5s)
+
+
+  1) [setup] › e2e/specs/auth.setup.ts:11:1 › owner signs in once ──────────────────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Restaurant OS' })
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Restaurant OS' }) with timeout 15000ms
+      - waiting for getByRole('heading', { name: 'Restaurant OS' })
+
+
+      19 |   await page.goto('/');
+      20 |
+    > 21 |   await expect(page.getByRole('heading', { name: 'Restaurant OS' })).toBeVisible();
+         |                                                                      ^
+      22 |   await page.getByRole('button', { name: 'دخول بكلمة المرور' }).click();
+      23 |   await page.getByLabel('اسم المستخدم').fill(E2E_OWNER.username);
+      24 |   await page.getByLabel('كلمة المرور').fill(E2E_OWNER.password);
+        at /home/runner/work/Restaurant-OS-new/Restaurant-OS-new/e2e/specs/auth.setup.ts:21:70
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e/.artifacts/specs-auth.setup.ts-owner-signs-in-once-setup/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e/.artifacts/specs-auth.setup.ts-owner-signs-in-once-setup/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e/.artifacts/specs-auth.setup.ts-owner-signs-in-once-setup/trace.zip
+    Usage:
+
+        npx playwright show-trace e2e/.artifacts/specs-auth.setup.ts-owner-signs-in-once-setup/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [setup] › e2e/specs/auth.setup.ts:11:1 › owner signs in once ───────────────────────────────────
+  16 did not run
