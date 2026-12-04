@@ -53,10 +53,7 @@ impl FromRequestParts<AppState> for DeviceHeaders {
     }
 }
 
-async fn device_identity(
-    state: &AppState,
-    headers: &DeviceHeaders,
-) -> ApiResult<DeviceIdentity> {
+async fn device_identity(state: &AppState, headers: &DeviceHeaders) -> ApiResult<DeviceIdentity> {
     let (Some(id), Some(token)) = (&headers.device_id, &headers.device_token) else {
         return Err(ApiError::Unauthorized);
     };
@@ -80,7 +77,10 @@ async fn device_identity(
     let Some((device_id, app_type)) = row else {
         return Err(ApiError::Unauthorized);
     };
-    Ok(DeviceIdentity { device_id, app_type })
+    Ok(DeviceIdentity {
+        device_id,
+        app_type,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +147,9 @@ async fn menu(
     .await
     .map_err(ApiError::from)?
     .into_iter()
-    .map(|(product_id, modifier_id)| json!({ "product_id": product_id, "modifier_id": modifier_id }))
+    .map(
+        |(product_id, modifier_id)| json!({ "product_id": product_id, "modifier_id": modifier_id }),
+    )
     .collect();
 
     Ok(ok(
@@ -227,7 +229,10 @@ async fn create_device_order(
     if result.replayed {
         Ok(ok(&request_id.to_string(), result.payload))
     } else {
-        Ok(crate::response::created(&request_id.to_string(), result.payload))
+        Ok(crate::response::created(
+            &request_id.to_string(),
+            result.payload,
+        ))
     }
 }
 
@@ -277,13 +282,12 @@ async fn device_order_status(
     Path(order_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     own_order_guard(&state, &headers, order_id).await?;
-    let row: Option<(String, String)> = sqlx::query_as(
-        "SELECT status, order_source FROM orders WHERE id = $1",
-    )
-    .bind(order_id)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(ApiError::from)?;
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT status, order_source FROM orders WHERE id = $1")
+            .bind(order_id)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(ApiError::from)?;
     let Some((status, order_source)) = row else {
         return Err(ApiError::NotFound("order not found".into()));
     };

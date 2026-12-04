@@ -277,7 +277,10 @@ struct OrderDiscountRow {
     name: Option<String>,
 }
 
-pub(crate) async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<serde_json::Value> {
+pub(crate) async fn load_order_payload(
+    pool: &sqlx::PgPool,
+    order_id: Uuid,
+) -> ApiResult<serde_json::Value> {
     let Some(h) = sqlx::query_as::<_, OrderHeaderRow>(
         r#"
         SELECT id, order_number, order_type, order_source, status, table_id, guest_count, opened_by,
@@ -533,7 +536,10 @@ async fn create_order(
     .await?;
     match result.replayed {
         true => Ok(crate::response::ok(&request_id.to_string(), result.payload)),
-        false => Ok(crate::response::created(&request_id.to_string(), result.payload)),
+        false => Ok(crate::response::created(
+            &request_id.to_string(),
+            result.payload,
+        )),
     }
 }
 
@@ -557,7 +563,6 @@ pub(crate) struct CreateOrderCore<'a> {
 }
 
 pub(crate) struct CreatedOrder {
-    pub order_id: Uuid,
     /// True when a client_ref replay matched an existing order: the caller
     /// should answer 200 (not 201) with the SAME payload.
     pub replayed: bool,
@@ -578,7 +583,10 @@ pub(crate) async fn create_order_core(p: CreateOrderCore<'_>) -> ApiResult<Creat
         .map_err(ApiError::from)?;
         if let Some((order_id,)) = existing {
             let payload = load_order_payload(p.pool, order_id).await?;
-            return Ok(CreatedOrder { order_id, replayed: true, payload });
+            return Ok(CreatedOrder {
+                replayed: true,
+                payload,
+            });
         }
     }
 
@@ -668,7 +676,10 @@ pub(crate) async fn create_order_core(p: CreateOrderCore<'_>) -> ApiResult<Creat
     .await?;
 
     let payload = load_order_payload(p.pool, order_id).await?;
-    Ok(CreatedOrder { order_id, replayed: false, payload })
+    Ok(CreatedOrder {
+        replayed: false,
+        payload,
+    })
 }
 
 async fn add_items(

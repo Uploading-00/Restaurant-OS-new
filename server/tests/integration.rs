@@ -3661,7 +3661,11 @@ async fn device_channel_order_flow() {
     assert_eq!(status, StatusCode::CREATED, "p2: {p2}");
     let p2_id = p2["data"]["id"].as_str().unwrap().to_string();
     let (status, m) = srv
-        .post("/modifiers", Some(&owner), json!({ "name": "سكر زيادة", "price": "0.00" }))
+        .post(
+            "/modifiers",
+            Some(&owner),
+            json!({ "name": "سكر زيادة", "price": "0.00" }),
+        )
         .await;
     assert_eq!(status, StatusCode::CREATED, "modifier: {m}");
     let modifier_id = m["data"]["id"].as_str().unwrap().to_string();
@@ -3694,7 +3698,12 @@ async fn device_channel_order_flow() {
         .await;
     assert_eq!(status, StatusCode::OK);
 
-    let qr_headers = |()| [("x-device-id", device_id.clone()), ("x-device-token", device_token.clone())];
+    let qr_headers = |()| {
+        [
+            ("x-device-id", device_id.clone()),
+            ("x-device-token", device_token.clone()),
+        ]
+    };
 
     // Menu bundle without any user session.
     let mut req = srv.client.get(format!("{}{}", srv.base, "/device/menu"));
@@ -3706,16 +3715,35 @@ async fn device_channel_order_flow() {
     let menu: Value = resp.json().await.unwrap();
     assert_eq!(menu["data"]["products"].as_array().unwrap().len(), 2);
     assert_eq!(menu["data"]["categories"].as_array().unwrap().len(), 1);
-    assert_eq!(menu["data"]["product_modifiers"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        menu["data"]["product_modifiers"].as_array().unwrap().len(),
+        1
+    );
 
     // No headers → unauthorized.
-    let resp = srv.client.get(format!("{}{}", srv.base, "/device/menu")).send().await.unwrap();
-    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "menu without device headers");
+    let resp = srv
+        .client
+        .get(format!("{}{}", srv.base, "/device/menu"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        resp.status(),
+        StatusCode::UNAUTHORIZED,
+        "menu without device headers"
+    );
     // Bad token → unauthorized.
-    let mut bad = srv.client.get(format!("{}{}", srv.base, "/device/menu")).header("x-device-id", &device_id);
+    let mut bad = srv
+        .client
+        .get(format!("{}{}", srv.base, "/device/menu"))
+        .header("x-device-id", &device_id);
     bad = bad.header("x-device-token", "wrong-token");
     let resp = bad.send().await.unwrap();
-    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "menu with bad token");
+    assert_eq!(
+        resp.status(),
+        StatusCode::UNAUTHORIZED,
+        "menu with bad token"
+    );
 
     // Create an order with client_ref idempotency (with a modifier on شاهي).
     let create_payload = json!({
@@ -3744,13 +3772,23 @@ async fn device_channel_order_flow() {
     assert_eq!(status, StatusCode::CREATED, "device order: {body}");
     let order_id = body["data"]["id"].as_str().unwrap().to_string();
     assert_eq!(body["data"]["order_source"], "qr");
-    assert_eq!(body["data"]["status"], "draft", "unpaid draft in the POS lane");
-    assert_eq!(body["data"]["opened_by"], Value::Null, "no user opened a device order");
+    assert_eq!(
+        body["data"]["status"], "draft",
+        "unpaid draft in the POS lane"
+    );
+    assert_eq!(
+        body["data"]["opened_by"],
+        Value::Null,
+        "no user opened a device order"
+    );
 
     // Idempotent replay returns the SAME order (not a duplicate).
     let (status, replay) = send_create(&srv, &device_id, &device_token, &create_payload).await;
     assert_eq!(status, StatusCode::OK, "replay status");
-    assert_eq!(replay["data"]["id"], body["data"]["id"], "replay returns original order");
+    assert_eq!(
+        replay["data"]["id"], body["data"]["id"],
+        "replay returns original order"
+    );
 
     // A DIFFERENT client_ref creates a new order…
     let mut payload2 = create_payload.clone();
@@ -3761,7 +3799,9 @@ async fn device_channel_order_flow() {
 
     // …and privacy: the device can read its own orders but not list others'.
     for oid in [&order_id, body2["data"]["id"].as_str().unwrap()] {
-        let mut req = srv.client.get(format!("{}{}{oid}", srv.base, "/device/orders/"));
+        let mut req = srv
+            .client
+            .get(format!("{}{}{oid}", srv.base, "/device/orders/"));
         for (k, v) in qr_headers(()) {
             req = req.header(k, v);
         }
@@ -3800,14 +3840,23 @@ async fn device_channel_order_flow() {
     assert_eq!(status, StatusCode::OK, "foreign authorize");
     // An AUTHORIZED foreign device gets the same 404 as a missing order: a
     // public identity must not learn whether another customer's id exists.
-    let mut req = srv.client.get(format!("{}{}{order_id}", srv.base, "/device/orders/"));
+    let mut req = srv
+        .client
+        .get(format!("{}{}{order_id}", srv.base, "/device/orders/"));
     req = req.header("x-device-id", &foreign_id);
     req = req.header("x-device-token", &foreign_token);
     let resp = req.send().await.unwrap();
-    assert_eq!(resp.status(), StatusCode::NOT_FOUND, "foreign device read-back");
+    assert_eq!(
+        resp.status(),
+        StatusCode::NOT_FOUND,
+        "foreign device read-back"
+    );
 
     // Status polling endpoint (small body for the confirmation screen).
-    let mut req = srv.client.get(format!("{}{}{order_id}/status", srv.base, "/device/orders/"));
+    let mut req = srv.client.get(format!(
+        "{}{}{order_id}/status",
+        srv.base, "/device/orders/"
+    ));
     for (k, v) in qr_headers(()) {
         req = req.header(k, v);
     }
