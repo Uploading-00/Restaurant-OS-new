@@ -1086,7 +1086,8 @@ async fn complete_order(
     // Phase 5 (D-11): deduct linked ingredients with the completion. A
     // shortfall never blocks service — balances may go negative and the
     // `inventory.low_stock` event warns the UI after commit.
-    let low_items = crate::inventory::consume_for_order(&mut tx, order_id, auth.user_id).await?;
+    let low_items =
+        crate::catalog::inventory::consume_for_order(&mut tx, order_id, auth.user_id).await?;
 
     // A settled order must always own exactly one invoice. Legacy clients can
     // reach `paid_total = total` without going through /payments, so close the

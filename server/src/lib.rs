@@ -18,13 +18,13 @@
 pub mod audit;
 pub mod auth;
 pub mod backup;
+pub mod catalog;
 pub mod config;
 pub mod error;
 pub mod events;
 pub mod host;
 pub mod hr;
 pub mod install;
-pub mod inventory;
 pub mod invoices;
 pub mod kds;
 pub mod ledger;
@@ -32,8 +32,6 @@ pub mod money;
 pub mod orders;
 pub mod payments;
 pub mod printing;
-pub mod products;
-pub mod purchasing;
 pub mod rbac;
 pub mod reports;
 pub mod response;
@@ -52,6 +50,9 @@ pub use state::AppState;
 /// the one now at `reports::financial`.
 pub use reports::{center as reports_center, financial as finreports};
 
+/// Backwards-compatible paths after the `catalog/` re-grouping.
+pub use catalog::{inventory, products, purchasing};
+
 /// Server release version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -61,15 +62,15 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub fn build_router(state: AppState) -> axum::Router {
     let protected = axum::Router::new()
         .merge(rbac::router())
-        .merge(products::router())
+        .merge(catalog::products::router())
         .merge(tables::router())
         .merge(orders::router())
         .merge(payments::router())
         .merge(invoices::router())
         .merge(kds::router())
         .merge(printing::router())
-        .merge(inventory::router())
-        .merge(purchasing::router())
+        .merge(catalog::inventory::router())
+        .merge(catalog::purchasing::router())
         .merge(reports::sales::router())
         .merge(reports::center::router())
         .merge(reports::financial::router())

@@ -216,7 +216,8 @@ pub async fn record_payment(
         // Phase 5 (D-11): deduct linked ingredients with the settlement,
         // same transaction — shortfall never blocks service (low-stock event
         // is published by the caller after commit).
-        low_items = crate::inventory::consume_for_order(&mut tx, order_id, auth.user_id).await?;
+        low_items =
+            crate::catalog::inventory::consume_for_order(&mut tx, order_id, auth.user_id).await?;
 
         // Invoice issued in the same transaction (source-linked, actor recorded).
         let number = order_service::next_invoice_number(&mut tx).await?;

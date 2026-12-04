@@ -246,7 +246,7 @@ async fn cancel_invoice(
 
     // A refunded sale must release the ingredients it consumed; otherwise the
     // stock keeps shrinking against a cancelled sale (F-18).
-    crate::inventory::reverse_for_order(&mut tx, order_id, auth.user_id).await?;
+    crate::catalog::inventory::reverse_for_order(&mut tx, order_id, auth.user_id).await?;
 
     // Re-open the order's table: releasing it on completion must not leave a
     // live (submitted) order without a table after the refund.

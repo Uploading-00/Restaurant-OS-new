@@ -14,8 +14,8 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::audit::{record, AuditActor};
+use crate::catalog::inventory::{post_movement_in, resolve_warehouse};
 use crate::error::{ApiError, ApiResult};
-use crate::inventory::{post_movement_in, resolve_warehouse};
 use crate::rbac::middleware::AuthContext;
 use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
