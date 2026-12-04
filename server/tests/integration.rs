@@ -3880,3 +3880,154 @@ async fn device_channel_order_flow() {
 
     srv.cleanup(&admin).await;
 }
+
+// ---------------------------------------------------------------------------
+// WebSocket first-frame auth (scope: WS live channel coverage)
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn ws_first_frame_auth_and_live_event() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+
+    let admin = admin_pool().await;
+    let srv = spawn_server_with("wschan", false).await;
+    let owner = srv.login_owner().await;
+
+    let ws_url = format!(
+        "ws://{}/api/v1/ws",
+        srv.base.replace("http://", "").replace("/api/v1", "")
+    );
+
+    // 1) Correct auth → subscriptions frame with orders.created channel.
+    let (ws, _) = tokio_tungstenite::connect_async(&ws_url)
+        .await
+        .expect("ws connect");
+    let (mut sink, mut src) = ws.split();
+    sink.send(Message::Text(
+        serde_json::json!({ "action": "auth", "token": owner })
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    let sub_frame = tokio::time::timeout(std::time::Duration::from_secs(5), src.next())
+        .await
+        .expect("subscriptions frame in time")
+        .expect("frame present");
+    let sub_text = sub_frame.unwrap().into_text().unwrap();
+    let sub: Value = serde_json::from_str(&sub_text).expect("subscriptions envelope");
+    assert_eq!(sub["event"], "subscriptions", "first frame: {sub_text}");
+    assert!(
+        sub["data"]["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c == "orders.created"),
+        "owner subscribes to orders.created: {sub_text}"
+    );
+
+    // 2) Live event: place an order over REST, the ws relays orders.created.
+    let (_, cat) = srv
+        .post("/categories", Some(&owner), json!({ "name": "ws-cat" }))
+        .await;
+    let category_id = cat["data"]["id"].as_str().unwrap().to_string();
+    let (_, prod) = srv
+        .post(
+            "/products",
+            Some(&owner),
+            json!({ "sku": "WS-01", "name": "ws product", "price": "5.00", "category_id": category_id }),
+        )
+        .await;
+    let product_id = prod["data"]["id"].as_str().unwrap().to_string();
+    let (status, body) = srv
+        .post(
+            "/orders",
+            Some(&owner),
+            json!({ "order_type": "takeaway", "items": [{ "product_id": product_id, "quantity": 1 }] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "order for ws event: {body}");
+
+    let event_frame = tokio::time::timeout(std::time::Duration::from_secs(5), src.next())
+        .await
+        .expect("event frame in time")
+        .expect("frame present");
+    let event_text = event_frame.unwrap().into_text().unwrap();
+    let event: Value = serde_json::from_str(&event_text).expect("event envelope");
+    assert_eq!(event["event"], "orders.created", "live event: {event_text}");
+    assert_eq!(
+        event["data"]["order_id"], body["data"]["id"],
+        "event references the created order"
+    );
+
+    // 3) Wrong token → UNAUTHORIZED rejection frame, then the socket closes.
+    let (bad_ws, _) = tokio_tungstenite::connect_async(&ws_url)
+        .await
+        .expect("ws connect 2");
+    let (mut bad_sink, mut bad_src) = bad_ws.split();
+    bad_sink
+        .send(Message::Text(
+            serde_json::json!({ "action": "auth", "token": "not-a-jwt" })
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    let bad_frame = tokio::time::timeout(std::time::Duration::from_secs(5), bad_src.next())
+        .await
+        .expect("rejection frame")
+        .expect("frame present");
+    let bad_text = bad_frame.unwrap().into_text().unwrap();
+    assert!(
+        bad_text.contains("UNAUTHORIZED"),
+        "rejection frame: {bad_text}"
+    );
+    // After the error frame the server sends Close; tungstenite surfaces it
+    // (then None) — accept either, but no data frames may follow.
+    let mut closed_seen = false;
+    for _ in 0..3 {
+        match tokio::time::timeout(std::time::Duration::from_secs(3), bad_src.next()).await {
+            Err(_) => break,
+            Ok(None) => break,
+            Ok(Some(Ok(Message::Close(_)))) => {
+                closed_seen = true;
+                break;
+            }
+            Ok(Some(Ok(_))) => continue,
+            Ok(Some(Err(_))) => {
+                break;
+            }
+        }
+    }
+    assert!(
+        closed_seen,
+        "socket must close after UNAUTHORIZED rejection"
+    );
+
+    // 4) Garbage first frame → closed unopened (no subscriptions frame).
+    let (junk_ws, _) = tokio_tungstenite::connect_async(&ws_url)
+        .await
+        .expect("ws connect 3");
+    let (mut junk_sink, mut junk_src) = junk_ws.split();
+    junk_sink.send(Message::Text("hello".into())).await.unwrap();
+    let junk = tokio::time::timeout(std::time::Duration::from_secs(3), junk_src.next()).await;
+    match junk {
+        Err(_) => {} // timeout: closed silently
+        Ok(Some(Ok(frame))) => {
+            let t = frame.into_text().unwrap_or_default();
+            assert!(!t.contains("subscriptions"), "junk must not subscribe: {t}");
+        }
+        Ok(Some(Err(_))) => {}
+        Ok(None) => {}
+    }
+
+    drop(sink);
+    drop(src);
+    drop(bad_sink);
+    drop(bad_src);
+    drop(junk_sink);
+    drop(junk_src);
+
+    srv.cleanup(&admin).await;
+}
