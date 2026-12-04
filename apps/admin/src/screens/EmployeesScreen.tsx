@@ -3,44 +3,18 @@
  * file. Each record may be linked to an existing login account; the login
  * identity itself is managed under Users. Payroll/wages are out of scope
  * (spec 24) and are deliberately absent.
+ *
+ * This screen owns the state and the writes; `employees/` only renders.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Plus, Power, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Employee, Paged } from '@ros/types';
-import {
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  DataTable,
-  Dialog,
-  EmptyState,
-  ErrorState,
-  Field,
-  Input,
-  Select,
-  Spinner,
-  useToast,
-} from '@ros/ui';
-
-interface FormState {
-  full_name: string;
-  position: string;
-  phone: string;
-  email: string;
-  hire_date: string;
-  user_id: string;
-}
-
-const EMPTY: FormState = { full_name: '', position: '', phone: '', email: '', hire_date: '', user_id: '' };
-
-/** A login account the employee can be linked to (users.view required). */
-interface UserOption {
-  id: string;
-  username: string;
-}
+import { Button, ConfirmDialog, ErrorState, Spinner, useToast } from '@ros/ui';
+import { EmployeeDialog } from './employees/EmployeeDialog';
+import { EmployeesTable } from './employees/EmployeesTable';
+import { EMPTY_FORM, formFor, type EmployeeForm, type UserOption } from './employees/format';
 
 export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean }) {
   const { t } = useTranslation();
@@ -50,7 +24,7 @@ export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean })
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<EmployeeForm>(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Employee | null>(null);
   const [userOptions, setUserOptions] = useState<UserOption[]>([]);
@@ -90,22 +64,17 @@ export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean })
     };
   }, [dialogOpen, canManageUsers]);
 
+  const fail = (e: unknown) => toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+
   const openCreate = () => {
     setEditing(null);
-    setForm(EMPTY);
+    setForm(EMPTY_FORM);
     setDialogOpen(true);
   };
 
   const openEdit = (employee: Employee) => {
     setEditing(employee);
-    setForm({
-      full_name: employee.full_name,
-      position: employee.position ?? '',
-      phone: employee.phone ?? '',
-      email: employee.email ?? '',
-      hire_date: employee.hire_date ?? '',
-      user_id: employee.user_id ?? '',
-    });
+    setForm(formFor(employee));
     setDialogOpen(true);
   };
 
@@ -129,7 +98,7 @@ export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean })
       setDialogOpen(false);
       await load();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      fail(e);
     } finally {
       setBusy(false);
     }
@@ -140,7 +109,7 @@ export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean })
       await api.patch(`/employees/${employee.id}`, { is_active: !employee.is_active });
       await load();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      fail(e);
     }
   };
 
@@ -152,7 +121,7 @@ export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean })
       setToDelete(null);
       await load();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      fail(e);
     } finally {
       setBusy(false);
     }
@@ -164,145 +133,36 @@ export function EmployeesScreen({ canManageUsers }: { canManageUsers: boolean })
   return (
     <div className="ros-anim-in">
       <div className="ros-row ros-row--spread" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
-        <h1 className="ros-page-title" style={{ margin: 0 }}>{t('employees.title')}</h1>
+        <h1 className="ros-page-title" style={{ margin: 0 }}>
+          {t('employees.title')}
+        </h1>
         <Button variant="primary" onClick={openCreate}>
           <Plus size={15} style={{ marginInlineEnd: 6 }} />
           {t('employees.add')}
         </Button>
       </div>
-      <div className="ros-kpi__label" style={{ marginBottom: 12 }}>{t('employees.note')}</div>
+      <div className="ros-kpi__label" style={{ marginBottom: 12 }}>
+        {t('employees.note')}
+      </div>
 
-      <Card>
-        {items.length === 0 ? (
-          <EmptyState message={t('employees.empty')} />
-        ) : (
-          <DataTable<Employee>
-            rows={items}
-            rowKey={(employee) => employee.id}
-            columns={[
-              {
-                key: 'number',
-                header: t('employees.number'),
-                render: (employee) => <span className="ros-num">{employee.employee_number}</span>,
-              },
-              {
-                key: 'name',
-                header: t('employees.fullName'),
-                render: (employee) => <b>{employee.full_name}</b>,
-              },
-              {
-                key: 'position',
-                header: t('employees.position'),
-                render: (employee) => employee.position ?? '—',
-              },
-              {
-                key: 'phone',
-                header: t('employees.phone'),
-                render: (employee) => <span className="ros-num">{employee.phone ?? '—'}</span>,
-              },
-              {
-                key: 'account',
-                header: t('employees.account'),
-                render: (employee) => employee.username ?? t('employees.noAccount'),
-              },
-              {
-                key: 'status',
-                header: t('employees.status'),
-                render: (employee) => (
-                  <Badge tone={employee.is_active ? 'success' : 'danger'}>
-                    {employee.is_active ? t('employees.active') : t('employees.inactive')}
-                  </Badge>
-                ),
-              },
-              {
-                key: 'actions',
-                header: '',
-                render: (employee) => (
-                  <div className="ros-row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                    <Button size="sm" onClick={() => openEdit(employee)} title={t('employees.edit')}>
-                      <Pencil size={13} />
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => void toggleActive(employee)}
-                      title={employee.is_active ? t('employees.deactivate') : t('employees.activate')}
-                    >
-                      <Power size={13} />
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={() => setToDelete(employee)} title={t('employees.delete')}>
-                      <Trash2 size={13} />
-                    </Button>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        )}
-      </Card>
+      <EmployeesTable
+        employees={items}
+        onEdit={openEdit}
+        onToggle={(employee) => void toggleActive(employee)}
+        onDelete={setToDelete}
+      />
 
-      <Dialog
+      <EmployeeDialog
         open={dialogOpen}
+        editing={editing}
+        canManageUsers={canManageUsers}
+        userOptions={userOptions}
+        form={form}
+        busy={busy}
+        onChange={(patch) => setForm({ ...form, ...patch })}
+        onSubmit={() => void save()}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('employees.edit') : t('employees.add')}
-      >
-        <div className="ros-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <Field label={t('employees.fullName')}>
-            <Input
-              value={form.full_name}
-              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              autoFocus
-            />
-          </Field>
-          <Field label={t('employees.position')}>
-            <Input
-              value={form.position}
-              onChange={(e) => setForm({ ...form, position: e.target.value })}
-            />
-          </Field>
-          <Field label={t('employees.phone')}>
-            <Input
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              inputMode="tel"
-            />
-          </Field>
-          <Field label={t('employees.email')}>
-            <Input
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              inputMode="email"
-            />
-          </Field>
-          <Field label={t('employees.hireDate')}>
-            <Input
-              type="date"
-              value={form.hire_date}
-              onChange={(e) => setForm({ ...form, hire_date: e.target.value })}
-            />
-          </Field>
-          {canManageUsers && (
-            <Field label={t('employees.account')}>
-              <Select
-                value={form.user_id}
-                onChange={(e) => setForm({ ...form, user_id: e.target.value })}
-              >
-                <option value="">{t('employees.noAccount')}</option>
-                {userOptions.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.username}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-        </div>
-        <div className="ros-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
-          <Button onClick={() => setDialogOpen(false)}>✕</Button>
-          <Button variant="primary" disabled={busy || !form.full_name.trim()} onClick={() => void save()}>
-            {t('app.save')}
-          </Button>
-        </div>
-      </Dialog>
+      />
 
       <ConfirmDialog
         open={!!toDelete}

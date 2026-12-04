@@ -49,7 +49,8 @@ test('an employee is created and linked to a login account', async ({ page }) =>
 test('editing an employee updates its row', async ({ page }) => {
   await page.goto('/#employees');
 
-  await row(page).getByTitle('تعديل موظف').click();
+  // The row buttons are icons; their accessible name is "<action> <employee>".
+  await row(page).getByRole('button', { name: /تعديل موظف/ }).click();
   const dialog = page.getByRole('dialog');
   // The form opens prefilled from the record, not empty.
   await expect(dialog.getByLabel('الاسم الكامل')).toHaveValue(NAME);
@@ -65,17 +66,17 @@ test('editing an employee updates its row', async ({ page }) => {
 test('an employee is deactivated and reactivated', async ({ page }) => {
   await page.goto('/#employees');
 
-  await row(page).getByTitle('إيقاف').click();
+  await row(page).getByRole('button', { name: /إيقاف/ }).click();
   await expect(row(page)).toContainText('غير نشط');
 
-  await row(page).getByTitle('تفعيل').click();
+  await row(page).getByRole('button', { name: /تفعيل/ }).click();
   await expect(row(page)).toContainText('نشط');
 });
 
 test('deleting an employee asks for the archive confirmation', async ({ page }) => {
   await page.goto('/#employees');
 
-  await row(page).getByTitle('حذف').click();
+  await row(page).getByRole('button', { name: /حذف/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('سيُؤرشف سجل الموظف');
   await dialog.getByRole('button', { name: 'حذف' }).click();

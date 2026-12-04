@@ -4,6 +4,26 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — تفكيك `EmployeesScreen`
+
+| قبل | بعد |
+|---|---|
+| `EmployeesScreen.tsx` = 318 سطراً في ملف واحد | **178** — الحالة والكتابات (`load`، `save`، `toggleActive`، `remove`، حوار الحذف) والتركيب فقط |
+| — | `employees/EmployeesTable.tsx` (110) — الجدول والفارغ |
+| — | `employees/EmployeeDialog.tsx` (89) — نموذج الإنشاء/التعديل |
+| — | `employees/format.ts` (36) — `EmployeeForm`، `EMPTY_FORM`، `formFor`، `UserOption` |
+
+- `formFor` أزالت 7 أسطر من تعبئة النموذج المكرّرة يدوياً في `openEdit`،
+  والـ`EMPTY` صار `EMPTY_FORM` في `format.ts` مثل شاشة Users.
+- **إمكانية الوصول:** أزرار الصف الثلاثة أيقونية بلا نص، فأضيف لكل واحد
+  `aria-label="<الفعل> <اسم الموظف>"` مع الإبقاء على `title`. الاختبار الآن
+  يصل إليها بالدور والاسم (`getByRole('button', { name: /تعديل موظف/ })`)
+  بدل `getByTitle` — أي يختبرها كما يراها قارئ الشاشة.
+- `fail(e)` واحدة تثلّث التوست في ثلاثة مسارات (كانت تلاث مرات).
+- لا سطر جديد في `App.tsx`: الشاشة تحتفظ بنفس التوقيع `{ canManageUsers }`.
+
+**البوابات:** lint 0/0، typecheck 0، build 0، e2e **44/44** (employees 5/5 وحده).
+
 ### 2026-12-04 — e2e لشاشة الموظفين + `serial` صريح في `roles.spec.ts`
 
 **`employees.spec.ts` (جديد، مشروع `employees`) — كان الموظفون بلا أي تغطية:**
