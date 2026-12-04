@@ -1,15 +1,25 @@
 /**
  * Users management (users.view / users.manage server-side permissions).
+ *
+ * This screen owns the state and the writes; `users/` renders it.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { User } from '@ros/types';
-import { Badge, Button, Card, ConfirmDialog, DataTable, Dialog, Field, Input, useToast } from '@ros/ui';
+import { Button, ConfirmDialog, useToast } from '@ros/ui';
+import { EMPTY_FORM, formFor, isActive, type UserForm } from './users/format';
+import { OverridesDialog, UserFormDialog, type OverrideMode } from './users/UserDialogs';
+import { UsersTable } from './users/UsersTable';
 
 interface RoleRef {
   id: string;
   name: string;
+}
+
+interface PermRef {
+  code: string;
+  module: string;
 }
 
 export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; canManage: boolean }) {
@@ -24,16 +34,20 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
 
   // Per-user permission overrides: 'inherit' entries are absent from the PUT
   // payload; grant/deny map to user_permissions.granted true/false.
-  type OverrideMode = 'inherit' | 'grant' | 'deny';
   const [overridesFor, setOverridesFor] = useState<User | null>(null);
   const [overrideDraft, setOverrideDraft] = useState<Record<string, OverrideMode>>({});
-  const [permList, setPermList] = useState<{ code: string; module: string }[]>([]);
+  const [permList, setPermList] = useState<PermRef[]>([]);
   const [overridesBusy, setOverridesBusy] = useState(false);
+
+  const [form, setForm] = useState<UserForm>(EMPTY_FORM);
+  const patchForm = (patch: Partial<UserForm>) => setForm((f) => ({ ...f, ...patch }));
+
+  const guard = (e: unknown): string => (e instanceof ApiClientError ? e.message : t('errors.network'));
 
   const openOverrides = async (u: User) => {
     try {
       const [perms, current] = await Promise.all([
-        api.get<{ items: { code: string; module: string }[] }>('/permissions'),
+        api.get<{ items: PermRef[] }>('/permissions'),
         api.get<{ items: { code: string; granted: boolean }[] }>(
           `/users/${u.id}/permission-overrides`,
         ),
@@ -45,7 +59,7 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
       setOverrideDraft(draft);
       setOverridesFor(u);
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      toast(guard(e), 'error');
     }
   };
 
@@ -62,13 +76,11 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
       setOverridesFor(null);
       onChanged();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      toast(guard(e), 'error');
     } finally {
       setOverridesBusy(false);
     }
   };
-
-  const [form, setForm] = useState({ username: '', full_name: '', password: '', pin: '', role_ids: [] as string[] });
 
   const load = useCallback(async () => {
     try {
@@ -79,7 +91,7 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
       setUsers(u.items);
       setRoles(r.items.map((x) => ({ id: x.id, name: x.name })));
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      toast(guard(e), 'error');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -87,8 +99,6 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
   useEffect(() => {
     void load();
   }, [load]);
-
-  const guard = (e: unknown): string => (e instanceof ApiClientError ? e.message : t('errors.network'));
 
   const submit = async () => {
     setBusy(true);
@@ -114,7 +124,7 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
       }
       setOpen(false);
       setEditing(null);
-      setForm({ username: '', full_name: '', password: '', pin: '', role_ids: [] });
+      setForm(EMPTY_FORM);
       await load();
       onChanged();
     } catch (e) {
@@ -126,14 +136,12 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
 
   const toggleActive = async (user: User) => {
     try {
-      await api.patch(`/users/${user.id}`, { is_active: !user_is_active(user) });
+      await api.patch(`/users/${user.id}`, { is_active: !isActive(user) });
       await load();
     } catch (e) {
       toast(guard(e), 'error');
     }
   };
-
-  const user_is_active = (u: User) => u.is_active !== false;
 
   const revokeSessions = async (user: User) => {
     try {
@@ -155,193 +163,57 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
     }
   };
 
+  const startCreate = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setOpen(true);
+  };
+
+  const startEdit = (u: User) => {
+    setEditing(u);
+    setForm(formFor(u));
+    setOpen(true);
+  };
+
   return (
     <div>
       <div className="ros-row ros-row--spread" style={{ marginBottom: 14 }}>
         <h2 style={{ margin: 0 }}>{t('nav.users')}</h2>
-        <Button
-          variant="primary"
-          onClick={() => {
-            setEditing(null);
-            setForm({ username: '', full_name: '', password: '', pin: '', role_ids: [] });
-            setOpen(true);
-          }}
-        >
+        <Button variant="primary" onClick={startCreate}>
           + {t('app.create')}
         </Button>
       </div>
 
-      <Card>
-        <DataTable
-          rows={users}
-          rowKey={(u) => u.id}
-          columns={[
-            { key: 'username', header: t('users.username'), render: (u) => <strong>{u.username}</strong> },
-            { key: 'name', header: t('users.fullName'), render: (u) => u.full_name ?? '—' },
-            {
-              key: 'roles',
-              header: t('users.roles'),
-              render: (u) => u.roles.map((r) => r.name).join(', ') || '—',
-            },
-            {
-              key: 'active',
-              header: t('users.active'),
-              render: (u) => (user_is_active(u) ? <Badge tone="success">✓</Badge> : <Badge tone="danger">✕</Badge>),
-            },
-            {
-              key: 'actions',
-              header: '',
-              render: (u) => (
-                <div className="ros-row">
-                  <Button
-                    className="ros-btn--sm"
-                    onClick={() => {
-                      setEditing(u);
-                      setForm({
-                        username: u.username,
-                        full_name: u.full_name ?? '',
-                        password: '',
-                        pin: '',
-                        role_ids: u.roles.map((r) => r.id),
-                      });
-                      setOpen(true);
-                    }}
-                  >
-                    {t('app.edit')}
-                  </Button>
-                  {canManage && (
-                    <Button className="ros-btn--sm" onClick={() => void openOverrides(u)}>
-                      🔐
-                    </Button>
-                  )}
-                  <Button
-                    className="ros-btn--sm"
-                    aria-label={`${t('users.sessionsRevoked')} ${u.username}`}
-                    title={t('users.sessionsRevoked')}
-                    onClick={() => void revokeSessions(u)}
-                  >
-                    ⏻
-                  </Button>
-                  <Button
-                    className="ros-btn--sm"
-                    aria-label={`${user_is_active(u) ? t('employees.deactivate') : t('employees.activate')} ${u.username}`}
-                    title={user_is_active(u) ? t('employees.deactivate') : t('employees.activate')}
-                    onClick={() => void toggleActive(u)}
-                  >
-                    {user_is_active(u) ? '⛔' : '✅'}
-                  </Button>
-                  <Button
-                    className="ros-btn--sm ros-btn--danger"
-                    aria-label={`${t('app.delete')} ${u.username}`}
-                    title={t('app.delete')}
-                    onClick={() => setConfirmDelete(u)}
-                  >
-                    🗑
-                  </Button>
-                </div>
-              ),
-            },
-          ]}
-        />
-      </Card>
+      <UsersTable
+        users={users}
+        canManage={canManage}
+        onEdit={startEdit}
+        onOverrides={(u) => void openOverrides(u)}
+        onRevoke={(u) => void revokeSessions(u)}
+        onToggle={(u) => void toggleActive(u)}
+        onDelete={setConfirmDelete}
+      />
 
-      <Dialog open={open} onClose={() => setOpen(false)} title={editing ? t('app.edit') : t('app.create')}>
-        <Field label={t('users.username')}>
-          <Input
-            value={form.username}
-            disabled={Boolean(editing)}
-            onChange={(e) => setForm({ ...form, username: e.target.value })}
-            placeholder="cashier2"
-          />
-        </Field>
-        <Field label={t('users.fullName')}>
-          <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-        </Field>
-        <Field label={t('users.password')}>
-          <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </Field>
-        <Field label={`${t('users.pin')} (4-6)`}>
-          <Input
-            inputMode="numeric"
-            maxLength={6}
-            value={form.pin}
-            onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })}
-          />
-        </Field>
-        <Field label={t('users.roles')}>
-          <div className="ros-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            {roles.map((r) => (
-              <label key={r.id} className="ros-row" style={{ fontSize: 13 }}>
-                <input
-                  type="checkbox"
-                  checked={form.role_ids.includes(r.id)}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      role_ids: e.target.checked ? [...form.role_ids, r.id] : form.role_ids.filter((id) => id !== r.id),
-                    })
-                  }
-                />
-                {r.name}
-              </label>
-            ))}
-          </div>
-        </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={busy || (!editing && !form.username) || (!editing && form.password.length < 10)} onClick={() => void submit()}>
-          {t('app.save')}
-        </Button>
-      </Dialog>
+      <UserFormDialog
+        open={open}
+        editing={editing}
+        roles={roles}
+        form={form}
+        busy={busy}
+        onChange={patchForm}
+        onSubmit={() => void submit()}
+        onClose={() => setOpen(false)}
+      />
 
-      {/* Per-user permission overrides: tri-state per permission; grants are
-          bounded server-side by assert_can_grant. */}
-      <Dialog
-        open={overridesFor !== null}
+      <OverridesDialog
+        target={overridesFor}
+        permList={permList}
+        draft={overrideDraft}
+        busy={overridesBusy}
+        onDraft={(code, mode) => setOverrideDraft((d) => ({ ...d, [code]: mode }))}
+        onSave={() => void saveOverrides()}
         onClose={() => setOverridesFor(null)}
-        title={t('overrides.title', { name: overridesFor?.username ?? '' })}
-        wide
-      >
-        <p style={{ color: 'var(--ros-text-muted)', fontSize: 13 }}>{t('overrides.note')}</p>
-        <div style={{ maxHeight: '55vh', overflowY: 'auto' }}>
-          {Object.entries(
-            permList.reduce<Record<string, { code: string; module: string }[]>>((acc, p) => {
-              (acc[p.module] ||= []).push(p);
-              return acc;
-            }, {}),
-          ).map(([module, perms]) => (
-            <div key={module} style={{ marginBottom: 14 }}>
-              <strong style={{ fontSize: 12.5 }}>{module}</strong>
-              {perms.map((p) => (
-                <div
-                  key={p.code}
-                  className="ros-row ros-row--spread"
-                  style={{ padding: '4px 0', borderBottom: '1px solid var(--ros-border)', fontSize: 12.5 }}
-                >
-                  <span>{p.code}</span>
-                  <span className="ros-row" style={{ gap: 10 }}>
-                    {(['inherit', 'grant', 'deny'] as OverrideMode[]).map((mode) => (
-                      <label key={mode} className="ros-row" style={{ gap: 4, fontSize: 12 }}>
-                        <input
-                          type="radio"
-                          name={`ovr-${p.code}`}
-                          checked={overrideDraft[p.code] === mode}
-                          onChange={() => setOverrideDraft({ ...overrideDraft, [p.code]: mode })}
-                        />
-                        {t(`overrides.${mode}`)}
-                      </label>
-                    ))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-        <div className="ros-row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
-          <Button onClick={() => setOverridesFor(null)}>{t('app.cancel')}</Button>
-          <Button variant="primary" disabled={overridesBusy} onClick={() => void saveOverrides()}>
-            {t('app.save')}
-          </Button>
-        </div>
-      </Dialog>
+      />
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}

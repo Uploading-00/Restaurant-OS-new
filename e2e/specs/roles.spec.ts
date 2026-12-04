@@ -151,7 +151,7 @@ test('per-user permission overrides are saved and reload', async ({ page }) => {
 
   await page.goto('/#users');
   const row = page.getByRole('row', { name: /e2e-override/ });
-  await row.getByRole('button', { name: '🔐' }).click();
+  await row.getByRole('button', { name: 'التجاوزات لـ e2e-override' }).click();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('e2e-override');
@@ -163,7 +163,7 @@ test('per-user permission overrides are saved and reload', async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   // Reopening reads the overrides back from the server.
-  await row.getByRole('button', { name: '🔐' }).click();
+  await row.getByRole('button', { name: 'التجاوزات لـ e2e-override' }).click();
   const reopened = page.getByRole('dialog');
   await expect(
     reopened.locator('div.ros-row', { hasText: 'products.create' }).locator('label', { hasText: 'منع' }).locator('input'),

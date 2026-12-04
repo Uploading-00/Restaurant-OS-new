@@ -4,6 +4,28 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — تفكيك `UsersScreen` (357 → 229 + `users/`)
+
+الشاشة تحتفظ بالحالة والكتابات (`load`، `submit`، `openOverrides`،
+`saveOverrides`، `toggleActive`، `revokeSessions`، `remove`):
+
+| الملف | الأسطر | يغطيه |
+|---|---|---|
+| `UsersScreen.tsx` | 229 | الحالة + الطلبات + التركيب + `ConfirmDialog` |
+| `users/format.ts` | 32 | `isActive`، `roleNames`، `UserForm`، `EMPTY_FORM`، `formFor` |
+| `users/UsersTable.tsx` | 90 | الجدول وأزرار الصف |
+| `users/UserDialogs.tsx` | 170 | حوار النموذج + حوار التجاوزات الثلاثي |
+
+- `user_is_active` كانت **بعد** استخدامها في `toggleActive` (رفع دالة) وصارت
+  `isActive` في `format.ts`؛ نفس المنطق `is_active !== false` في مكان واحد.
+- `formFor(u)` يُلغي تكرار بناء `{username, full_name, password:'', pin:'', role_ids}`
+  الذي كان مكتوباً مرتين (إنشاء + تعديل).
+- تجميع الصلاحيات حسب الوحدة (`byModule`) خرج من JSX إلى أول الحوار.
+- تحسين واحد مقصود: زر التجاوزات (🔐) صار له `aria-label` من `overrides.title`
+  واختبار e2e يختبره بالاسم المقروء لا بالرمز.
+- حجم الشاشة 357 → **229**، والمجلد الجديد 3 ملفات؛ الإجمالي 357 → 521.
+- التحقق: `lint` 0/0 · `typecheck` · `build` · **e2e 39/39**.
+
 ### 2026-12-04 — e2e لشاشة المستخدمين قبل تفكيكها
 
 `roles.spec.ts` كان يغطي إنشاء مستخدم فقط. أُضيفت خمس حالات (13 حالة في
