@@ -140,30 +140,6 @@ jobs:
           key: playwright-${{ runner.os }}-chromium
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
-      - name: Probe vite dev startup (diagnostic)
-        run: |
-          set +e
-          {
-            echo "=== probe start $(date -u +%T) ==="
-            npm run dev -w @ros/app-pos -- --port 5191 > /tmp/vite-serve.log 2>&1 &
-            VITE_PID=$!
-            sleep 25
-            curl -sS -m 5 -o /dev/null -w "ipv4 127.0.0.1: %{http_code}\n" http://127.0.0.1:5191
-            echo "ipv4 curl exit: $?"
-            curl -sS -m 5 -o /dev/null -w "ipv6 [::1]: %{http_code}\n" "http://[::1]:5191"
-            echo "ipv6 curl exit: $?"
-            curl -sS -m 5 -o /dev/null -w "localhost: %{http_code}\n" http://localhost:5191
-            echo "localhost curl exit: $?"
-            echo "--- vite process ---"
-            ps aux | grep -E "vite|npm run dev" | grep -v grep | head -5
-            echo "--- vite own output ---"
-            cat /tmp/vite-serve.log
-            kill $VITE_PID 2>/dev/null
-            pkill -f "vite --port 5191" 2>/dev/null
-            echo "=== probe end $(date -u +%T) ==="
-          } > /tmp/vite-probe.log 2>&1
-          cat /tmp/vite-probe.log || true
-
       - name: Run browser E2E suite
         run: |
           npm run e2e 2>&1 | tee /tmp/e2e-run.log
