@@ -1,7 +1,8 @@
 /** Split: pick how many units of each line move to the new order. */
 import { useTranslation } from 'react-i18next';
 import type { Order } from '@ros/types';
-import { Button, Dialog, Input } from '@ros/ui';
+import { Input } from '@ros/ui';
+import { FormDialog, type Shell } from './FormDialog';
 
 export function SplitDialog({
   open,
@@ -10,9 +11,7 @@ export function SplitDialog({
   splitQty,
   onSplitQty,
   onConfirm,
-}: {
-  open: boolean;
-  onClose: () => void;
+}: Shell & {
   order: Order;
   splitQty: Record<string, number>;
   onSplitQty: (qty: Record<string, number>) => void;
@@ -21,7 +20,14 @@ export function SplitDialog({
   const { t } = useTranslation();
 
   return (
-    <Dialog open={open} onClose={onClose} title={t('order.split')} wide>
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={t('order.split')}
+      submitLabel={t('order.split')}
+      onSubmit={onConfirm}
+      wide
+    >
       {order.items.map((item) => (
         <div key={item.id} className="ros-row ros-row--spread" style={{ marginBottom: 8 }}>
           <span>
@@ -43,9 +49,6 @@ export function SplitDialog({
           />
         </div>
       ))}
-      <Button variant="primary" style={{ width: '100%' }} onClick={onConfirm}>
-        {t('order.split')}
-      </Button>
-    </Dialog>
+    </FormDialog>
   );
 }

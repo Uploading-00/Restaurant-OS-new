@@ -22,18 +22,15 @@ import type {
 } from '@ros/types';
 import { Badge, Button, useToast } from '@ros/ui';
 import { formatMoney } from '@ros/i18n';
-import { CancelDialog } from './order/CancelDialog';
 import { CartPanel } from './order/CartPanel';
 import { CheckoutDialog } from './order/CheckoutDialog';
-import { DiscountDialog } from './order/DiscountDialog';
+import { CancelDialog, DiscountDialog, MergeDialog, NoteDialog } from './order/FormDialogs';
 import { MenuPanel } from './order/MenuPanel';
-import { MergeDialog } from './order/MergeDialog';
 import { ModifierDialog } from './order/ModifierDialog';
-import { NoteDialog } from './order/NoteDialog';
 import { OrderActions } from './order/OrderActions';
 import { ReceiptCard } from './order/ReceiptCard';
 import { SplitDialog } from './order/SplitDialog';
-import { STATUS_TONE } from './order/format';
+import { STATUS_TONE, isEditable } from './order/format';
 import { TransferDialog } from './order/TransferDialog';
 
 interface Props {
@@ -351,7 +348,7 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
     });
   };
 
-  const dueAmount = useMemo(() => parseFloat(order.due_total || '0'), [order.due_total]);
+  const dueAmount = parseFloat(order.due_total || '0');
   const [productQuery, setProductQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const filteredProducts = useMemo(() => {
@@ -375,7 +372,7 @@ export function OrderScreen({ order: initial, onOrderChanged, onBack, permission
   // Follow the active locale: the i18n default ('ar') applied Arabic-locale
   // formatting even for English users.
   const money = (v: string) => formatMoney(v, order.currency, i18n.language);
-  const editable = order.status === 'draft' || order.status === 'held' || order.status === 'submitted';
+  const editable = isEditable(order);
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: 14, padding: '20px 20px 64px' }}>

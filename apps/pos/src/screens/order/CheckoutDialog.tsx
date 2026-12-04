@@ -34,6 +34,7 @@ export function CheckoutDialog({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
+  const entered = parseFloat(amount || '0');
 
   return (
     <Dialog open={open} onClose={onClose} title={t('checkout.title')}>
@@ -47,7 +48,7 @@ export function CheckoutDialog({
       <Field label={`${t('checkout.amount')} (${money(dueTotal)})`}>
         <Input inputMode="decimal" value={amount} onChange={(e) => onAmount(e.target.value)} />
       </Field>
-      {parseFloat(amount || '0') > dueAmount && (
+      {entered > dueAmount && (
         <div style={{ color: 'var(--ros-danger)', fontSize: 12, marginBottom: 8 }}>
           {t('checkout.overpay')}
         </div>
@@ -56,12 +57,7 @@ export function CheckoutDialog({
         variant="success"
         size="lg"
         style={{ width: '100%' }}
-        disabled={
-          busy ||
-          !method ||
-          parseFloat(amount || '0') <= 0 ||
-          parseFloat(amount || '0') > dueAmount
-        }
+        disabled={busy || !method || entered <= 0 || entered > dueAmount}
         onClick={onConfirm}
       >
         {busy ? t('app.loading') : t('checkout.confirmPayment')}

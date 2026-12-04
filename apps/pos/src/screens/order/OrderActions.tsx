@@ -5,6 +5,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Order } from '@ros/types';
 import { Button, Card } from '@ros/ui';
+import { isEditable } from './format';
 
 export function OrderActions({
   order,
@@ -32,8 +33,7 @@ export function OrderActions({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const editable =
-    order.status === 'draft' || order.status === 'held' || order.status === 'submitted';
+  const editable = isEditable(order);
 
   return (
     <Card style={{ marginTop: 12 }}>

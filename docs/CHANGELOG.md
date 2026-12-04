@@ -4,6 +4,26 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — مراجعة ناقدة لتفكيك POS: دمج الحوارات الصغيرة وإزالة تكرار
+
+| قبل | بعد |
+|---|---|
+| 15 ملفاً في `screens/order/` | **12 ملفاً** |
+| `DiscountDialog` · `MergeDialog` · `NoteDialog` · `CancelDialog` (142 سطراً في 4 ملفات) | `FormDialogs.tsx` (142) + `FormDialog.tsx` (38): قوقعة واحدة |
+| `SplitDialog` · `TransferDialog` يكرران `Dialog` + زر بعرض كامل | يستخدمان `FormDialog` (`wide`) |
+| `isEditable` مكرّر في `OrderScreen` و`OrderActions` | دالة واحدة في `order/format.ts` |
+| `parseFloat(amount \|\| '0')` ثلاث مرات في `CheckoutDialog` | `const entered` واحدة |
+| `dueAmount` داخل `useMemo` لحساب طَرَفي | ثابت عادي |
+
+- بلا تغيير سلوكي: نفس الحقول والتنبيهات وشروط التعطيل ونفس `variant` لكل زر
+  (إلغاء = danger، الباقي = primary)، ونفس `wide` في التقسيم.
+- **اعتراف بالحساب:** لم ينقص عدد الأسطر (1247 → 1289)؛ المكسب هو **ثلاث ملفات
+  أقل** وقوقعة حوار واحدة بدل ثلاث بدائل مكررة، والتكلفة سطور تعريف props لكل حوار.
+  `ModifierDialog` و`CheckoutDialog` لم يُحوَّلا إلى `FormDialog` عن قصد: احدهما
+  يحتاج `marginTop` على زرّه والآخر `size="lg"`، وإضافة خاصيتين للقوقعة
+  لأجلهما يجعلها أسوأ من المكوّنين الصريحين.
+- التحقق: `lint` 0/0 · `typecheck` · `build` · **e2e 24/24**.
+
 ### 2026-12-04 — M1-ب: تفكيك `OrderScreen.tsx` (728 سطراً) — شاشة الـPOS الأساسية
 
 لا يوجد ملف باسم `PosScreen.tsx`؛ شاشة الـPOS الأساسية هي `apps/pos/src/screens/OrderScreen.tsx`.

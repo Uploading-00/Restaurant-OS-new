@@ -1,7 +1,8 @@
 /** Move the order to another free table. */
 import { useTranslation } from 'react-i18next';
 import type { TableRow } from '@ros/types';
-import { Button, Dialog, Field, Select } from '@ros/ui';
+import { Field, Select } from '@ros/ui';
+import { FormDialog, type Shell } from './FormDialog';
 
 export function TransferDialog({
   open,
@@ -11,9 +12,7 @@ export function TransferDialog({
   target,
   onTarget,
   onConfirm,
-}: {
-  open: boolean;
-  onClose: () => void;
+}: Shell & {
   tables: TableRow[];
   currentTableId: string | null;
   target: string;
@@ -23,7 +22,14 @@ export function TransferDialog({
   const { t } = useTranslation();
 
   return (
-    <Dialog open={open} onClose={onClose} title={t('order.transfer')}>
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={t('order.transfer')}
+      submitLabel={t('order.transfer')}
+      onSubmit={onConfirm}
+      disabled={!target}
+    >
       <Field label={t('nav.tables')}>
         <Select value={target} onChange={(e) => onTarget(e.target.value)}>
           <option value="">—</option>
@@ -39,9 +45,6 @@ export function TransferDialog({
             ))}
         </Select>
       </Field>
-      <Button variant="primary" style={{ width: '100%' }} disabled={!target} onClick={onConfirm}>
-        {t('order.transfer')}
-      </Button>
-    </Dialog>
+    </FormDialog>
   );
 }
