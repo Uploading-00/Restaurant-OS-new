@@ -6,7 +6,7 @@
 import { useTranslation } from 'react-i18next';
 import { AlarmClock, RotateCcw } from 'lucide-react';
 import type { KdsTicket } from '@ros/types';
-import { clockTime, elapsedMinutes, LATE_AFTER_MINUTES } from './format';
+import { clockTime, elapsedMinutes } from './format';
 
 export function TicketCard({
   ticket,
@@ -27,7 +27,7 @@ export function TicketCard({
   const items = ticket.items.filter((i) => i.status !== 'void');
   const doneCount = items.filter((i) => i.status === 'done').length;
   const mins = elapsedMinutes(ticket.sent_at, now);
-  const late = mins >= LATE_AFTER_MINUTES && ticket.status !== 'ready';
+  const late = mins >= 12 && ticket.status !== 'ready';
   const ready = ticket.status === 'ready';
 
   return (

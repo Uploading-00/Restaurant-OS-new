@@ -15,6 +15,9 @@ import { LoginScreen } from './LoginScreen';
 import { KdsHeader } from './kds/KdsHeader';
 import { TicketBoard } from './kds/TicketBoard';
 
+/** Module scope, so it never changes identity across renders. */
+const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
 export function KdsApp() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -30,8 +33,6 @@ export function KdsApp() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [voidTarget, setVoidTarget] = useState<KdsTicket | null>(null);
 
-  const errorText = (e: unknown) => (e instanceof Error ? e.message : t('errors.network'));
-
   const load = useCallback(async () => {
     try {
       const [s, tk] = await Promise.all([
@@ -42,7 +43,7 @@ export function KdsApp() {
       setTickets(tk.items);
       setLoadError(null);
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : t('errors.network'));
+      setLoadError(errorText(e, t('errors.network')));
     }
   }, [t]);
 
@@ -100,7 +101,7 @@ export function KdsApp() {
       await api.post(`/kds/tickets/${ticket.id}/status`, { status });
       void load();
     } catch (e) {
-      toast(errorText(e), 'error');
+      toast(errorText(e, t('errors.network')), 'error');
     }
   };
 
@@ -109,7 +110,7 @@ export function KdsApp() {
       await api.post(`/kds/tickets/${ticket.id}/recall`, {});
       void load();
     } catch (e) {
-      toast(errorText(e), 'error');
+      toast(errorText(e, t('errors.network')), 'error');
     }
   };
 
@@ -118,7 +119,7 @@ export function KdsApp() {
       await api.post(`/kds/tickets/${ticket.id}/items/${itemId}/status`, { status });
       void load();
     } catch (e) {
-      toast(errorText(e), 'error');
+      toast(errorText(e, t('errors.network')), 'error');
     }
   };
 
