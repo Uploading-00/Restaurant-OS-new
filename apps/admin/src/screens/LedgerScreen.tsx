@@ -12,10 +12,8 @@ import { api, ApiClientError } from '@ros/api-client';
 import type { JournalEntry, LedgerAccount, LedgerPeriod, TrialBalance } from '@ros/types';
 import { Badge, Button, Card, ErrorState, Input, Spinner, useToast } from '@ros/ui';
 import { CURRENT_MONTH, localIso } from './ledger/format';
-import { JournalCard } from './ledger/JournalCard';
-import { ManualEntryCard } from './ledger/ManualEntryCard';
-import { PeriodsCard } from './ledger/PeriodsCard';
-import { TrialBalanceCard } from './ledger/TrialBalanceCard';
+import { EMPTY_ENTRY, ManualEntryCard, PeriodsCard, type EntryForm } from './ledger/LedgerForms';
+import { JournalCard, TrialBalanceCard } from './ledger/LedgerTables';
 
 export function LedgerScreen({
   canPost,
@@ -39,11 +37,11 @@ export function LedgerScreen({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const err = (e: unknown) => (e instanceof ApiClientError ? e.message : t('errors.network'));
+
   // Manual entry form
-  const [memo, setMemo] = useState('');
-  const [debitCode, setDebitCode] = useState('1000');
-  const [creditCode, setCreditCode] = useState('3000');
-  const [amount, setAmount] = useState('');
+  const [entry, setEntry] = useState<EntryForm>(EMPTY_ENTRY);
+  const patchEntry = (patch: Partial<EntryForm>) => setEntry((f) => ({ ...f, ...patch }));
 
   // Period lock form
   const [period, setPeriod] = useState(CURRENT_MONTH);
@@ -63,7 +61,7 @@ export function LedgerScreen({
       setAccounts(accs.items);
       setPeriods(locks.items);
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : t('errors.network'));
+      setError(err(e));
     } finally {
       setLoading(false);
     }
@@ -75,22 +73,21 @@ export function LedgerScreen({
   }, [load]);
 
   const postEntry = async () => {
-    if (!memo.trim() || !amount.trim()) return;
+    if (!entry.memo.trim() || !entry.amount.trim()) return;
     setBusy(true);
     try {
       await api.post('/ledger/entries', {
-        memo: memo.trim(),
+        memo: entry.memo.trim(),
         lines: [
-          { account_code: debitCode, debit: amount },
-          { account_code: creditCode, credit: amount },
+          { account_code: entry.debitCode, debit: entry.amount },
+          { account_code: entry.creditCode, credit: entry.amount },
         ],
       });
       toast(t('ledger.posted'), 'success');
-      setMemo('');
-      setAmount('');
+      setEntry(EMPTY_ENTRY);
       await load();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      toast(err(e), 'error');
     } finally {
       setBusy(false);
     }
@@ -103,7 +100,7 @@ export function LedgerScreen({
       toast(t('ledger.locked'), 'success');
       await load();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      toast(err(e), 'error');
     } finally {
       setBusy(false);
     }
@@ -116,7 +113,7 @@ export function LedgerScreen({
       toast(t('ledger.unlocked'), 'success');
       await load();
     } catch (e) {
-      toast(e instanceof ApiClientError ? e.message : t('errors.network'), 'error');
+      toast(err(e), 'error');
     } finally {
       setBusy(false);
     }
@@ -163,14 +160,8 @@ export function LedgerScreen({
               canPost={canPost}
               busy={busy}
               accounts={accounts}
-              memo={memo}
-              debitCode={debitCode}
-              creditCode={creditCode}
-              amount={amount}
-              onMemo={setMemo}
-              onDebit={setDebitCode}
-              onCredit={setCreditCode}
-              onAmount={setAmount}
+              entry={entry}
+              onChange={patchEntry}
               onPost={() => void postEntry()}
             />
             <PeriodsCard

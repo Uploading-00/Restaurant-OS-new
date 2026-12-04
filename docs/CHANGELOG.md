@@ -4,6 +4,22 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — مراجعة ناقدة لتفكيك `LedgerScreen` (6 ملفات → 4)
+
+| ما كان | ما صار | السبب |
+|---|---|---|
+| `TrialBalanceCard` + `JournalCard` في ملفين | `ledger/LedgerTables.tsx` (109) | جدولان للقراءة فقط في نفس الشاشة ونفس المصدر — نفس مبدأ دمج بطاقتي الكتالوج |
+| `ManualEntryCard` + `PeriodsCard` في ملفين | `ledger/LedgerForms.tsx` (153) | بطاقتا كتابة متجاورتان؛ فصلُهما ملفين كان يحتاج فتح ملفين لكل تعديل عليهما معاً |
+| `memo/debitCode/creditCode/amount` أربع حالات + 4 setters + 10 props | حالة `entry` واحدة + `patchEntry` + 6 props | السetters الأربعة كانت تمريراً محضاً؛ الآن `EMPTY_ENTRY` يوحّد التهيئة والتصفير |
+| `e instanceof ApiClientError ? e.message : t('errors.network')` في 4 مواضع | `err(e)` واحدة | كان الثمن 4× نفس السطر داخل ملف واحد |
+
+- حجم الشاشة 190 → **181**، والمجلد 6 → **4** ملفات، والإجمالي 480 → **469**.
+- **مراجعة العين الناقدة: لا شيء آخر يستحق الحذف.** `format.ts` باقٍ لأنه
+  يخدم ملفين (وإلا انتقلت `accountName` إلى المكوّن بلا مكسب)؛ شريط المدى
+  باقٍ في الشاشة لأنه 3 حقول مربوطة بالحالة؛ `SOURCE_KEY` باقٍ كخريطة صريحة
+  لأن استنتاجه من `source_type` سيُخفي حالات جديدة بصمت.
+- التحقق: `lint` 0/0 · `typecheck` · `build` · `e2e --project=admin` 14/14.
+
 ### 2026-12-04 — تفكيك `LedgerScreen` (360 → 190 + `ledger/`)
 
 الشاشة تحتفظ بالحالة والكتابات (`load`، `postEntry`، `lockPeriod`،
