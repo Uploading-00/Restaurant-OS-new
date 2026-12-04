@@ -62,6 +62,14 @@ export default defineConfig({
       use: { storageState: 'e2e/.auth/state.json' },
     },
     {
+      // The staff master file starts empty and the spec creates, edits and
+      // archives its own employee, so nothing leaks into the later projects.
+      name: 'employees',
+      testMatch: /employees\.spec\.ts/,
+      dependencies: ['seed'],
+      use: { storageState: 'e2e/.auth/state.json' },
+    },
+    {
       // Needs the seeded category/product; creates and deletes its own rows, so
       // it never changes what the later projects see.
       name: 'catalog',

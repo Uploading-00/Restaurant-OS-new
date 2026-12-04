@@ -13,6 +13,13 @@ import { test, expect } from '@playwright/test';
 import { api, storageStateFor, type LoginData, type RegisteredDevice } from '../api';
 import { E2E_API_URL, E2E_OWNER, E2E_STATE_PATH, E2E_UI_URL } from '../env';
 
+// Order matters here: the first case creates the cashier the editing/deactivate/
+// revoke cases act on, and the last case signs in as it to prove the server
+// enforces the permissions. Serial makes that dependency explicit, and stops
+// Playwright from skipping the dependent cases silently when an earlier one
+// fails (they would fail for a confusing reason otherwise).
+test.describe.configure({ mode: 'serial' });
+
 // Fixed names: the E2E database is recreated for every run, and Playwright may
 // restart the worker between tests (a failed test tears the module state down),
 // so a timestamp generated at import time would not survive into the next test.
