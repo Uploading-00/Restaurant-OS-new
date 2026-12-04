@@ -2,7 +2,6 @@
 import { useTranslation } from 'react-i18next';
 import type { Modifier, Product } from '@ros/types';
 import { Button, Dialog, Input } from '@ros/ui';
-import type { Shell } from './types';
 
 export function ModifiersDialog({
   target,
@@ -17,8 +16,9 @@ export function ModifiersDialog({
   busy,
   onCreate,
   onSave,
-}: Omit<Shell, 'open'> & {
+}: {
   target: Product | null;
+  onClose: () => void;
   list: Modifier[];
   selected: string[];
   onSelected: (ids: string[]) => void;

@@ -62,6 +62,14 @@ export default defineConfig({
       use: { storageState: 'e2e/.auth/state.json' },
     },
     {
+      // Needs the seeded category/product; creates and deletes its own rows, so
+      // it never changes what the later projects see.
+      name: 'catalog',
+      testMatch: /catalog\.spec\.ts/,
+      dependencies: ['seed'],
+      use: { storageState: 'e2e/.auth/state.json' },
+    },
+    {
       name: 'pos',
       testMatch: /pos\.spec\.ts/,
       dependencies: ['seed'],

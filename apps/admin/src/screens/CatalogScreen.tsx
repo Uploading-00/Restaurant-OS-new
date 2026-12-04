@@ -8,12 +8,10 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Category, InventoryItem, Modifier, Product, ProductIngredient } from '@ros/types';
 import { useToast } from '@ros/ui';
-import { CategoriesCard } from './catalog/CategoriesCard';
-import { IngredientsDialog } from './catalog/IngredientsDialog';
+import { CategoriesCard, ProductsCard } from './catalog/CatalogCards';
+import { IngredientsDialog, type IngLink } from './catalog/IngredientsDialog';
 import { ModifiersDialog } from './catalog/ModifiersDialog';
-import { CategoryDialog, ProductDialog } from './catalog/ProductDialogs';
-import { ProductsCard } from './catalog/ProductsCard';
-import { EMPTY_DRAFT, type IngLink, type ProductDraft } from './catalog/types';
+import { EMPTY_DRAFT, CategoryDialog, ProductDialog, type ProductDraft } from './catalog/ProductDialogs';
 
 export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items' | 'categories' | 'add' }) {
   const { t } = useTranslation();
@@ -192,11 +190,7 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
     }
   };
 
-  const categoriesCard = (
-    <CategoriesCard categories={categories} onCreate={() => setCatOpen(true)} />
-  );
-
-  const productsCard = (
+  const cards = [
     <ProductsCard
       products={products}
       categories={categories}
@@ -205,24 +199,18 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
       onOpenModifiers={(p) => void openModifiers(p)}
       onToggle={(p) => void toggleProduct(p)}
       onDelete={(p) => void deleteProduct(p)}
-    />
-  );
+    />,
+    <CategoriesCard categories={categories} onCreate={() => setCatOpen(true)} />,
+  ];
+  // The categories view keeps the chips on top.
+  if (initialView === 'categories') cards.reverse();
 
   return (
     <div>
       <h2 style={{ marginTop: 0 }}>{t('nav.products')}</h2>
 
-      {initialView === 'categories' ? (
-        <>
-          {categoriesCard}
-          <div style={{ marginTop: 14 }}>{productsCard}</div>
-        </>
-      ) : (
-        <>
-          {productsCard}
-          <div style={{ marginTop: 14 }}>{categoriesCard}</div>
-        </>
-      )}
+      {cards[0]}
+      <div style={{ marginTop: 14 }}>{cards[1]}</div>
 
       <CategoryDialog
         open={catOpen}

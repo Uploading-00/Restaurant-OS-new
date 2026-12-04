@@ -2,7 +2,11 @@
 import { useTranslation } from 'react-i18next';
 import type { Category } from '@ros/types';
 import { Button, Dialog, Field, Input, Select } from '@ros/ui';
-import type { ProductDraft, Shell } from './types';
+
+/** A product being created in the dialog. */
+export type ProductDraft = { sku: string; name: string; price: string; category_id: string };
+
+export const EMPTY_DRAFT: ProductDraft = { sku: '', name: '', price: '', category_id: '' };
 
 export function CategoryDialog({
   open,
@@ -11,7 +15,9 @@ export function CategoryDialog({
   onName,
   busy,
   onCreate,
-}: Shell & {
+}: {
+  open: boolean;
+  onClose: () => void;
   name: string;
   onName: (value: string) => void;
   busy: boolean;
@@ -44,7 +50,9 @@ export function ProductDialog({
   categories,
   busy,
   onCreate,
-}: Shell & {
+}: {
+  open: boolean;
+  onClose: () => void;
   draft: ProductDraft;
   onDraft: (patch: Partial<ProductDraft>) => void;
   categories: Category[];

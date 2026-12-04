@@ -1,4 +1,4 @@
-/** Product table: price, category, active state, and the per-row actions. */
+/** The two cards the catalog screen renders: products and category chips. */
 import { useTranslation } from 'react-i18next';
 import { Layers3, Tags } from 'lucide-react';
 import type { Category, Product } from '@ros/types';
@@ -100,6 +100,37 @@ export function ProductsCard({
           },
         ]}
       />
+    </Card>
+  );
+}
+
+export function CategoriesCard({
+  categories,
+  onCreate,
+}: {
+  categories: Category[];
+  onCreate: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <Card
+      title={t('nav.categories')}
+      actions={
+        <Button className="ros-btn--sm" onClick={onCreate}>
+          + {t('app.create')}
+        </Button>
+      }
+    >
+      <div className="ros-row" style={{ flexWrap: 'wrap' }}>
+        {categories.map((c) => (
+          <span key={c.id} className="ros-badge" style={{ marginInlineEnd: 6 }}>
+            {c.name}
+            {!c.is_active && ' (✕)'}
+          </span>
+        ))}
+        {categories.length === 0 && <span style={{ color: 'var(--ros-text-muted)' }}>—</span>}
+      </div>
     </Card>
   );
 }

@@ -3,7 +3,9 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { InventoryItem, Product } from '@ros/types';
 import { Button, Dialog, Input, Select } from '@ros/ui';
-import type { IngLink, Shell } from './types';
+
+/** One link row: an inventory item and how much of it one sale uses. */
+export type IngLink = { inventory_item_id: string; quantity: string };
 
 export function IngredientsDialog({
   target,
@@ -13,8 +15,9 @@ export function IngredientsDialog({
   items,
   busy,
   onSave,
-}: Omit<Shell, 'open'> & {
+}: {
   target: Product | null;
+  onClose: () => void;
   links: IngLink[];
   onLinks: Dispatch<SetStateAction<IngLink[]>>;
   items: InventoryItem[];
