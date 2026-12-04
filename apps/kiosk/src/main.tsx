@@ -106,7 +106,6 @@ function KioskApp() {
         setError(e instanceof Error ? e.message : String(e));
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Idle reset while ordering: any cart state untouched for 90s resets.
