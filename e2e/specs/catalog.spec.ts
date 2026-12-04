@@ -5,6 +5,7 @@
  * Serial: each step depends on the record the previous one created.
  */
 import { test, expect } from '@playwright/test';
+import { api } from '../api';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -97,6 +98,50 @@ test('the ingredient and modifier editors open for the product', async ({ page }
   await expect(modifiers.getByPlaceholder('السعر')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(modifiers).toBeHidden();
+});
+
+test('the ingredient links of the product are saved and reload from the server', async ({ page }) => {
+  await page.goto('/#catalog');
+
+  // The editor needs an inventory item to link; reuse the seeded one when the
+  // earlier inventory project created any, otherwise make one through the API.
+  const token = await page.evaluate(() => localStorage.getItem('ros.access'));
+  if (!token) throw new Error('the admin session has no access token');
+  const listed = await api<{ items: { id: string; name: string; is_active: boolean }[] }>(
+    '/inventory?page_size=200',
+    { token },
+  );
+  const item =
+    listed.items.filter((i) => i.is_active)[0] ??
+    (await api<{ id: string; name: string }>('/inventory', {
+      method: 'POST',
+      token,
+      body: {
+        sku: 'CAT-ING',
+        name: 'زيت زيتون للاختبار',
+        unit: 'kg',
+        reorder_level: '0',
+        cost_per_unit: '1',
+        opening_qty: '5',
+      },
+    }));
+
+  const row = page.locator('tbody tr', { hasText: PRODUCT_SKU });
+  await row.getByRole('button', { name: `المكونات المرتبطة ${PRODUCT_NAME}` }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '+ المكونات المرتبطة' }).click();
+  await dialog.getByRole('combobox').selectOption({ label: item.name });
+  await dialog.getByPlaceholder('الكمية لكل وحدة من المنتج').fill('0.25');
+  await dialog.getByRole('button', { name: 'حفظ المكونات' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Reopening reads the links back from the server, not from local state.
+  await row.getByRole('button', { name: `المكونات المرتبطة ${PRODUCT_NAME}` }).click();
+  const reopened = page.getByRole('dialog');
+  await expect(reopened.getByRole('combobox')).toHaveValue(item.id);
+  await expect(reopened.getByPlaceholder('الكمية لكل وحدة من المنتج')).toHaveValue(/^0\.25/);
+  await page.keyboard.press('Escape');
+  await expect(reopened).toBeHidden();
 });
 
 test('deleting the product asks for confirmation and removes it', async ({ page }) => {
