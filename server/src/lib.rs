@@ -21,7 +21,6 @@ pub mod backup;
 pub mod config;
 pub mod error;
 pub mod events;
-pub mod finreports;
 pub mod host;
 pub mod hr;
 pub mod install;
@@ -37,7 +36,6 @@ pub mod products;
 pub mod purchasing;
 pub mod rbac;
 pub mod reports;
-pub mod reports_center;
 pub mod response;
 pub mod settings;
 pub mod shifts;
@@ -48,6 +46,11 @@ pub mod time;
 
 pub use config::Config;
 pub use state::AppState;
+
+/// Backwards-compatible paths after the `reports/` re-grouping:
+/// `reports_center` was the module now at `reports::center`, and `finreports`
+/// the one now at `reports::financial`.
+pub use reports::{center as reports_center, financial as finreports};
 
 /// Server release version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -67,9 +70,9 @@ pub fn build_router(state: AppState) -> axum::Router {
         .merge(printing::router())
         .merge(inventory::router())
         .merge(purchasing::router())
-        .merge(reports::router())
-        .merge(reports_center::router())
-        .merge(finreports::router())
+        .merge(reports::sales::router())
+        .merge(reports::center::router())
+        .merge(reports::financial::router())
         .merge(ledger::router())
         .merge(hr::router())
         .merge(shifts::router())
