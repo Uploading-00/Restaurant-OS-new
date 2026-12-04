@@ -4,6 +4,26 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1-ب: تفكيك `CatalogScreen.tsx` (433 سطراً)
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `CatalogScreen.tsx` | 272 | الحالة + كل الكتابات (`load`/`guard`/إنشاء/تعديل/حذف) + ترتيب البطاقات والحوارات |
+| `catalog/ProductsCard.tsx` | 105 | جدول المنتجات وأزرار الصف |
+| `catalog/ModifiersDialog.tsx` | 98 | قائمة الإضافات + إنشاء إضافة + الحفظ |
+| `catalog/ProductDialogs.tsx` | 94 | حوارا إنشاء الصنف والمنتج |
+| `catalog/IngredientsDialog.tsx` | 78 | محرّر روابط المكونات |
+| `catalog/CategoriesCard.tsx` | 35 | شرائح الأصناف |
+| `catalog/types.ts` | 10 | `Shell` · `ProductDraft` · `EMPTY_DRAFT` · `IngLink` |
+
+- الشاشة تحتفظ بالحالة والكتابة (fetch/POST/PATCH/DELETE) والحوارات تُمرَّر لها
+  بـprops مُنوَّعة فقط — نفس نمط تفكيكات M1-ب السابقة.
+- بلا تغيير سلوكي: نفس الحقول والتحقق (`disabled` لكل حوار كما كان)، ونفس
+  `window.confirm` قبل الحذف، ونفس ترتيب البطاقات حسب `initialView`.
+- التحقق: `lint` 0/0 · `typecheck` · `build` · **e2e 24/24**. ⚠️ لا يوجد أي اختبار
+  e2e يفتح شاشة المنتجات فعلياً؛ الأربعة والعشرون تمرّ دون أن تلمس هذا الملف،
+  فالتفكيك مُتحقَّق منه بالمُصرِّف واللينت لا بالتشغيل.
+
 ### 2026-12-04 — مراجعة ناقدة لتفكيك POS: دمج الحوارات الصغيرة وإزالة تكرار
 
 | قبل | بعد |

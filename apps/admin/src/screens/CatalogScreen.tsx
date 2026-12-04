@@ -1,12 +1,19 @@
 /**
  * Catalog management: categories and products (products.* permissions).
+ *
+ * The screen owns the data and every write; `catalog/` renders it.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Layers3, Tags } from 'lucide-react';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Category, InventoryItem, Modifier, Product, ProductIngredient } from '@ros/types';
-import { Badge, Button, Card, DataTable, Dialog, Field, Input, Select, useToast } from '@ros/ui';
+import { useToast } from '@ros/ui';
+import { CategoriesCard } from './catalog/CategoriesCard';
+import { IngredientsDialog } from './catalog/IngredientsDialog';
+import { ModifiersDialog } from './catalog/ModifiersDialog';
+import { CategoryDialog, ProductDialog } from './catalog/ProductDialogs';
+import { ProductsCard } from './catalog/ProductsCard';
+import { EMPTY_DRAFT, type IngLink, type ProductDraft } from './catalog/types';
 
 export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items' | 'categories' | 'add' }) {
   const { t } = useTranslation();
@@ -16,12 +23,12 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
   const [catOpen, setCatOpen] = useState(false);
   const [prodOpen, setProdOpen] = useState(initialView === 'add');
   const [catName, setCatName] = useState('');
-  const [prod, setProd] = useState({ sku: '', name: '', price: '', category_id: '' });
+  const [prod, setProd] = useState<ProductDraft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);
 
   // Phase 5 ingredient editor (consumption source for order completion).
   const [ingTarget, setIngTarget] = useState<Product | null>(null);
-  const [ingLinks, setIngLinks] = useState<{ inventory_item_id: string; quantity: string }[]>([]);
+  const [ingLinks, setIngLinks] = useState<IngLink[]>([]);
   const [ingItems, setIngItems] = useState<InventoryItem[]>([]);
   const [ingBusy, setIngBusy] = useState(false);
 
@@ -156,7 +163,7 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
         category_id: prod.category_id || undefined,
       });
       setProdOpen(false);
-      setProd({ sku: '', name: '', price: '', category_id: '' });
+      setProd(EMPTY_DRAFT);
       await load();
       toast(t('products.saved'), 'success');
     } catch (e) {
@@ -186,81 +193,19 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
   };
 
   const categoriesCard = (
-    <Card
-      title={t('nav.categories')}
-      actions={
-        <Button className="ros-btn--sm" onClick={() => setCatOpen(true)}>
-          + {t('app.create')}
-        </Button>
-      }
-    >
-      <div className="ros-row" style={{ flexWrap: 'wrap' }}>
-        {categories.map((c) => (
-          <span key={c.id} className="ros-badge" style={{ marginInlineEnd: 6 }}>
-            {c.name}
-            {!c.is_active && ' (✕)'}
-          </span>
-        ))}
-        {categories.length === 0 && <span style={{ color: 'var(--ros-text-muted)' }}>—</span>}
-      </div>
-    </Card>
+    <CategoriesCard categories={categories} onCreate={() => setCatOpen(true)} />
   );
 
   const productsCard = (
-    <Card
-      title={t('nav.products')}
-      actions={
-        <Button className="ros-btn--sm" variant="primary" onClick={() => setProdOpen(true)}>
-          + {t('app.create')}
-        </Button>
-      }
-    >
-      <DataTable
-        rows={products}
-        rowKey={(p) => p.id}
-        columns={[
-          { key: 'sku', header: t('products.sku'), render: (p) => p.sku },
-          { key: 'name', header: t('products.name'), render: (p) => <strong>{p.name}</strong> },
-          { key: 'cat', header: t('products.category'), render: (p) => categories.find((c) => c.id === p.category_id)?.name ?? '—' },
-          { key: 'price', header: t('products.price'), render: (p) => <span className="ros-num">{p.price}</span> },
-          {
-            key: 'active',
-            header: t('products.active'),
-            render: (p) => (p.is_active ? <Badge tone="success">{t('products.active')}</Badge> : <Badge tone="danger">{t('products.inactive')}</Badge>),
-          },
-          {
-            key: 'actions',
-            header: '',
-            render: (p) => (
-              <div className="ros-row">
-                <Button className="ros-btn--sm" aria-label={`${t('inventory.ingredients')} ${p.name}`} onClick={() => void openIngredients(p)} title={t('inventory.ingredients')}>
-                  <Layers3 size={13} />
-                </Button>
-                <Button className="ros-btn--sm" aria-label={`${t('modifiers.manage')} ${p.name}`} onClick={() => void openModifiers(p)} title={t('modifiers.manage')}>
-                  <Tags size={13} />
-                </Button>
-                <Button
-                  className="ros-btn--sm"
-                  aria-label={`${p.is_active ? t('products.inactive') : t('products.active')} ${p.name}`}
-                  title={p.is_active ? t('products.inactive') : t('products.active')}
-                  onClick={() => void toggleProduct(p)}
-                >
-                  {p.is_active ? '⛔' : '✅'}
-                </Button>
-                <Button
-                  className="ros-btn--sm ros-btn--danger"
-                  aria-label={`${t('app.delete')} ${p.name}`}
-                  title={t('app.delete')}
-                  onClick={() => void deleteProduct(p)}
-                >
-                  🗑
-                </Button>
-              </div>
-            ),
-          },
-        ]}
-      />
-    </Card>
+    <ProductsCard
+      products={products}
+      categories={categories}
+      onCreate={() => setProdOpen(true)}
+      onOpenIngredients={(p) => void openIngredients(p)}
+      onOpenModifiers={(p) => void openModifiers(p)}
+      onToggle={(p) => void toggleProduct(p)}
+      onDelete={(p) => void deleteProduct(p)}
+    />
   );
 
   return (
@@ -279,155 +224,49 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
         </>
       )}
 
-      <Dialog open={catOpen} onClose={() => setCatOpen(false)} title={t('nav.categories')}>
-        <Field label={t('products.name')}>
-          <Input value={catName} onChange={(e) => setCatName(e.target.value)} />
-        </Field>
-        <Button variant="primary" style={{ width: '100%' }} disabled={busy || !catName.trim()} onClick={() => void createCategory()}>
-          {t('app.create')}
-        </Button>
-      </Dialog>
+      <CategoryDialog
+        open={catOpen}
+        onClose={() => setCatOpen(false)}
+        name={catName}
+        onName={setCatName}
+        busy={busy}
+        onCreate={() => void createCategory()}
+      />
 
-      <Dialog open={prodOpen} onClose={() => setProdOpen(false)} title={t('products.name')}>
-        <Field label={t('products.sku')}>
-          <Input value={prod.sku} onChange={(e) => setProd({ ...prod, sku: e.target.value })} />
-        </Field>
-        <Field label={t('products.name')}>
-          <Input value={prod.name} onChange={(e) => setProd({ ...prod, name: e.target.value })} />
-        </Field>
-        <Field label={t('products.price')}>
-          <Input inputMode="decimal" value={prod.price} onChange={(e) => setProd({ ...prod, price: e.target.value })} />
-        </Field>
-        <Field label={t('products.category')}>
-          <Select value={prod.category_id} onChange={(e) => setProd({ ...prod, category_id: e.target.value })}>
-            <option value="">—</option>
-            {categories.filter((c) => c.is_active).map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </Select>
-        </Field>
-        <Button
-          variant="primary"
-          style={{ width: '100%' }}
-          disabled={busy || !prod.sku.trim() || !prod.name.trim() || !prod.price}
-          onClick={() => void createProduct()}
-        >
-          {t('app.create')}
-        </Button>
-      </Dialog>
+      <ProductDialog
+        open={prodOpen}
+        onClose={() => setProdOpen(false)}
+        draft={prod}
+        onDraft={(patch) => setProd((p) => ({ ...p, ...patch }))}
+        categories={categories}
+        busy={busy}
+        onCreate={() => void createProduct()}
+      />
 
-      {/* Ingredient links (Phase 5): deduct stock when this product is sold */}
-      <Dialog
-        open={Boolean(ingTarget)}
+      <IngredientsDialog
+        target={ingTarget}
         onClose={() => setIngTarget(null)}
-        title={`${t('inventory.ingredients')} — ${ingTarget?.name ?? ''}`}
-        wide
-      >
-        {ingLinks.length === 0 && (
-          <p style={{ color: 'var(--ros-text-muted)', fontSize: 13 }}>{t('inventory.noIngredients')}</p>
-        )}
-        {ingLinks.map((l, idx) => (
-          <div key={idx} className="ros-row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-            <Select
-              value={l.inventory_item_id}
-              onChange={(e) => setIngLinks((ls) => ls.map((x, i) => (i === idx ? { ...x, inventory_item_id: e.target.value } : x)))}
-              style={{ flex: 2, minWidth: 180 }}
-            >
-              <option value="">—</option>
-              {ingItems.map((i) => (
-                <option key={i.id} value={i.id}>{i.name}</option>
-              ))}
-            </Select>
-            <Input
-              type="number"
-              step="0.001"
-              placeholder={t('inventory.ingredientQty')}
-              value={l.quantity}
-              onChange={(e) => setIngLinks((ls) => ls.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))}
-              style={{ flex: 1, minWidth: 120 }}
-            />
-            <Button className="ros-btn--sm ros-btn--danger" onClick={() => setIngLinks((ls) => ls.filter((_, i) => i !== idx))}>✕</Button>
-          </div>
-        ))}
-        <div className="ros-row" style={{ gap: 8, margin: '10px 0 14px' }}>
-          <Button onClick={() => setIngLinks((ls) => [...ls, { inventory_item_id: '', quantity: '1' }])}>
-            + {t('inventory.ingredients')}
-          </Button>
-        </div>
-        <Button variant="primary" style={{ width: '100%' }} disabled={ingBusy} onClick={() => void saveIngredients()}>
-          {t('inventory.setIngredients')}
-        </Button>
-      </Dialog>
+        links={ingLinks}
+        onLinks={setIngLinks}
+        items={ingItems}
+        busy={ingBusy}
+        onSave={() => void saveIngredients()}
+      />
 
-      {/* Modifier pick list (Phase 3): what the POS offers when this product is ordered */}
-      <Dialog
-        open={Boolean(modTarget)}
+      <ModifiersDialog
+        target={modTarget}
         onClose={() => setModTarget(null)}
-        title={t('modifiers.forProduct', { name: modTarget?.name ?? '' })}
-        wide
-      >
-        <p style={{ color: 'var(--ros-text-muted)', fontSize: 13, marginTop: 0 }}>{t('modifiers.note')}</p>
-        {modList.filter((m) => m.is_active).length === 0 && (
-          <p style={{ color: 'var(--ros-text-muted)', fontSize: 13 }}>{t('modifiers.empty')}</p>
-        )}
-        <div style={{ maxHeight: '34vh', overflowY: 'auto', marginBottom: 10 }}>
-          {modList
-            .filter((m) => m.is_active)
-            .map((m) => (
-              <label
-                key={m.id}
-                className="ros-row ros-row--spread"
-                style={{ padding: '5px 0', borderBottom: '1px solid var(--ros-border)', fontSize: 13 }}
-              >
-                <span className="ros-row" style={{ gap: 8 }}>
-                  <input
-                    type="checkbox"
-                    checked={modSelected.includes(m.id)}
-                    onChange={(e) =>
-                      setModSelected((ids) =>
-                        e.target.checked ? [...ids, m.id] : ids.filter((id) => id !== m.id),
-                      )
-                    }
-                  />
-                  {m.name}
-                </span>
-                <span className="ros-num">{m.price}</span>
-              </label>
-            ))}
-        </div>
-
-        {/* Create a new modifier inline */}
-        <div className="ros-row" style={{ gap: 8, margin: '10px 0 14px', flexWrap: 'wrap' }}>
-          <Input
-            placeholder={t('modifiers.name')}
-            value={modNewName}
-            onChange={(e) => setModNewName(e.target.value)}
-            style={{ flex: 2, minWidth: 160 }}
-          />
-          <Input
-            inputMode="decimal"
-            placeholder={t('modifiers.price')}
-            value={modNewPrice}
-            onChange={(e) => setModNewPrice(e.target.value)}
-            style={{ flex: 1, minWidth: 100 }}
-          />
-          <Button
-            disabled={modBusy || !modNewName.trim() || !modNewPrice}
-            onClick={() => void createModifier()}
-          >
-            + {t('modifiers.add')}
-          </Button>
-        </div>
-
-        <Button
-          variant="primary"
-          style={{ width: '100%' }}
-          disabled={modBusy}
-          onClick={() => void saveModifiers()}
-        >
-          {t('app.save')}
-        </Button>
-      </Dialog>
+        list={modList}
+        selected={modSelected}
+        onSelected={setModSelected}
+        newName={modNewName}
+        onNewName={setModNewName}
+        newPrice={modNewPrice}
+        onNewPrice={setModNewPrice}
+        busy={modBusy}
+        onCreate={() => void createModifier()}
+        onSave={() => void saveModifiers()}
+      />
     </div>
   );
 }
