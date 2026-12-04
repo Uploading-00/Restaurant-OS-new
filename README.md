@@ -81,7 +81,7 @@ permissions), plus a browser-driven UI walkthrough (see `docs/screenshots/`).
   a scratch database, checks schema version and row counts, records the result
   and drops the scratch DB, honest PITR reporting (never `ready` without WAL
   archiving + a passed drill), first-run **installation wizard**
-  (`ROS_SETUP_WIZARD=true` → `/setup`), and operational monitoring in
+  (`ROS_SETUP_WIZARD=true` → `/api/v1/setup`), and operational monitoring in
   `/system/metrics` + the Settings screen. An optional LAN **print agent**
   lives in `tools/print-agent`.
 

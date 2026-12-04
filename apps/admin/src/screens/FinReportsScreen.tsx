@@ -156,6 +156,7 @@ export function FinReportsScreen() {
       </Card>
 
       <ConfirmDialog
+        cancelLabel={t('app.cancel')}
         open={confirmOpen}
         title={t('finrep.generateZ')}
         message={t('finrep.confirmZ')}

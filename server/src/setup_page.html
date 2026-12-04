@@ -59,7 +59,9 @@
   After setup, sign in from the POS. The first device to log in is authorized automatically.</p>
 </main>
 <script>
-  const apiBase = location.pathname.startsWith('/api/v1') ? location.pathname.slice(0, 8) : '/api/v1';
+  // '/api/v1/setup'.slice(0, 8) leaves a trailing slash → /api/v1//setup/…,
+  // which the router rejects as "unknown API route". Keep the bare prefix.
+  const apiBase = location.pathname.startsWith('/api/v1') ? location.pathname.slice(0, 7) : '/api/v1';
   const msg = document.getElementById('msg');
   const form = document.getElementById('f');
   const btn = document.getElementById('submit');

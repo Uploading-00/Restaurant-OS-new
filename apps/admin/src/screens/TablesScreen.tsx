@@ -86,7 +86,7 @@ export function TablesScreen() {
       <h2 style={{ marginTop: 0 }}>{t('nav.tables')}</h2>
 
       <Card
-        title={t('nav.categories')}
+        title={t('tables.sections')}
         actions={
           <Button className="ros-btn--sm" onClick={() => setSecOpen(true)}>
             + {t('app.create')}
@@ -134,7 +134,7 @@ export function TablesScreen() {
       </Card>
 
       <Dialog open={secOpen} onClose={() => setSecOpen(false)} title={t('app.create')}>
-        <Field label={t('products.name')}>
+        <Field label={t('tables.sectionName')}>
           <Input value={secName} onChange={(e) => setSecName(e.target.value)} />
         </Field>
         <Button variant="primary" style={{ width: '100%' }} disabled={busy || !secName.trim()} onClick={() => void createSection()}>
@@ -143,7 +143,7 @@ export function TablesScreen() {
       </Dialog>
 
       <Dialog open={tableOpen} onClose={() => setTableOpen(false)} title={t('app.create')}>
-        <Field label={t('products.name')}>
+        <Field label={t('tables.tableName')}>
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="ط5" />
         </Field>
         <Field label={t('tables.seats')}>

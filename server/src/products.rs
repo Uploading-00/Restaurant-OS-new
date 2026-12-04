@@ -360,9 +360,9 @@ async fn get_product(
     .map_err(ApiError::from)?
     .ok_or_else(|| ApiError::NotFound("product not found".into()))?;
 
-    let modifiers: Vec<(Uuid, String, Decimal)> = sqlx::query_as(
+    let modifiers: Vec<(Uuid, String, Decimal, bool)> = sqlx::query_as(
         r#"
-        SELECT m.id, m.name, m.price FROM product_modifiers pm
+        SELECT m.id, m.name, m.price, m.is_active FROM product_modifiers pm
         JOIN modifiers m ON m.id = pm.modifier_id AND m.is_active = TRUE
         WHERE pm.product_id = $1
         ORDER BY pm.sort_order
@@ -375,7 +375,9 @@ async fn get_product(
 
     let mods: Vec<serde_json::Value> = modifiers
         .into_iter()
-        .map(|(id, name, price)| json!({ "id": id, "name": name, "price": price.to_string() }))
+        .map(|(id, name, price, is_active)| {
+            json!({ "id": id, "name": name, "price": price.to_string(), "is_active": is_active })
+        })
         .collect();
 
     Ok(ok(
