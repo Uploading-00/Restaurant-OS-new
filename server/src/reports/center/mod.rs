@@ -13,13 +13,10 @@
 //! Access: `reports.view` to read, `reports.export` to download.
 
 use axum::extract::{Query, State};
-use axum::http::{header, StatusCode};
-use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::Router;
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use rust_decimal::Decimal;
-use rust_xlsxwriter::{Format, Workbook};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sqlx::PgPool;
@@ -42,7 +39,7 @@ fn parse_date(value: &str) -> ApiResult<NaiveDate> {
         .map_err(|_| ApiError::Validation("dates must use YYYY-MM-DD".into()))
 }
 
-struct Range {
+pub(super) struct Range {
     from: NaiveDate,
     to: NaiveDate,
     start: DateTime<Utc>,
@@ -50,7 +47,11 @@ struct Range {
 }
 
 /// Resolve `from`/`to` (inclusive local dates) into a UTC half-open window.
-async fn resolve_range(pool: &PgPool, from: Option<&str>, to: Option<&str>) -> ApiResult<Range> {
+pub(super) async fn resolve_range(
+    pool: &PgPool,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> ApiResult<Range> {
     let timezone: String = sqlx::query_scalar("SELECT timezone FROM restaurant_settings LIMIT 1")
         .fetch_optional(pool)
         .await
@@ -244,7 +245,7 @@ async fn compute_period_totals(
 }
 
 /// A flat table used by both export formats.
-struct Table {
+pub(super) struct Table {
     columns: Vec<&'static str>,
     rows: Vec<Vec<String>>,
 }
@@ -277,7 +278,7 @@ struct SalesRow {
     orders: i64,
 }
 
-async fn load_sales(
+pub(super) async fn load_sales(
     pool: &PgPool,
     range: &Range,
     group_by: &str,
@@ -393,7 +394,11 @@ struct ProductRow {
     orders: i64,
 }
 
-async fn load_products(pool: &PgPool, range: &Range, limit: i64) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_products(
+    pool: &PgPool,
+    range: &Range,
+    limit: i64,
+) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let limit = limit.clamp(1, 500);
     let rows: Vec<ProductRow> = sqlx::query_as(
@@ -468,7 +473,7 @@ struct HourRow {
     orders: i64,
 }
 
-async fn load_hours(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_hours(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let timezone: String = sqlx::query_scalar("SELECT timezone FROM restaurant_settings LIMIT 1")
         .fetch_optional(pool)
@@ -537,7 +542,7 @@ struct InventoryRow {
     low: bool,
 }
 
-async fn load_inventory(pool: &PgPool) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_inventory(pool: &PgPool) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let rows: Vec<InventoryRow> = sqlx::query_as(
         r#"
@@ -611,7 +616,7 @@ struct SupplierRow {
     total: Decimal,
 }
 
-async fn load_purchases(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_purchases(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let rows: Vec<SupplierRow> = sqlx::query_as(
         r#"
@@ -662,7 +667,7 @@ async fn load_purchases(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table
     Ok((payload, table))
 }
 
-async fn load_financial(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_financial(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let mut conn = pool.acquire().await.map_err(ApiError::from)?;
     let totals = compute_period_totals(&mut conn, range, None).await?;
@@ -786,159 +791,7 @@ async fn financial(
     Ok(ok(&request_id.to_string(), payload))
 }
 
-// ---------------------------------------------------------------------------
-// Export (CSV / XLSX)
-// ---------------------------------------------------------------------------
-
-#[derive(Deserialize)]
-struct ExportQuery {
-    report: String,
-    format: String,
-    #[serde(default)]
-    from: Option<String>,
-    #[serde(default)]
-    to: Option<String>,
-    #[serde(default)]
-    group_by: Option<String>,
-    #[serde(default)]
-    limit: Option<i64>,
-}
-
-fn csv_field(value: &str) -> String {
-    if value.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value.to_string()
-    }
-}
-
-/// UTF-8 **BOM** + CRLF: Excel opens Arabic CSV correctly.
-fn csv_bytes(table: &Table) -> Vec<u8> {
-    let mut out = String::from("\u{feff}");
-    out.push_str(
-        &table
-            .columns
-            .iter()
-            .map(|c| csv_field(c))
-            .collect::<Vec<_>>()
-            .join(","),
-    );
-    out.push_str("\r\n");
-    for row in &table.rows {
-        out.push_str(
-            &row.iter()
-                .map(|c| csv_field(c))
-                .collect::<Vec<_>>()
-                .join(","),
-        );
-        out.push_str("\r\n");
-    }
-    out.into_bytes()
-}
-
-fn xlsx_bytes(table: &Table, title: &str) -> ApiResult<Vec<u8>> {
-    let mut workbook = Workbook::new();
-    let bold = Format::new().set_bold();
-    let sheet = workbook.add_worksheet();
-    sheet
-        .set_name(title)
-        .map_err(|e| ApiError::internal(e.to_string()))?;
-
-    for (col, name) in table.columns.iter().enumerate() {
-        let col = col as u16;
-        sheet
-            .write_string_with_format(0, col, *name, &bold)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        sheet
-            .set_column_width(col, 18)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-    }
-    for (r, row) in table.rows.iter().enumerate() {
-        for (c, value) in row.iter().enumerate() {
-            sheet
-                .write_string((r + 1) as u32, c as u16, value.as_str())
-                .map_err(|e| ApiError::internal(e.to_string()))?;
-        }
-    }
-
-    workbook
-        .save_to_buffer()
-        .map_err(|e| ApiError::internal(e.to_string()))
-}
-
-async fn export(
-    State(state): State<AppState>,
-    RequestId(request_id): RequestId,
-    auth: AuthContext,
-    Query(q): Query<ExportQuery>,
-) -> ApiResult<axum::response::Response> {
-    auth.require("reports.export")?;
-    let _ = request_id;
-
-    let format = q.format.to_ascii_lowercase();
-    if format != "csv" && format != "xlsx" {
-        return Err(ApiError::Validation("format must be csv or xlsx".into()));
-    }
-
-    // Resolve a range once; inventory ignores it (snapshot report).
-    let range = resolve_range(&state.pool, q.from.as_deref(), q.to.as_deref()).await?;
-
-    let (table, title) = match q.report.as_str() {
-        "sales" => {
-            let group_by = q.group_by.as_deref().unwrap_or("day");
-            if group_by != "day" && group_by != "month" {
-                return Err(ApiError::Validation("group_by must be day or month".into()));
-            }
-            (
-                load_sales(&state.pool, &range, group_by, None).await?.1,
-                "Sales",
-            )
-        }
-        "products" => (
-            load_products(&state.pool, &range, q.limit.unwrap_or(100))
-                .await?
-                .1,
-            "Products",
-        ),
-        "hours" => (load_hours(&state.pool, &range).await?.1, "Hours"),
-        "inventory" => (load_inventory(&state.pool).await?.1, "Inventory"),
-        "purchases" => (load_purchases(&state.pool, &range).await?.1, "Purchases"),
-        "financial" => (load_financial(&state.pool, &range).await?.1, "Financial"),
-        other => {
-            return Err(ApiError::Validation(format!(
-                "unknown report {other:?} (sales|products|hours|inventory|purchases|financial)"
-            )))
-        }
-    };
-
-    let base = format!("ros-{}-{}-{}", q.report, range.from, range.to);
-    let (bytes, content_type, filename) = if format == "csv" {
-        (
-            csv_bytes(&table),
-            "text/csv; charset=utf-8",
-            format!("{base}.csv"),
-        )
-    } else {
-        (
-            xlsx_bytes(&table, title)?,
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            format!("{base}.xlsx"),
-        )
-    };
-
-    Ok((
-        StatusCode::OK,
-        [
-            (header::CONTENT_TYPE, content_type.to_string()),
-            (
-                header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{filename}\""),
-            ),
-        ],
-        bytes,
-    )
-        .into_response())
-}
+mod export;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -948,5 +801,5 @@ pub fn router() -> Router<AppState> {
         .route("/reports/inventory", get(inventory))
         .route("/reports/purchases", get(purchases))
         .route("/reports/financial", get(financial))
-        .route("/reports/export", get(export))
+        .route("/reports/export", get(export::export))
 }
