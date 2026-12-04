@@ -57,7 +57,7 @@ export default defineConfig({
     { name: 'seed', testMatch: /seed\.setup\.ts/, dependencies: ['setup'] },
     {
       name: 'admin',
-      testMatch: /(dialogs|inventory)\.spec\.ts/,
+      testMatch: /(dialogs|inventory|purchasing|ledger|shifts)\.spec\.ts/,
       dependencies: ['setup'],
       use: { storageState: 'e2e/.auth/state.json' },
     },
@@ -72,6 +72,14 @@ export default defineConfig({
       testMatch: /kds\.spec\.ts/,
       dependencies: ['pos'],
       use: { baseURL: E2E_KDS_URL, storageState: 'e2e/.auth/kds.json' },
+    },
+    {
+      // Needs the POS project's completed order — the invoice it issued is
+      // what this register lists and cancels.
+      name: 'invoices',
+      testMatch: /invoices\.spec\.ts/,
+      dependencies: ['pos'],
+      use: { storageState: 'e2e/.auth/state.json' },
     },
     {
       // Product Scope v1.1 W2: guest orders from the QR Menu.

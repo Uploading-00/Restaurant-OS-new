@@ -8,7 +8,7 @@
       "e2e/playwright.config.ts",
       "--project=setup",
       "--project=seed",
-      "--project=qr"
+      "--project=admin"
     ],
     "configFile": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/playwright.config.ts",
     "rootDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
@@ -70,7 +70,7 @@
         "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
         "testIgnore": [],
         "testMatch": [
-          "/(dialogs|inventory)\\.spec\\.ts/"
+          "/(dialogs|inventory|purchasing|ledger|shifts)\\.spec\\.ts/"
         ],
         "timeout": 90000
       },
@@ -103,6 +103,22 @@
         "testIgnore": [],
         "testMatch": [
           "/kds\\.spec\\.ts/"
+        ],
+        "timeout": 90000
+      },
+      {
+        "outputDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/.artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "invoices",
+        "name": "invoices",
+        "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "/invoices\\.spec\\.ts/"
         ],
         "timeout": 90000
       },
@@ -273,27 +289,28 @@
         "metadata": {
           "actualWorkers": 1
         },
-        "name": "qr",
+        "name": "admin",
         "testDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
         "snapshotDir": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e",
         "testIgnore": [],
         "testMatch": {},
         "timeout": 90000,
         "use": {
-          "baseURL": "http://127.0.0.1:5193",
+          "baseURL": "http://127.0.0.1:5190",
           "channel": "chromium",
           "viewport": {
             "width": 1280,
             "height": 900
           },
           "trace": "retain-on-failure",
-          "screenshot": "only-on-failure"
+          "screenshot": "only-on-failure",
+          "storageState": "e2e/.auth/state.json"
         },
         "dependencies": [
-          "seed"
+          "setup"
         ],
         "ignoreSnapshots": false,
-        "__projectId": "qr"
+        "__projectId": "admin"
       }
     ],
     "quiet": false,
@@ -344,12 +361,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 2084,
+                  "duration": 2112,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-04T12:17:37.194Z",
+                  "startTime": "2026-12-04T12:53:25.374Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -386,12 +403,12 @@
                   "workerIndex": 1,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1067,
+                  "duration": 1123,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-04T12:17:40.392Z",
+                  "startTime": "2026-12-04T12:53:28.855Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -407,13 +424,13 @@
       ]
     },
     {
-      "title": "specs/qr.spec.ts",
-      "file": "specs/qr.spec.ts",
+      "title": "specs/dialogs.spec.ts",
+      "file": "specs/dialogs.spec.ts",
       "column": 0,
       "line": 0,
       "specs": [
         {
-          "title": "guest orders from the QR menu — pending → authorized → order with source=qr",
+          "title": "dialog stays fully inside the viewport",
           "ok": true,
           "tags": [],
           "tests": [
@@ -421,19 +438,19 @@
               "timeout": 90000,
               "annotations": [],
               "expectedStatus": "passed",
-              "projectId": "qr",
-              "projectName": "qr",
+              "projectId": "admin",
+              "projectName": "admin",
               "results": [
                 {
                   "workerIndex": 2,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1281,
+                  "duration": 3260,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-04T12:17:41.943Z",
+                  "startTime": "2026-12-04T12:53:30.476Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -441,9 +458,473 @@
               "status": "expected"
             }
           ],
-          "id": "c6f1d3c41cd62034c1ee-96f194562318afbd172a",
-          "file": "specs/qr.spec.ts",
+          "id": "568b4875a35529c6cc36-8ac0c6daba84b8bc44e8",
+          "file": "specs/dialogs.spec.ts",
+          "line": 11,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "specs/inventory.spec.ts",
+      "file": "specs/inventory.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "a second warehouse can be created in Settings",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1837,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:34.171Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b170fcb7b574c307e6ec-2fc5fd3cc259ad333784",
+          "file": "specs/inventory.spec.ts",
+          "line": 10,
+          "column": 1
+        },
+        {
+          "title": "an item is created in the selected warehouse",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2506,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:36.028Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b170fcb7b574c307e6ec-d77eb731b4d6734f825a",
+          "file": "specs/inventory.spec.ts",
           "line": 25,
+          "column": 1
+        },
+        {
+          "title": "stock transfers between warehouses and keeps the global total",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2945,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:38.552Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b170fcb7b574c307e6ec-0b108b5e154d6e1b94eb",
+          "file": "specs/inventory.spec.ts",
+          "line": 43,
+          "column": 1
+        },
+        {
+          "title": "movements show the warehouse and the transfer pair",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1741,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:41.519Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/inventory.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b170fcb7b574c307e6ec-74759bfb10b600d181a7",
+          "file": "specs/inventory.spec.ts",
+          "line": 70,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "specs/ledger.spec.ts",
+      "file": "specs/ledger.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "a balanced manual entry posts and appears in the trial balance",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1741,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:43.289Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "8b0cdce58f838c833573-5a918351988ca3b43456",
+          "file": "specs/ledger.spec.ts",
+          "line": 8,
+          "column": 1
+        },
+        {
+          "title": "a zero-amount entry is refused by the server",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1615,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:45.046Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "8b0cdce58f838c833573-baa636ed2d00f7d97e5e",
+          "file": "specs/ledger.spec.ts",
+          "line": 21,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "specs/purchasing.spec.ts",
+      "file": "specs/purchasing.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "owner can drive the purchasing flow from the admin UI",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/purchasing.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6743,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:46.696Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/purchasing.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e9d1d05cc599da1a9941-9c72e0efb87ab2965228",
+          "file": "specs/purchasing.spec.ts",
+          "line": 15,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "specs/shifts.spec.ts",
+      "file": "specs/shifts.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "a shift opens with a float and shows live totals",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/shifts.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2287,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:53.456Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/shifts.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ba0d725f7cede90d03aa-e9ebc2aa46f5f5e0db8e",
+          "file": "specs/shifts.spec.ts",
+          "line": 10,
+          "column": 1
+        },
+        {
+          "title": "closing the shift records counted cash and variance",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [
+                {
+                  "type": "serial",
+                  "location": {
+                    "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/shifts.spec.ts",
+                    "line": 0,
+                    "column": 0
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "admin",
+              "projectName": "admin",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2514,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-04T12:53:55.763Z",
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/Users/abdull/Documents/Default Project/Restaurant-OS-new/e2e/specs/shifts.spec.ts",
+                        "line": 0,
+                        "column": 0
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ba0d725f7cede90d03aa-81da15a5d1e84dbf0805",
+          "file": "specs/shifts.spec.ts",
+          "line": 22,
           "column": 1
         }
       ]
@@ -451,9 +932,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-04T12:17:25.185Z",
-    "duration": 18643.916,
-    "expected": 3,
+    "startTime": "2026-12-04T12:53:13.430Z",
+    "duration": 45184.846,
+    "expected": 12,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0
