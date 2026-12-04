@@ -4,6 +4,29 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1-ب: تفكيك `InventoryScreen.tsx` (484 سطراً)
+
+الشاشة مالك الحالة والكتابة (354 سطراً)، والجدول والحوارات الستة في `screens/inventory/`:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `screens/InventoryScreen.tsx` | 354 | الحالة · الجلب والكتابة · شريط الأدوات · التركيب |
+| `inventory/InventoryTable.tsx` | 91 | جدول الأرصدة + شارة المخزون المنخفض + إجراءات الصف |
+| `inventory/AddItemDialog.tsx` | 94 | إضافة صنف (`AddItemForm` + patch) |
+| `inventory/TransferDialog.tsx` | 85 | التحويل بين المخازن (D-23) |
+| `inventory/RecountDialog.tsx` | 64 | إعادة الجرد |
+| `inventory/MovementsDialog.tsx` | 59 | دفتر الحركات |
+| `inventory/WasteDialog.tsx` | 57 | الهدر |
+| `inventory/StockDialog.tsx` | 58 | الرصيد حسب المخزن |
+| `inventory/WarehouseField.tsx` | 28 | منتقي المخزن المشترك |
+| `inventory/units.ts` | 10 | `UNITS` · `isLow` |
+
+- بلا تغيير سلوكي: نفس مفاتيح i18n والنصوص والأنماط، ونفس نداءات التوست
+  والصلاحيات، و`note` يبقى حالة واحدة مشتركة بين الجرد/الهدر/التحويل كما كان،
+  وحالة نموذج الإضافة تُصفَّر بنفس الحقول (الوحدة تبقى كما هي).
+- التحقق: `lint` 0/0 · `typecheck` (admin) · `build` (الخمس تطبيقات) ·
+  **e2e كامل 24/24** بعد التفكيك (يشمل إنشاء الصنف والتحويل والحركات).
+
 ### 2026-12-04 — M1-ب: تفكيك `SettingsScreen.tsx` (877 سطراً)
 
 الشاشة صارت تركيباً رفيعاً (148 سطراً)، وكل بطاقة في ملفها مع الحالة التي تملكها:
