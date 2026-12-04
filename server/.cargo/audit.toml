@@ -1,0 +1,20 @@
+# cargo-audit triage — reviewed 2026-12-04
+# Everything ignored here is either not compiled into our binary or has no
+# fixed upgrade available. Re-review quarterly and after dependency bumps.
+
+[advisories]
+ignore = [
+    # libsqlite3-sys arrives only via the DISABLED sqlx-sqlite driver feature
+    # (lock entry only; cargo tree --target all finds no path). PostgreSQL-only
+    # deployment: never compiled or linked into the ros-server binary.
+    "RUSTSEC-2026-0459",
+    # rsa arrives only via the DISABLED sqlx-mysql driver feature. JWT signing
+    # is HMAC-family; no RSA code path exists in our binary.
+    "RUSTSEC-2023-0071",
+    # chrono marked unmaintained with NO fixed upgrade. Deeply embedded
+    # (timestamps, business dates, IANA zones); migration to time/jiff is a
+    # tracked modernization project.
+    "RUSTSEC-2026-0543",
+    # chrono-tz: same acceptance as chrono.
+    "RUSTSEC-2026-0555",
+]

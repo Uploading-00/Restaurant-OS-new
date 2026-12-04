@@ -260,6 +260,24 @@ function BackupCard() {
     >
       <p style={{ color: 'var(--ros-text-muted)', fontSize: 12.5, marginTop: 0 }}>
         {t('backup.restoreNote')}
+        {/* Operational alert: the newest archive failing is exactly what an
+            operator must not miss (backups degrade silently otherwise). */}
+        {backups.length > 0 && backups[0].status !== 'completed' && (
+          <div
+            role="alert"
+            style={{
+              margin: '10px 0 4px',
+              padding: '10px 12px',
+              borderRadius: 10,
+              border: '1px solid var(--ros-danger)',
+              background: 'var(--ros-danger-soft)',
+              color: 'var(--ros-danger)',
+              fontSize: 12.5,
+            }}
+          >
+            ⚠ {t('backup.failedBanner')} — {backups[0].filename}
+          </div>
+        )}
       </p>
 
       {schedule && (

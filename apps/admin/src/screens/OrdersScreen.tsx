@@ -25,6 +25,7 @@ export function OrdersScreen() {
   const lang = i18n.language;
   const [orders, setOrders] = useState<Order[]>([]);
   const [status, setStatus] = useState('');
+  const [source, setSource] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export function OrdersScreen() {
     try {
       const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
       if (status) params.set('status', status);
+      if (source) params.set('source', source);
       const res = await api.get<{ items: Order[]; total: number }>(`/orders?${params}`);
       setOrders(res.items);
       setTotal(res.total ?? res.items.length);
@@ -47,7 +49,7 @@ export function OrdersScreen() {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, page, lang]);
+  }, [status, source, page, lang]);
 
   useEffect(() => {
     void load();
@@ -83,6 +85,20 @@ export function OrdersScreen() {
             <option key={s} value={s}>{t(`order.${s}`)}</option>
           ))}
         </Select>
+        <Select
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setPage(1);
+          }}
+          aria-label={t('order.channel')}
+          style={{ width: 160 }}
+        >
+          <option value="">{t('app.all')} — {t('order.channel')}</option>
+          {(['pos', 'qr', 'kiosk', 'waiter', 'delivery'] as const).map((src) => (
+            <option key={src} value={src}>{t(`order.src_${src}`)}</option>
+          ))}
+        </Select>
       </div>
 
       <Card>
@@ -104,6 +120,7 @@ export function OrdersScreen() {
                   render: (o) => <Badge tone={STATUS_TONE[o.status] ?? 'default'}>{t(`order.${o.status}`)}</Badge>,
                 },
                 { key: 'type', header: t('order.type'), render: (o) => <span className="ros-muted">{t(`tables.${o.order_type === 'dine_in' ? 'dineIn' : 'takeaway'}`)}</span> },
+                { key: 'channel', header: t('order.channel'), render: (o) => <span className="ros-muted">{t(`order.src_${o.order_source}`)}</span> },
                 { key: 'created', header: t('dash.issued'), render: (o) => <span className="ros-muted">{formatDateTime(o.created_at, lang)}</span> },
                 { key: 'total', header: t('dash.total'), render: (o) => <span className="ros-num">{formatMoney(o.total, o.currency, lang)}</span> },
                 {

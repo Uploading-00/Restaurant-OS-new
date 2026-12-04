@@ -233,16 +233,26 @@ export function CatalogScreen({ initialView = 'items' }: { initialView?: 'items'
             header: '',
             render: (p) => (
               <div className="ros-row">
-                <Button className="ros-btn--sm" onClick={() => void openIngredients(p)} title={t('inventory.ingredients')}>
+                <Button className="ros-btn--sm" aria-label={`${t('inventory.ingredients')} ${p.name}`} onClick={() => void openIngredients(p)} title={t('inventory.ingredients')}>
                   <Layers3 size={13} />
                 </Button>
-                <Button className="ros-btn--sm" onClick={() => void openModifiers(p)} title={t('modifiers.manage')}>
+                <Button className="ros-btn--sm" aria-label={`${t('modifiers.manage')} ${p.name}`} onClick={() => void openModifiers(p)} title={t('modifiers.manage')}>
                   <Tags size={13} />
                 </Button>
-                <Button className="ros-btn--sm" onClick={() => void toggleProduct(p)}>
+                <Button
+                  className="ros-btn--sm"
+                  aria-label={`${p.is_active ? t('products.inactive') : t('products.active')} ${p.name}`}
+                  title={p.is_active ? t('products.inactive') : t('products.active')}
+                  onClick={() => void toggleProduct(p)}
+                >
                   {p.is_active ? '⛔' : '✅'}
                 </Button>
-                <Button className="ros-btn--sm ros-btn--danger" onClick={() => void deleteProduct(p)}>
+                <Button
+                  className="ros-btn--sm ros-btn--danger"
+                  aria-label={`${t('app.delete')} ${p.name}`}
+                  title={t('app.delete')}
+                  onClick={() => void deleteProduct(p)}
+                >
                   🗑
                 </Button>
               </div>

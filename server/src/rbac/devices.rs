@@ -40,11 +40,15 @@ async fn register(
         "admin",
         "reports",
         "customer_display",
+        // Customer-facing order channels (Product Scope v1.1): order
+        // creation only — payment stays at the cashier lane.
+        "qr",
+        "kiosk",
     ]
     .contains(&body.app_type.as_str())
     {
         return Err(ApiError::Validation(
-            "app_type must be pos|kds|waiter|admin|reports|customer_display".into(),
+            "app_type must be pos|kds|waiter|admin|reports|customer_display|qr|kiosk".into(),
         ));
     }
     if body.name.trim().is_empty() {

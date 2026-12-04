@@ -41,6 +41,20 @@ pub struct Settings {
     pub base_currency: String,
 }
 
+pub const ORDER_SOURCES: [&str; 5] = ["pos", "qr", "kiosk", "waiter", "delivery"];
+
+/// Validate an `order_source` filter/report parameter. POST bodies never
+/// carry it — the channel is derived from the authenticated device identity.
+pub fn validated_source(raw: Option<&str>) -> ApiResult<Option<String>> {
+    match raw {
+        None | Some("") => Ok(None),
+        Some(v) if ORDER_SOURCES.contains(&v) => Ok(Some(v.to_string())),
+        Some(other) => Err(ApiError::Validation(format!(
+            "unknown order source '{other}'; expected one of {ORDER_SOURCES:?}"
+        ))),
+    }
+}
+
 pub async fn load_settings(pool: &PgPool) -> ApiResult<Settings> {
     let row: Option<(Decimal, bool, String)> = sqlx::query_as(
         "SELECT tax_rate, tax_inclusive, base_currency_code FROM restaurant_settings LIMIT 1",

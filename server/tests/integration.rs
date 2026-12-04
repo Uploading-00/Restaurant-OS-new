@@ -97,6 +97,8 @@ fn test_config(db_name: &str) -> Config {
         psql_path: psql,
         setup_wizard: false,
         allowed_origins: Vec::new(),
+        alert_webhook: None,
+        trust_proxy_headers: false,
         allow_insecure_defaults: true,
         // Tests speak plain HTTP over the spawned listener, as development.
         tls_cert: None,
@@ -3404,6 +3406,220 @@ async fn self_password_change_and_permission_overrides() {
     assert!(
         perms.iter().any(|p| p == "reports.export"),
         "grant applied live: {session}"
+    );
+
+    srv.cleanup(&admin).await;
+}
+
+// ---------------------------------------------------------------------------
+// Workstream 1 (Product Scope v1.1): unified order source
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn unified_order_source_channels() {
+    let admin = admin_pool().await;
+    let srv = spawn_server_with("ordersrc", false).await;
+    let owner = srv.login_owner().await;
+
+    // A category + product so orders have items.
+    let (status, cat) = srv
+        .post("/categories", Some(&owner), json!({ "name": "قناة" }))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "category: {cat}");
+    let category_id = cat["data"]["id"].as_str().unwrap().to_string();
+    let (status, prod) = srv
+        .post(
+            "/products",
+            Some(&owner),
+            json!({ "sku": "CH-01", "name": "قهوة", "price": "10.00", "category_id": category_id }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "product: {prod}");
+    let product_id = prod["data"]["id"].as_str().unwrap().to_string();
+
+    // 1) A POS order (owner's own device) — source derived as 'pos'.
+    let (status, body) = srv
+        .post(
+            "/orders",
+            Some(&owner),
+            json!({ "order_type": "takeaway", "items": [{ "product_id": product_id, "quantity": 1 }] }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "pos order: {body}");
+    let pos_order_id = body["data"]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        body["data"]["order_source"], "pos",
+        "pos device → source pos"
+    );
+
+    // 2) A qr device: register (open endpoint) → owner authorizes → login.
+    let (status, qrdev) = srv
+        .post(
+            "/devices/register",
+            None,
+            json!({ "name": "qr-table-1", "app_type": "qr" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "qr register: {qrdev}");
+    let qr_device_id = qrdev["data"]["device_id"].as_str().unwrap().to_string();
+    let qr_device_token = qrdev["data"]["device_token"].as_str().unwrap().to_string();
+    let (status, body) = srv
+        .post(
+            &format!("/devices/{qr_device_id}/authorize"),
+            Some(&owner),
+            json!({}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "qr authorize: {body}");
+    let (status, body) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "owner",
+                "password": "OwnerPass.2024",
+                "app_type": "qr",
+                "device_id": qr_device_id,
+                "device_token": qr_device_token
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "qr login: {body}");
+    let qr_token = body["data"]["access_token"].as_str().unwrap().to_string();
+
+    // 3) The qr channel creates an order — source derived as 'qr', even if
+    //    the payload tries to claim something else.
+    let (status, body) = srv
+        .post(
+            "/orders",
+            Some(&qr_token),
+            json!({
+                "order_type": "takeaway",
+                "order_source": "kiosk",
+                "items": [{ "product_id": product_id, "quantity": 2 }]
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "qr order: {body}");
+    let qr_order_id = body["data"]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        body["data"]["order_source"], "qr",
+        "source is server-derived from the device, payload value ignored"
+    );
+
+    // 4) Privacy: the qr identity cannot list other customers' orders…
+    let (status, _) = srv.get("/orders", Some(&qr_token)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "qr must not list orders");
+    // …but can read back the exact order it created.
+    let (status, body) = srv
+        .get(&format!("/orders/{qr_order_id}"), Some(&qr_token))
+        .await;
+    assert_eq!(status, StatusCode::OK, "qr own order read-back: {body}");
+    assert_eq!(body["data"]["order_source"], "qr");
+
+    // 5) qr cannot pay (cashier-only)…
+    let (status, err) = srv
+        .post(
+            &format!("/orders/{qr_order_id}/payments"),
+            Some(&qr_token),
+            json!({ "payment_method_id": "00000000-0000-0000-0000-000000000000", "amount": "1.00", "idempotency_key": "qr-pay-1" }),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "qr payment must be denied: {err}"
+    );
+
+    // 6) …and cannot mutate the order after creation.
+    let (status, _) = srv
+        .post(
+            &format!("/orders/{qr_order_id}/submit"),
+            Some(&qr_token),
+            json!({}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "qr submit must be denied");
+
+    // 7) Channel filter on the orders list (owner, full visibility).
+    let (status, body) = srv.get("/orders?source=qr", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK);
+    let items = body["data"]["items"].as_array().unwrap();
+    assert!(!items.is_empty(), "qr filter returns the qr order");
+    assert!(
+        items.iter().all(|o| o["order_source"] == "qr"),
+        "filter returns only qr orders"
+    );
+    let (status, body) = srv.get("/orders?source=delivery", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body["data"]["items"].as_array().unwrap().is_empty(),
+        "no delivery orders exist"
+    );
+    let (status, err) = srv.get("/orders?source=bogus", Some(&owner)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "bad source: {err}");
+
+    // 8) Sales report: channel breakdown + filter.
+    //    Submit+pay the POS order first so the totals have a completed payment.
+    // Read the live version (item creation on the draft bumps it past 1).
+    let (_, cur) = srv
+        .get(&format!("/orders/{pos_order_id}"), Some(&owner))
+        .await;
+    let ver = cur["data"]["version"].as_i64().unwrap_or(1);
+    let (status, body) = srv
+        .post(
+            &format!("/orders/{pos_order_id}/submit"),
+            Some(&owner),
+            json!({ "expected_version": ver }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "submit: {body}");
+    let (status, methods) = srv.get("/payment-methods", Some(&owner)).await;
+    assert_eq!(status, StatusCode::OK, "methods: {methods}");
+    let cash_id = methods["data"]["items"].as_array().unwrap()[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, body) = srv
+        .post(
+            &format!("/orders/{pos_order_id}/payments"),
+            Some(&owner),
+            json!({ "payment_method_id": cash_id, "amount": "10.00", "idempotency_key": "src-pay-1" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "payment: {body}");
+    // A full payment auto-completes the order and issues the invoice
+    // (the cashier lane's real behavior — verified live earlier).
+
+    let (status, report) = srv
+        .get("/reports/sales?from=2026-12-01&to=2026-12-31", Some(&owner))
+        .await;
+    assert_eq!(status, StatusCode::OK, "sales report: {report}");
+    let channels = report["data"]["by_channel"].as_array().unwrap();
+    let pos_row = channels
+        .iter()
+        .find(|c| c["channel"] == "pos")
+        .expect("pos channel row present");
+    // Money is serialized as an exact decimal string (money.rs contract).
+    let pos_total = pos_row["total"]
+        .as_str()
+        .unwrap_or_else(|| panic!("pos totals missing in by_channel: {channels:?}"));
+    assert!(
+        pos_total.parse::<f64>().unwrap() >= 10.0,
+        "pos totals present: {pos_total}"
+    );
+
+    let (status, filtered) = srv
+        .get(
+            "/reports/sales?from=2026-12-01&to=2026-12-31&source=qr",
+            Some(&owner),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "filtered report: {filtered}");
+    // The qr order was never paid — filtered totals must be zero.
+    assert_eq!(
+        filtered["data"]["totals"]["gross_sales"], "0.00",
+        "unpaid qr orders do not appear in paid-totals report"
     );
 
     srv.cleanup(&admin).await;

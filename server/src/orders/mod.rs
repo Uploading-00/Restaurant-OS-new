@@ -34,6 +34,8 @@ struct ListQuery {
     #[serde(default)]
     table_id: Option<Uuid>,
     #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
     mine: Option<bool>,
 }
 
@@ -235,6 +237,7 @@ struct OrderHeaderRow {
     id: Uuid,
     order_number: i64,
     order_type: String,
+    order_source: String,
     status: String,
     table_id: Option<Uuid>,
     guest_count: i32,
@@ -276,7 +279,7 @@ struct OrderDiscountRow {
 async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<serde_json::Value> {
     let Some(h) = sqlx::query_as::<_, OrderHeaderRow>(
         r#"
-        SELECT id, order_number, order_type, status, table_id, guest_count, opened_by,
+        SELECT id, order_number, order_type, order_source, status, table_id, guest_count, opened_by,
                subtotal, discount_total, tax_total, total, paid_total, currency, version,
                submitted_at, completed_at, created_at
         FROM orders WHERE id = $1
@@ -358,6 +361,7 @@ async fn load_order_payload(pool: &sqlx::PgPool, order_id: Uuid) -> ApiResult<se
         "id": h.id,
         "order_number": h.order_number,
         "order_type": h.order_type,
+        "order_source": h.order_source,
         "status": h.status,
         "table_id": h.table_id,
         "guest_count": h.guest_count,
@@ -407,10 +411,12 @@ async fn list_orders(
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
     let mine = q.mine.unwrap_or(false);
+    let source = service::validated_source(q.source.as_deref())?;
 
     let rows: Vec<(
         Uuid,
         i64,
+        String,
         String,
         String,
         Option<Uuid>,
@@ -420,11 +426,12 @@ async fn list_orders(
         chrono::DateTime<chrono::Utc>,
     )> = sqlx::query_as(
         r#"
-        SELECT id, order_number, order_type, status, table_id, total, paid_total, currency, created_at
+        SELECT id, order_number, order_type, order_source, status, table_id, total, paid_total, currency, created_at
         FROM orders
         WHERE ($1::TEXT IS NULL OR status = $1)
           AND ($2::UUID IS NULL OR table_id = $2)
           AND ($3::BOOLEAN = FALSE OR opened_by = $4)
+          AND ($7::TEXT IS NULL OR order_source = $7)
         ORDER BY created_at DESC
         LIMIT $5 OFFSET $6
         "#,
@@ -435,6 +442,7 @@ async fn list_orders(
     .bind(auth.user_id)
     .bind(page_size)
     .bind((page - 1) * page_size)
+    .bind(source.clone())
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
@@ -445,20 +453,23 @@ async fn list_orders(
         WHERE ($1::TEXT IS NULL OR status = $1)
           AND ($2::UUID IS NULL OR table_id = $2)
           AND ($3::BOOLEAN = FALSE OR opened_by = $4)
+          AND ($5::TEXT IS NULL OR order_source = $5)
         "#,
     )
     .bind(q.status.clone())
     .bind(q.table_id)
     .bind(mine)
     .bind(auth.user_id)
+    .bind(source.clone())
     .fetch_one(&state.pool)
     .await
     .map_err(ApiError::from)?;
 
     let items: Vec<serde_json::Value> = rows
         .into_iter()
-        .map(|(id, order_number, order_type, status, table_id, total_amt, paid, currency, created_at)| {
-            json!({ "id": id, "order_number": order_number, "order_type": order_type, "status": status,
+        .map(|(id, order_number, order_type, order_source, status, table_id, total_amt, paid, currency, created_at)| {
+            json!({ "id": id, "order_number": order_number, "order_type": order_type,
+                    "order_source": order_source, "status": status,
                     "table_id": table_id, "total": total_amt.to_string(), "paid_total": paid.to_string(),
                     "due_total": (total_amt - paid).to_string(), "currency": currency,
                     "created_at": created_at })
@@ -503,16 +514,27 @@ async fn create_order(
     let guest_count = body.guest_count.unwrap_or(1).max(1);
     let settings = service::load_settings(&state.pool).await?;
 
+    // Unified order model (Product Scope v1.1): the channel is derived from
+    // the AUTHENTICATED device identity — never trusted from the payload.
+    let order_source = match auth.app_type.as_deref() {
+        Some("qr") => "qr",
+        Some("kiosk") => "kiosk",
+        Some("waiter") => "waiter",
+        // pos/admin operator terminals all create through the cashier lane.
+        _ => "pos",
+    };
+
     let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
 
     let (order_id,): (Uuid,) = sqlx::query_as(
         r#"
-        INSERT INTO orders (order_type, table_id, guest_count, opened_by, notes, currency, shift_id)
-        VALUES ($1, $2, $3, $4, $5, $6, (SELECT id FROM shifts WHERE status = 'open' LIMIT 1))
+        INSERT INTO orders (order_type, order_source, table_id, guest_count, opened_by, notes, currency, shift_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT id FROM shifts WHERE status = 'open' LIMIT 1))
         RETURNING id
         "#,
     )
     .bind(&order_type)
+    .bind(order_source)
     .bind(body.table_id)
     .bind(guest_count)
     .bind(auth.user_id)

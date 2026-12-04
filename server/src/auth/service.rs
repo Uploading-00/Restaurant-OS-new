@@ -568,13 +568,17 @@ pub async fn bootstrap_owner(pool: &PgPool, config: &Config) -> ApiResult<()> {
 // ---------------------------------------------------------------------------
 
 /// Valid `devices.app_type` values (migration 0002).
-pub const APP_TYPES: [&str; 6] = [
+pub const APP_TYPES: [&str; 8] = [
     "pos",
     "kds",
     "waiter",
     "admin",
     "reports",
     "customer_display",
+    // Customer-facing order channels (Product Scope v1.1): order creation
+    // only — payment always happens at the POS/cashier lane.
+    "qr",
+    "kiosk",
 ];
 
 /// Outcome of the device gate: the device bound to the session, the token the

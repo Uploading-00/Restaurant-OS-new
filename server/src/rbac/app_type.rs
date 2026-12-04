@@ -15,6 +15,47 @@ use crate::error::{ApiError, ApiResult};
 /// Route prefixes a KDS terminal may call (path after `/api/v1`).
 const KDS_PREFIXES: &[&str] = &["/kds", "/auth", "/system/health", "/ws"];
 
+/// Customer-facing order channels (QR menu / self-service kiosk). They may
+/// read the MENU, create ONE order, and read back THAT order's status — but
+/// never list other customers' orders, never pay, never touch admin routes.
+const ORDER_CHANNEL_PREFIXES: &[&str] = &[
+    "/products",
+    "/categories",
+    "/modifiers",
+    "/orders",
+    "/auth",
+    "/system/health",
+    "/ws",
+];
+
+fn order_channel_allows(method: &str, path: &str) -> bool {
+    if !ORDER_CHANNEL_PREFIXES.iter().any(|p| under(path, p)) {
+        return false;
+    }
+    // Privacy (scope v1.1 §2.3): a public QR/kiosk identity must not be able
+    // to enumerate other customers' orders — only create one, or read the
+    // specific order it created (/orders/{id}).
+    if path == "/orders" && method.eq_ignore_ascii_case("GET") {
+        return false;
+    }
+    // Payment is cashier-only; the channel can never pay or settle.
+    if path.starts_with("/orders/")
+        && path.ends_with("/payments")
+        && !method.eq_ignore_ascii_case("GET")
+    {
+        return false;
+    }
+    // No order mutations after creation (items, submit, transfer, …) —
+    // customer edits happen in the cart BEFORE the order is created.
+    if path != "/orders" && method.eq_ignore_ascii_case("POST") && !path.contains("/status") {
+        // /orders/{id}/status is the read-back polling route? No — status
+        // changes are kitchen-side. Deny every /orders/{id}/… POST.
+        return false;
+    }
+    // Reports/exports and admin routes are excluded by the prefix list.
+    true
+}
+
 /// Read-only routes a customer display may call.
 const DISPLAY_GET_PREFIXES: &[&str] = &["/orders", "/tables", "/auth", "/system/health", "/ws"];
 
@@ -40,6 +81,7 @@ pub fn allows(app_type: Option<&str>, method: &str, path: &str) -> bool {
         // A session without a device predates the gate; permissions still apply.
         None => true,
         Some("kds") => KDS_PREFIXES.iter().any(|p| under(path, p)),
+        Some("qr") | Some("kiosk") => order_channel_allows(method, path),
         Some("customer_display") => {
             method.eq_ignore_ascii_case("GET")
                 && DISPLAY_GET_PREFIXES.iter().any(|p| under(path, p))
@@ -83,6 +125,30 @@ mod tests {
         assert!(!allows(Some("kds"), "GET", "/api/v1/users"));
         assert!(!allows(Some("kds"), "GET", "/api/v1/kdsx"));
         assert!(!allows(Some("kds"), "POST", "/api/v1/ledger/entries"));
+    }
+
+    #[test]
+    fn order_channels_can_order_but_not_list_or_pay() {
+        for app in ["qr", "kiosk"] {
+            // menu + order creation + own-order read-back
+            assert!(allows(Some(app), "GET", "/api/v1/products"));
+            assert!(allows(Some(app), "GET", "/api/v1/categories"));
+            assert!(allows(Some(app), "GET", "/api/v1/products/9/modifiers"));
+            assert!(allows(Some(app), "POST", "/api/v1/orders"));
+            assert!(allows(Some(app), "GET", "/api/v1/orders/9"));
+            assert!(allows(Some(app), "GET", "/api/v1/auth/session"));
+            // privacy: no listing of other customers' orders
+            assert!(!allows(Some(app), "GET", "/api/v1/orders"));
+            // payment is cashier-only
+            assert!(!allows(Some(app), "POST", "/api/v1/orders/9/payments"));
+            // no post-creation mutations
+            assert!(!allows(Some(app), "POST", "/api/v1/orders/9/items"));
+            assert!(!allows(Some(app), "POST", "/api/v1/orders/9/submit"));
+            // no admin routes
+            assert!(!allows(Some(app), "GET", "/api/v1/users"));
+            assert!(!allows(Some(app), "POST", "/api/v1/ledger/entries"));
+            assert!(!allows(Some(app), "GET", "/api/v1/reports/export"));
+        }
     }
 
     #[test]

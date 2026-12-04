@@ -3,7 +3,37 @@
 الصيغة مستوحاة من [Keep a Changelog](https://keepachangelog.com/ar/1.1.0/)،
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
-## [Unreleased] — إصلاحات مواصفة المعالجة الفنية v1.0
+## [Unreleased]
+### 2026-12-04 — جلسة إصلاحات حية + نطاق v1.1 (شاملة ما دُمج من الرانلات السابقة)
+
+**إصلاحات اكتُشفت بالتشغيل الحي:**
+- معالج التثبيت: مسار apiBase خاطئ كان يمنع إكمال الإعداد نهائيًا.
+- POS: منتقي الإضافات لم يظهر — `GET /products/{id}` لم يكن يعيد `is_active`.
+- تسميات شاشة الطاولات + زر Cancel الإنجليزي في إقفال Z + مسار المعالج في README.
+
+**ميزات (تشغيل حي مُتحقق):**
+- زر خروج في شاشة قفل POS (حساب بلا PIN لم يعد محبوسًا).
+- تنبيه فشل النسخ الاحتياطي: `ROS_ALERT_WEBHOOK` (curl best-effort) + لافتة
+  حمراء في الإعدادات عند فشل أحدث نسخة + الإشعار بالتعافي بعد فشل.
+- دعم `ROS_TRUST_PROXY_HEADERS` لأخذ عنوان العميل من X-Forwarded-For (للحجب).
+- aria-labels للأزرار الأيقونية (مستخدمون + كتالوج).
+
+**Workstream 1 — نموذج الطلب الموحد (نطاق v1.1):**
+- Migration جديدة `0015_order_source` + `0016_order_channel_devices`
+  (لا تعديل على migrations مطبقة).
+- عمود `orders.order_source` (pos|qr|kiosk|waiter|delivery) مشتق من هوية
+  الجهاز الموثقة — لا يُقرأ من جسم الطلب إطلاقًا.
+- جهازا `qr` و`kiosk` كنوعي أجهزة معتمدين بحدود صارمة: قراءة القائمة +
+  إنشاء طلب + قراءة طلبه فقط — لا سرد لطلبات الآخرين، لا دفع، لا تعديل بعد
+  الإنشاء، لا مسارات إدارية.
+- فلتر القناة على `GET /orders` + `GET /reports/sales` (`source=`) مع
+  تفصيل `by_channel` في التقرير.
+- اختبار تكامل شامل `unified_order_source_channels`.
+
+**أمن:** triage موثق لـ cargo-audit في `server/.cargo/audit.toml`
+  (rsa/libsqlite3-sys عبر تعريفات sqlx معطلة — غير مترجمة إطلاقًا؛
+  chrono/chrono-tz unmaintained بلا إصلاح متاح — قبول موثق).
+ — إصلاحات مواصفة المعالجة الفنية v1.0
 
 ### أُصلح
 

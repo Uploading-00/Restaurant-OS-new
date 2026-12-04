@@ -128,6 +128,7 @@ impl PeriodTotals {
 async fn compute_period_totals(
     conn: &mut sqlx::PgConnection,
     range: &Range,
+    source: Option<&str>,
 ) -> ApiResult<PeriodTotals> {
     #[derive(sqlx::FromRow)]
     struct Agg {
@@ -151,10 +152,12 @@ async fn compute_period_totals(
         JOIN orders o ON o.id = p.order_id
         LEFT JOIN invoices i ON i.order_id = o.id AND i.status = 'issued'
         WHERE p.status = 'completed' AND p.received_at >= $1 AND p.received_at < $2
+          AND ($3::TEXT IS NULL OR o.order_source = $3)
         "#,
     )
     .bind(range.start)
     .bind(range.end)
+    .bind(source)
     .fetch_one(&mut *conn)
     .await
     .map_err(ApiError::from)?;
@@ -259,6 +262,8 @@ struct ReportQuery {
     #[serde(default)]
     group_by: Option<String>,
     #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
     limit: Option<i64>,
 }
 
@@ -272,10 +277,32 @@ struct SalesRow {
     orders: i64,
 }
 
-async fn load_sales(pool: &PgPool, range: &Range, group_by: &str) -> ApiResult<(Value, Table)> {
+async fn load_sales(
+    pool: &PgPool,
+    range: &Range,
+    group_by: &str,
+    source: Option<&str>,
+) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let mut conn = pool.acquire().await.map_err(ApiError::from)?;
-    let totals = compute_period_totals(&mut conn, range).await?;
+    let totals = compute_period_totals(&mut conn, range, source).await?;
+
+    // Channel view (Product Scope v1.1): per-source breakdown + filter.
+    let by_channel: Vec<(String, rust_decimal::Decimal, i64)> = sqlx::query_as(
+        r#"
+        SELECT o.order_source, SUM(o.total), COUNT(DISTINCT o.id)
+        FROM orders o
+        JOIN payments p ON p.order_id = o.id
+        WHERE p.status = 'completed' AND p.received_at >= $1 AND p.received_at < $2
+        GROUP BY o.order_source
+        ORDER BY o.order_source
+        "#,
+    )
+    .bind(range.start)
+    .bind(range.end)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(ApiError::from)?;
 
     let by_month = group_by == "month";
     let format = if by_month { "YYYY-MM" } else { "YYYY-MM-DD" };
@@ -302,6 +329,7 @@ async fn load_sales(pool: &PgPool, range: &Range, group_by: &str) -> ApiResult<(
         FROM payments p
         JOIN orders o ON o.id = p.order_id
         WHERE p.status = 'completed' AND p.received_at >= $1 AND p.received_at < $2
+          AND ($5::TEXT IS NULL OR o.order_source = $5)
         GROUP BY period
         ORDER BY period
         "#,
@@ -310,6 +338,7 @@ async fn load_sales(pool: &PgPool, range: &Range, group_by: &str) -> ApiResult<(
     .bind(range.end)
     .bind(zone)
     .bind(format)
+    .bind(source)
     .fetch_all(&mut *conn)
     .await
     .map_err(ApiError::from)?;
@@ -320,7 +349,13 @@ async fn load_sales(pool: &PgPool, range: &Range, group_by: &str) -> ApiResult<(
         "from": range.from.to_string(),
         "to": range.to.to_string(),
         "group_by": if by_month { "month" } else { "day" },
+        "source": source,
         "totals": totals.to_json(),
+        "by_channel": by_channel.iter().map(|(src, total, orders)| json!({
+            "channel": src,
+            "total": f2(*total),
+            "orders_count": orders,
+        })).collect::<Vec<_>>(),
         "rows": rows.iter().map(|r| json!({
             "period": r.period,
             "gross_sales": f2(r.gross),
@@ -630,7 +665,7 @@ async fn load_purchases(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table
 async fn load_financial(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
     let currency = currency(pool).await?;
     let mut conn = pool.acquire().await.map_err(ApiError::from)?;
-    let totals = compute_period_totals(&mut conn, range).await?;
+    let totals = compute_period_totals(&mut conn, range, None).await?;
 
     let mut summary_rows: Vec<Vec<String>> = vec![
         vec!["Gross sales".into(), f2(totals.gross_sales)],
@@ -688,7 +723,8 @@ async fn sales(
     if group_by != "day" && group_by != "month" {
         return Err(ApiError::Validation("group_by must be day or month".into()));
     }
-    let (payload, _) = load_sales(&state.pool, &range, group_by).await?;
+    let source = crate::orders::service::validated_source(q.source.as_deref())?;
+    let (payload, _) = load_sales(&state.pool, &range, group_by, source.as_deref()).await?;
     Ok(ok(&request_id.to_string(), payload))
 }
 
@@ -853,7 +889,10 @@ async fn export(
             if group_by != "day" && group_by != "month" {
                 return Err(ApiError::Validation("group_by must be day or month".into()));
             }
-            (load_sales(&state.pool, &range, group_by).await?.1, "Sales")
+            (
+                load_sales(&state.pool, &range, group_by, None).await?.1,
+                "Sales",
+            )
         }
         "products" => (
             load_products(&state.pool, &range, q.limit.unwrap_or(100))

@@ -214,13 +214,28 @@ export function UsersScreen({ onChanged, canManage }: { onChanged: () => void; c
                       🔐
                     </Button>
                   )}
-                  <Button className="ros-btn--sm" onClick={() => void revokeSessions(u)}>
+                  <Button
+                    className="ros-btn--sm"
+                    aria-label={`${t('users.sessionsRevoked')} ${u.username}`}
+                    title={t('users.sessionsRevoked')}
+                    onClick={() => void revokeSessions(u)}
+                  >
                     ⏻
                   </Button>
-                  <Button className="ros-btn--sm" onClick={() => void toggleActive(u)}>
+                  <Button
+                    className="ros-btn--sm"
+                    aria-label={`${user_is_active(u) ? t('employees.deactivate') : t('employees.activate')} ${u.username}`}
+                    title={user_is_active(u) ? t('employees.deactivate') : t('employees.activate')}
+                    onClick={() => void toggleActive(u)}
+                  >
                     {user_is_active(u) ? '⛔' : '✅'}
                   </Button>
-                  <Button className="ros-btn--sm ros-btn--danger" onClick={() => setConfirmDelete(u)}>
+                  <Button
+                    className="ros-btn--sm ros-btn--danger"
+                    aria-label={`${t('app.delete')} ${u.username}`}
+                    title={t('app.delete')}
+                    onClick={() => setConfirmDelete(u)}
+                  >
                     🗑
                   </Button>
                 </div>

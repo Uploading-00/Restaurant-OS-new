@@ -202,6 +202,10 @@ export interface TableSection {
 export type OrderStatus = 'draft' | 'held' | 'submitted' | 'completed' | 'cancelled';
 export type OrderType = 'dine_in' | 'takeaway';
 
+/** Sales channel (Product Scope v1.1). Derived server-side from the
+ *  authenticated device identity — never trusted from client payloads. */
+export type OrderSource = 'pos' | 'qr' | 'kiosk' | 'waiter' | 'delivery';
+
 export interface OrderItem {
   id: string;
   product_id: string;
@@ -235,6 +239,7 @@ export interface Order {
   id: string;
   order_number: number;
   order_type: OrderType;
+  order_source: OrderSource;
   status: OrderStatus;
   table_id: string | null;
   guest_count: number;
@@ -260,6 +265,7 @@ export interface OrderListItem {
   id: string;
   order_number: number;
   order_type: OrderType;
+  order_source: OrderSource;
   status: OrderStatus;
   table_id: string | null;
   total: string;

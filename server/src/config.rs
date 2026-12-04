@@ -63,6 +63,14 @@ pub struct Config {
     /// Explicit browser/desktop origins allowed by CORS (ROS-SEC-002).
     /// Production requires a non-empty, fully valid list.
     pub allowed_origins: Vec<String>,
+    /// Optional webhook endpoint (ROS_ALERT_WEBHOOK). When set, the backup
+    /// scheduler POSTs a JSON alert on every scheduled-backup failure and on
+    /// recovery after a failure. Best-effort; failures never block backups.
+    pub alert_webhook: Option<String>,
+    /// Trust X-Forwarded-For for rate-limit keying (ROS_TRUST_PROXY_HEADERS).
+    /// Enable ONLY when the server sits behind a reverse proxy you control —
+    /// otherwise clients can spoof their throttle identity.
+    pub trust_proxy_headers: bool,
     /// Debug builds tolerate the development secret/password defaults;
     /// release builds refuse to start without real secrets.
     pub allow_insecure_defaults: bool,
@@ -253,6 +261,11 @@ impl Config {
         )?;
 
         let log_level = env::var("ROS_LOG_LEVEL").unwrap_or_else(|_| "info".to_string());
+        let alert_webhook = env::var("ROS_ALERT_WEBHOOK")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+        let trust_proxy_headers = flag("ROS_TRUST_PROXY_HEADERS");
         let printer_host = env::var("ROS_PRINTER_HOST")
             .ok()
             .filter(|h| !h.trim().is_empty());
@@ -293,6 +306,8 @@ impl Config {
             psql_path,
             setup_wizard,
             allowed_origins,
+            alert_webhook,
+            trust_proxy_headers,
             allow_insecure_defaults,
             tls_cert,
             tls_key,

@@ -356,6 +356,17 @@ async fn scheduler_tick(state: &AppState) -> ApiResult<()> {
         return Ok(());
     }
 
+    // Remember the previous status so recovery after a failure can alert too.
+    let previous: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT last_run_status FROM backup_settings WHERE id")
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(ApiError::from)?;
+    let previous_failed = previous
+        .and_then(|(s,)| s)
+        .as_deref()
+        .is_some_and(|s| s == "failed");
+
     match create_dump(&state.pool, &state.config, "scheduled", None).await {
         Ok(dump) => {
             tracing::info!(filename = %dump.filename, size = dump.size_bytes, "scheduled backup completed");
@@ -364,6 +375,14 @@ async fn scheduler_tick(state: &AppState) -> ApiResult<()> {
             )
             .execute(&state.pool)
             .await;
+            if previous_failed {
+                notify_alert(
+                    &state.config,
+                    "backup.recovered",
+                    Some(serde_json::json!({ "filename": dump.filename })),
+                )
+                .await;
+            }
             prune_backups(&state.pool, &state.config).await?;
         }
         Err(e) => {
@@ -373,9 +392,59 @@ async fn scheduler_tick(state: &AppState) -> ApiResult<()> {
             )
             .execute(&state.pool)
             .await;
+            notify_alert(
+                &state.config,
+                "backup.failed",
+                Some(serde_json::json!({ "error": e.to_string() })),
+            )
+            .await;
         }
     }
     Ok(())
+}
+
+/// Best-effort webhook alert (ROS_ALERT_WEBHOOK): POSTs a JSON payload on
+/// scheduled-backup failure and on recovery after a failure. Uses `curl`
+/// (same shell-out style as pg_dump/psql — no HTTP client dependency);
+/// never blocks backups — a broken webhook is logged, not fatal.
+async fn notify_alert(config: &Config, event: &str, details: Option<serde_json::Value>) {
+    let Some(url) = config.alert_webhook.as_deref() else {
+        return;
+    };
+    let payload = serde_json::json!({
+        "event": event,
+        "source": "restaurant-os-backup-scheduler",
+        "at": chrono::Utc::now().to_rfc3339(),
+        "details": details.unwrap_or(serde_json::Value::Null),
+    });
+    let output = tokio::process::Command::new("curl")
+        .arg("--silent")
+        .arg("--show-error")
+        .arg("--max-time")
+        .arg("10")
+        .arg("--request")
+        .arg("POST")
+        .arg("--header")
+        .arg("Content-Type: application/json")
+        .arg("--data")
+        .arg(payload.to_string())
+        .arg(url)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .await;
+    match output {
+        Ok(out) if out.status.success() => {
+            tracing::info!(event, "backup alert delivered");
+        }
+        Ok(out) => {
+            let err = String::from_utf8_lossy(&out.stderr);
+            tracing::warn!(event, status = %out.status, err = err.trim(), "backup alert failed");
+        }
+        Err(e) => {
+            tracing::warn!(event, error = %e, "backup alert spawn failed (is curl installed?)");
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

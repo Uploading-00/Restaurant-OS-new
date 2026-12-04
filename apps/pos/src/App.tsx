@@ -214,6 +214,27 @@ function PosInner() {
           <button type="submit" className="ros-btn ros-btn--primary" style={{ width: '100%' }} disabled={unlocking || !unlockPin}>
             {unlocking ? t('app.loading') : t('lock.unlock')}
           </button>
+          {/* Escape hatch: an account without a PIN cannot unlock — it must be
+              able to sign out and let the next user sign in. */}
+          <button
+            type="button"
+            className="ros-btn ros-btn--ghost"
+            style={{ width: '100%', marginTop: 8 }}
+            aria-label={t('nav.logout')}
+            onClick={async () => {
+              try {
+                await api.logout();
+              } finally {
+                setSession(null);
+                setActiveOrder(null);
+                setUnlockPin('');
+                setUnlockError(null);
+                setScreen('floor');
+              }
+            }}
+          >
+            {t('nav.logout')}
+          </button>
         </form>
       </div>
     );

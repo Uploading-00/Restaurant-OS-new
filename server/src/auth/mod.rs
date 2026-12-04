@@ -111,6 +111,27 @@ pub(crate) fn admit(
     true
 }
 
+/// The address the throttle buckets key on. Direct connections use the peer
+/// address; behind a trusted reverse proxy (ROS_TRUST_PROXY_HEADERS=true) the
+/// last X-Forwarded-For entry is the client as seen by the proxy. Only the
+/// LAST entry is trusted — earlier entries are client-controlled.
+fn client_ip(config: &crate::config::Config, req: &Request) -> Option<IpAddr> {
+    if config.trust_proxy_headers {
+        if let Some(xff) = req.headers().get("x-forwarded-for") {
+            if let Ok(raw) = xff.to_str() {
+                if let Some(last) = raw.rsplit(',').next() {
+                    if let Ok(ip) = last.trim().parse::<IpAddr>() {
+                        return Some(ip);
+                    }
+                }
+            }
+        }
+    }
+    req.extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|c| c.0.ip())
+}
+
 pub async fn auth_rate_limit_mw(
     State(state): State<AppState>,
     req: Request,
@@ -118,10 +139,7 @@ pub async fn auth_rate_limit_mw(
 ) -> Response {
     let limits = RateLimits::from_config(&state.config);
     let bucket = AuthBucket::for_path(req.uri().path());
-    let ip = req
-        .extensions()
-        .get::<ConnectInfo<SocketAddr>>()
-        .map(|c| c.0.ip());
+    let ip = client_ip(&state.config, &req);
 
     if let Some(ip) = ip {
         let now = Instant::now();
