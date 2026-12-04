@@ -4,6 +4,30 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1-ب: تفكيك `ReportsScreen.tsx` (376 سطراً)
+
+الشاشة مالك المدى والتقرير المختار والجلب/التصدير والتوست (109 سطراً)، وكل تقرير في بطاقة عرضية:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `screens/ReportsScreen.tsx` | 109 | الاختيار والمدى · `/reports/*` · التصدير · `money` |
+| `reports/ReportPicker.tsx` | 63 | أزرار التقارير الستة + المدى + تحديث (`REPORTS`) |
+| `reports/ReportView.tsx` | 29 | التوزيع حسب حقل `data.report` (المُحمَّل فعلاً، لا التبويب) |
+| `reports/SalesReportCard.tsx` | 50 | المبيعات اليومية/الشهرية |
+| `reports/ProductsReportCard.tsx` | 45 | الأصناف الأكثر بيعاً |
+| `reports/HoursReportCard.tsx` | 37 | المبيعات حسب الساعة (بلا كتل مؤشرات) |
+| `reports/InventoryReportCard.tsx` | 59 | تقييم المخزون + شارة «منخفض» |
+| `reports/PurchasesReportCard.tsx` | 43 | المشتريات حسب المورّد |
+| `reports/FinancialReportCard.tsx` | 35 | الملخص المالي + توزيع طرق الدفع |
+| `reports/Metric.tsx` | 26 | `Metric` · `SummaryRow` · `METRICS_GRID` |
+| `reports/format.ts` | 10 | `localIso` · نوع `Money` |
+
+- بلا تغيير سلوكي: نفس مفاتيح i18n والنصوص والأنماط والصلاحيات، ونفس مسار `localIso`
+  بمنطقة زمنية محلية، ونفس `money` (عملة الاستجابة أو SAR، لغة الواجهة)، والتقرير
+  المعروض يتبع `data.report` كما كان، و`inventory` بلا مدى تاريخي كما كان.
+- التحقق: `lint` 0/0 · `typecheck` (admin) · `build` (الخمس تطبيقات) ·
+  **e2e كامل 24/24** بعد التفكيك (يشمل `reportscenter`: المبيعات المدفوعة + تصدير CSV/XLSX).
+
 ### 2026-12-04 — M1-ب: تفكيك `InventoryScreen.tsx` (484 سطراً)
 
 الشاشة مالك الحالة والكتابة (354 سطراً)، والجدول والحوارات الستة في `screens/inventory/`:
