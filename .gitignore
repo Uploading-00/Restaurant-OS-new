@@ -26,6 +26,9 @@ database-dumps/
 *.sql.dump
 
 # Playwright E2E artifacts and cached session state
+e2e/e2e/.auth/
+e2e/e2e/.artifacts/
+e2e/e2e/test-results/
 e2e/.auth/
 e2e/.artifacts/
 e2e/test-results/
