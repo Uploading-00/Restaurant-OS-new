@@ -60,7 +60,7 @@ pub fn sha256_hex(value: &str) -> String {
 /// Opaque 256-bit refresh/device token, hex encoded.
 pub fn random_token() -> String {
     let mut bytes = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut bytes);
+    rand::rng().fill_bytes(&mut bytes);
     hex::encode(bytes)
 }
 

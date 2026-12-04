@@ -1,0 +1,53 @@
+# cargo-deny gate — supply chain, licences and duplicate crates.
+# Run locally: `cargo deny check` from server/ (CI runs the same command).
+# Companion to `server/.cargo/audit.toml`: the same advisory triage applies here.
+
+[graph]
+# Every target we actually ship: Linux/macOS/Windows server binaries.
+all-features = false
+
+[advisories]
+# Only entries whose crate is actually in the resolved graph: cargo-deny fails
+# the build if one of these crates shows up again with the advisory unpatched.
+# Lock-wide triage (including crates that exist only in Cargo.lock because an
+# sqlx driver feature is disabled) lives in .cargo/audit.toml.
+ignore = [
+    "RUSTSEC-2026-0543", # chrono unmaintained, no fixed upgrade (tracked modernization)
+    "RUSTSEC-2026-0555", # chrono-tz, same acceptance as chrono
+]
+
+[licenses]
+# Permissive licences only. Anything copyleft (GPL/AGPL/SSPL) fails the build.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "Unlicense",
+    "BSL-1.0",
+]
+confidence-threshold = 0.9
+
+# Our own unpublished crate carries `license = "Proprietary"`, which is not an
+# SPDX expression; it is first-party code, not third-party input.
+[licenses.private]
+ignore = true
+
+[bans]
+# Two majors of the same crate are a review item, not an automatic failure:
+# `rand` 0.8 stays in the graph because sqlx-postgres 0.8.6 pins it.
+multiple-versions = "warn"
+wildcards = "deny"
+# Block known-bad crates by name if one ever appears; empty today.
+deny = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -51,10 +51,17 @@ jobs:
           workspaces: server
       - name: Format
         run: cargo fmt --check
-      - name: Clippy (warnings denied)
-        run: cargo clippy --all-targets -- -D warnings
+      - name: Clippy (warnings denied, lockfile locked)
+        run: cargo clippy --all-targets --locked -- -D warnings
       - name: Unit + integration tests (real PostgreSQL)
-        run: cargo test --all
+        run: cargo test --all --locked
+      # Supply chain: unpatched advisories, copyleft licences, unexpected crate
+      # sources/registries, wildcard requirements. Same advisory triage as
+      # server/.cargo/audit.toml — see server/deny.toml and ADR-008.
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Supply chain (cargo-deny: advisories · licences · bans · sources)
+        run: cargo deny check
 
   web:
     name: Web apps (typecheck · build)
@@ -74,20 +81,11 @@ jobs:
         run: npm run typecheck
       - name: Build (tsc -b + vite build, all apps)
         run: npm run build
-      # The Tauri shells are not compiled here (they need WebKitGTK), but their
-      # configuration must at least parse and stay in sync with package.json.
-      - name: Desktop bundle config (parses, versions in sync)
-        run: |
-          node -e '
-            const fs = require("fs");
-            for (const app of ["pos", "admin", "kds"]) {
-              const conf = JSON.parse(fs.readFileSync(`apps/${app}/src-tauri/tauri.conf.json`, "utf8"));
-              const pkg = JSON.parse(fs.readFileSync(`apps/${app}/package.json`, "utf8"));
-              if (conf.version !== pkg.version) {
-                throw new Error(`${app}: tauri.conf.json ${conf.version} != package.json ${pkg.version}`);
-              }
-            }
-          '
+      # One source of truth: the VERSION file. Covers the root and workspace
+      # manifests, the three Tauri configs (not compiled here — WebKitGTK is
+      # needed) and server/Cargo.toml.
+      - name: Version sync (VERSION · workspaces · Tauri configs · Cargo.toml)
+        run: npm run version:check
 
   e2e:
     name: Browser E2E (Playwright · chromium)

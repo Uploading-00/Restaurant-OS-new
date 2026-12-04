@@ -40,7 +40,7 @@ LAN through a versioned REST API and authorized WebSocket notifications.
   (`INV-YYYY-NNNNNN`), invoice cancellation = payment-void refund flow,
   WebSocket events for orders/tables/payments/devices.
 
-**Verified**: 7 unit tests + 16 end-to-end integration tests (real PostgreSQL)
+**Verified**: 29 unit tests + 25 integration tests (real PostgreSQL)
 covering the spec 18.2 critical cases plus the Phase 4–8 flows (KDS bump/recall,
 ingredient consumption, PO receiving, X/Z close, backup lifecycle, shift
 reconciliation, employee/customer CRUD, report aggregation + CSV/XLSX export
@@ -147,8 +147,12 @@ In each client, set the server address on the login screen
 | Field | Value |
 |---|---|
 | Server | `http://localhost:8080` |
-| Username | `owner` |
-| Password | `ChangeMe.2024` (from `.env`) |
+| Username | `owner` (`ROS_ADMIN_USERNAME`) |
+| Password | your own `ROS_ADMIN_PASSWORD` (10+ chars), or `ROS_SETUP_WIZARD=true` and create the owner at `/setup` |
+
+The `ChangeMe.2024` value in `server/.env.example` is a development-only
+placeholder — set your own password before any real use, or let the setup
+wizard create the owner so no default password exists (D-18/D-24).
 
 ## Repository layout
 
@@ -185,8 +189,9 @@ restaurant-os/
 
 - [docs/INDEX.md](docs/INDEX.md) — **فهرس الوثائق — ابدأ من هنا**
 - [docs/SPECIFICATION.md](docs/SPECIFICATION.md) — خط الأساس المعتمد للمتطلبات (المستند المرجعي الأول؛ النص الحرفي في `.github/skills/`)
-- [docs/STATUS.md](docs/STATUS.md) — تقرير حالة التنفيذ (المراحل 1–6) بمصفوفة تتبع وأدلة
-- [docs/REMAINING-WORK.md](docs/REMAINING-WORK.md) — ما تبقّى: مراحل 7–10، القرارات المعلّقة، فجوات المواصفة
+- [docs/STATUS.md](docs/STATUS.md) — تقرير حالة التنفيذ (المراحل 1–9 + دفتر الأستاذ + الأتمتة) بمصفوفة تتبع وأدلة
+- [docs/REMAINING-WORK.md](docs/REMAINING-WORK.md) — ما تبقّى: تغليف منصات المرحلة 10، PITR التشغيلي، القرارات المعلّقة، فجوات المواصفة
+- [docs/IMPROVEMENT-PLAN.md](docs/IMPROVEMENT-PLAN.md) — خطة التحسين والجاهزية المنتجية (M0–M3، المثبّت المتكامل، القرارات P1–P6)
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — دليل التشغيل: المتغيرات، العمليات اليومية، الاستعادة، استكشاف الأخطاء
 - [docs/TESTING.md](docs/TESTING.md) — الاختبارات والتحقق (7 وحدة + 16 تكامل + E2E موثق)
 - [docs/RELEASE.md](docs/RELEASE.md) — تغليف المرحلة 10، التوقيع، وقائمة QA قبل الإطلاق
@@ -195,7 +200,7 @@ restaurant-os/
 - [docs/API.md](docs/API.md) — REST endpoints, envelope, auth flow
 - [docs/WEBSOCKET.md](docs/WEBSOCKET.md) — events, envelope, reconnect rules
 - [docs/ERD.md](docs/ERD.md) — database diagram
-- [docs/DECISIONS.md](docs/DECISIONS.md) — recorded workflow decisions (D-1…D-20)
+- [docs/DECISIONS.md](docs/DECISIONS.md) — recorded workflow decisions (D-1…D-27)
 - [docs/adr/](docs/adr/) — architecture decision records
 - [.github/skills/](.github/skills/) — project skill pack for agent-driven work (verbatim baseline)
 

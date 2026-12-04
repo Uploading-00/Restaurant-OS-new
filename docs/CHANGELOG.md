@@ -4,6 +4,121 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — M1: تقسيم `reports/center.rs` (952 سطراً) إلى وحدات — مرحلتان
+
+**المرحلة 1 — فصل التصدير:** `reports/center.rs` → `reports/center/mod.rs` +
+`reports/center/export.rs` (`ExportQuery` · `csv_field` · `csv_bytes` · `xlsx_bytes` ·
+معالج `export`). المسار كما هو: `GET /reports/export` عبر `export::export`.
+بوابات المرحلة 1: `fmt` نظيف · `clippy -D warnings` نظيف · 29/29 + 25/25 أخضر.
+
+**المرحلة 2 — فصل الحمّالات على مجال التقرير:**
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `center/mod.rs` | ~155 | `Table` · `ReportQuery` · معالجات القراءة الست · `router()` |
+| `center/period.rs` | ~219 | `Range` · `resolve_range` (D-13) · `currency` · `PeriodTotals` · `compute_period_totals` · `f2`/`parse_date` |
+| `center/sales.rs` | ~129 | `SalesRow` · `load_sales` |
+| `center/products.rs` | ~87 | `ProductRow` · `load_products` |
+| `center/hours.rs` | ~75 | `HourRow` · `load_hours` |
+| `center/inventory.rs` | ~89 | `InventoryRow` · `load_inventory` |
+| `center/purchases.rs` | ~69 | `SupplierRow` · `load_purchases` |
+| `center/financial.rs` | ~60 | `load_financial` |
+
+- المسارات السبعة لم تتغير حرفياً (`/reports/sales|products|hours|inventory|purchases|financial|export`)،
+  والواجهة العامة `reports::center::router()` كما هي.
+- **تحقق مزدوج:** 32/32 عنصراً أعلى المستوى قبل/بعد (`diff` فارغ)، ومقارنة أسطر الكود
+  بعد استبعاد `use`/تعليقات: الفرق الوحيد هو إعادة تغليف rustfmt لثلاث تواقيع وسطر الراوتر.
+- **حادثة موثقة:** السكربت الآلي الأول أسقط أجسام الدوال (خطأ في حساب حدود العناصر)؛
+  استُعيدت النسخة الكاملة من فهرس git وأُعيد التقسيم بحدود صحيحة، والفحصان أعلاه هما
+  ما يثبت عدم فقدان أي سطر. لا تغيير سلوكي.
+- بوابات المرحلة 2: `fmt` · `clippy --locked -D warnings` · 29/29 وحدة · 25/25 تكامل
+  (بما فيها `reports_center_exports_and_permissions`).
+
+### 2026-12-04 — M1: تقسيم `backup.rs` (44KB) إلى `backup/`
+
+**تقسيم ميكانيكي (لا تغيير سلوك ولا مسار API):** الملف الواحد الضخم صار
+ستة ملفات، والكود منقول حرفياً بلا إعادة كتابة:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `backup/mod.rs` | ~45 | توثيق الوحدة · `actor()` · تصدير `router` وباقي الواجهة العامة |
+| `backup/api.rs` | ~530 | معالجات HTTP (backups · schedule · destinations · drills) + جدول المسارات |
+| `backup/create.rs` | ~190 | `create_dump` + `copy_to_destinations` + `safe_filename` |
+| `backup/retention.rs` | ~200 | `prune_backups` + `scheduler_loop`/`scheduler_tick` + `notify_alert` |
+| `backup/restore.rs` | ~260 | تدريب الاستعادة `verify_restore` + `DrillBody` + `with_database_url` |
+| `backup/pitr.rs` | ~75 | `pitr_status` (حالة PITR الفعلية من PostgreSQL) |
+
+- الواجهة العامة بقيت كما هي حرفياً: `backup::router()` · `backup::create_dump` ·
+  `backup::DumpResult` · `backup::prune_backups` · `backup::scheduler_loop` عبر
+  `pub use` في `mod.rs`، فلم يتغير أي مسار API ولا استدعاء في `main.rs`/`lib.rs`.
+- فحص الاكتمال: 32 عنصراً أعلى المستوى قبل التقسيم و32 بعده، `diff` فارغ (لا
+  عنصر مفقود ولا مكرر). رؤية داخلية فقط: `pub(super)` لـ`verify_restore`
+  و`pitr_status` و`DrillBody` لأن جدول المسارات في وحدة شقيقة.
+- التحقق: `fmt` نظيف · `clippy --locked -D warnings` نظيف · 29/29 وحدة ·
+  25/25 تكامل — قبل التقسيم وبعده.
+
+### 2026-12-04 — M1: توحيد وحدات الكتالوج تحت `catalog/`
+
+**إعادة هيكلة ميكانيكية (لا تغيير سلوك ولا مسار API):**
+- `products.rs` → `catalog/products.rs` · `inventory.rs` → `catalog/inventory.rs` ·
+  `purchasing.rs` → `catalog/purchasing.rs` + `catalog/mod.rs` للتوثيق والتجميع.
+- `lib.rs`: `pub mod catalog;` واحدة بدل ثلاث، والراوتر صار
+  `catalog::{products,inventory,purchasing}::router()`؛ أُبقيت alias خلفية
+  `products`/`inventory`/`purchasing` لحفظ المسارات العامة.
+- المستهلكون الخارجيون عن المجموعة استُدعوا عبر المسار الكانوني الجديد:
+  `payments/service.rs` و`invoices/mod.rs` و`orders/mod.rs`
+  (`crate::catalog::inventory::…`) و`catalog/purchasing.rs`
+  (`crate::catalog::inventory::{post_movement_in, resolve_warehouse}`).
+- التحقق: `fmt` نظيف · `clippy --locked -D warnings` نظيف · 29/29 وحدة ·
+  25/25 تكامل · `cargo deny check` أخضر — قبل النقل وبعده بنفس الأرقام.
+
+### 2026-12-04 — M1-أ: بوابة cargo-deny + توحيد وحدات التقارير
+
+**بوابات جودة جديدة (CI):**
+- `cargo deny check` أصبح حاجزاً فعلياً: advisories · licences · bans · sources
+  عبر `server/deny.toml` (تراخيص permissive فقط، رفض registry/git مجهول، رفض
+  wildcards). الحالة الآن: `advisories ok, bans ok, licenses ok, sources ok` وexit=0.
+- `--locked` على clippy والاختبارات في CI، فلا ينزلق `Cargo.lock` بصمت في أي PR.
+- `publish = false` على `server/Cargo.toml` (حزمة داخلية لا تُنشر على crates.io).
+
+**sqlx offline — انحراف موثّق (ADR-008):** المشروع لا يستخدم `sqlx::query!`
+  ونظائره إطلاقاً (كل الاستعلامات وقت تشغيل، والماكرو الوحيد `sqlx::migrate!`
+  يُضمّن ملفات الترحيل محلياً). لذلك `cargo sqlx prepare` كان سينتج كاشاً
+  فارغاً وبوابة لا يمكنها الفشل. البديل المطبّق: `--locked` + `cargo deny` +
+  مجموعة التكامل على PostgreSQL حقيقي. أي PR يُدخل ماكرو استعلام يجب أن يضيف
+  `.sqlx/` و`SQLX_OFFLINE=true` كما ينص الـADR.
+
+**إعادة هيكلة ميكانيكية (لا تغيير سلوك ولا مسار API):**
+- `reports.rs` → `reports/sales.rs` · `reports_center.rs` → `reports/center.rs` ·
+  `finreports.rs` → `reports/financial.rs` + `reports/mod.rs` للتوثيق والتجميع.
+- `lib.rs`: `pub mod reports;` واحدة بدل ثلاث وحدات، والمسارات في الراوتر صارت
+  `reports::{sales,center,financial}::router()`؛ أُبقيت alias خلفية
+  `reports_center`/`finreports` للتوافق.
+- التحقق قبل وبعد: `fmt` نظيف · `clippy -D warnings` نظيف · 29/29 وحدة · 25/25 تكامل.
+
+### 2026-12-04 — حزمة M0: خط أساس للإصدار + تحديث rand الأمني
+
+**أدوات الإصدار:**
+- `VERSION` مصدر وحيد للحقيقة + `scripts/check-versions.mjs` يفحص 14 ملفاً
+  (الجذر · الحزم · التطبيقات · ملفات `tauri.conf.json` · `server/Cargo.toml`)
+  ويُشغَّل في CI عبر `npm run version:check` بدل فحص Tauri وحده.
+- وسم `v1.4.0-baseline` على main قبل أي إعادة هيكلة (خطة `docs/IMPROVEMENT-PLAN.md` §2).
+
+**أمن/تبعيات:**
+- `rand` 0.8 → 0.9.5 (يُستخدم في مكان واحد: `thread_rng()` → `rng()` في
+  `auth::service::random_token`). **ملاحظة دقيقة:** نسخة `rand 0.8.8` تبقى في
+  شجرة التبعيات لأن `sqlx-postgres 0.8.6` يثبّتها؛ إزالتها الكاملة تتطلب ترقية
+  sqlx وليست ترقية التبعية المباشرة — لم تُنفَّذ هنا.
+- `cargo audit` نظيف بعد التغيير (299 حزمة، بلا تحذير جديد).
+
+**توثيق:**
+- `docs/IMPROVEMENT-PLAN.md` + `docs/adr/ADR-007-all-in-one-installer.md`
+  (مقترح، ينتظر P1+P2) + مهارة `restaurant-os-product-readiness`.
+- إصلاح `server/.env.example` التالف (سطر مدموج `# With #` + تكرار كتلتي
+  webhook/proxy + `ROS_SETUP_WIZARD` في سطر تعليق خاطئ).
+- إزالة كلمة المرور الافتراضية من جدول الدخول في README، وتصحيح ترقيم §6
+  المكرر في REMAINING-WORK ومراجع المراحل في README/INDEX.
+
 ### 2026-12-04 — جلسة إصلاحات حية + نطاق v1.1 (شاملة ما دُمج من الرانلات السابقة)
 
 **إصلاحات اكتُشفت بالتشغيل الحي:**

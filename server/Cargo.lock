@@ -1540,7 +1540,7 @@ dependencies = [
  "futures-util",
  "hex",
  "jsonwebtoken",
- "rand 0.8.8",
+ "rand 0.9.5",
  "reqwest",
  "rust_decimal",
  "rust_xlsxwriter",

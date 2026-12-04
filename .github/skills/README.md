@@ -14,6 +14,7 @@ These skills are tailored to the **Restaurant OS — Master Development Specific
 | [restaurant-os-inventory-purchasing](./restaurant-os-inventory-purchasing/SKILL.md) | Warehouse stock, movements, suppliers, purchases, and supplier balances |
 | [restaurant-os-printing](./restaurant-os-printing/SKILL.md) | Central print routing, job lifecycle, retries, and failure visibility |
 | [restaurant-os-backup-recovery](./restaurant-os-backup-recovery/SKILL.md) | PostgreSQL backup, WAL/PITR, restore testing, and recovery objectives |
+| [restaurant-os-product-readiness](./restaurant-os-product-readiness/SKILL.md) | The All-in-One installer plan (`docs/IMPROVEMENT-PLAN.md`), M0–M3 order, quality gates, and what stays out of scope |
 
 ## Baseline cautions
 
