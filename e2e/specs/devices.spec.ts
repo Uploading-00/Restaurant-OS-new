@@ -12,9 +12,8 @@ test.describe.configure({ mode: 'serial' });
 const DEVICE = 'e2e-paired';
 const RENAMED = 'e2e-paired-renamed';
 
-/** The device row: the list renders rows as plain spread rows, not a table. */
-const row = (page: Page, name: string) =>
-  page.locator('.ros-row--spread', { hasText: name }).last();
+/** Each device row is a named group, so it can be addressed by its device name. */
+const row = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
 /** The one-time credentials dialog — the only dialog with a token field. */
 const credsDialog = (page: Page) =>
@@ -74,7 +73,8 @@ test('renaming a device updates its row and survives a reload', async ({ page })
   await expect(row(page, RENAMED)).toContainText('revoked');
   await page.reload();
   await expect(row(page, RENAMED)).toContainText('revoked');
-  await expect(page.locator('.ros-row--spread', { hasText: DEVICE })).toHaveCount(1);
+  // The old name is gone from the list, not just from the row.
+  await expect(page.getByRole('group', { name: DEVICE, exact: true })).toHaveCount(0);
 });
 
 test('rotating the token asks first and issues a new one', async ({ page }) => {
@@ -102,5 +102,5 @@ test('deleting a device names it in the confirmation and removes the row', async
   await expect(confirm).toContainText(RENAMED);
   await confirm.getByRole('button', { name: 'حذف' }).click();
 
-  await expect(page.locator('.ros-row--spread', { hasText: RENAMED })).toHaveCount(0);
+  await expect(row(page, RENAMED)).toHaveCount(0);
 });

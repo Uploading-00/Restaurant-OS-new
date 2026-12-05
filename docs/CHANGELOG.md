@@ -4,6 +4,27 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — تفكيك `DevicesScreen`
+
+| قبل | بعد |
+|---|---|
+| `DevicesScreen.tsx` = 258 سطراً (القائمة + 5 حوارات) | **192** — الحالة والكتابات (`register`/`authorize`/`revoke`/`startRename`/`rename`/`rotate`/`remove`) |
+| — | `devices/DeviceList.tsx` (91) — الصفوف وأزرار دورة الحياة |
+| — | `devices/DeviceDialogs.tsx` (175) — تسجيل، رمز لمرة واحدة، إعادة تسمية، تأكيدا التدوير والحذف |
+| — | `devices/format.ts` (15) — `APP_TYPES`، `AppType`، `DeviceCredentials`، `statusTone` |
+
+- **صف قابل للعنونة:** كل جهاز صار `role="group" aria-label={d.name}` بدل `div` مجهول،
+  والاختبار يعنونه بالدور والاسم (`getByRole('group', { name, exact })`) بدل
+  `locator('.ros-row--spread', { hasText })` — الذي كان قد يطابق أي صف يحتوي النص.
+- `statusTone` أزالت تعبير الـternary المتداخل من `tone`، و`APP_TYPES` حُوِّل
+  إلى `AppType` واحد بدل `(typeof APP_TYPES)[number]` ثلاث مرات.
+- `fail(e)` واحدة بدل 7 تكرارات، و`startRename` استرجعت الإعداد المزدوج
+  من داخل JSX.
+- ملاحظة أمان باقية كما هي: `rotate-token` يُظهر رمزاً جديداً في نفس حوار
+  "مرة واحدة"، و`delete` على جهاز الجلسة الحالية يرجع 409 ويُعرض كتوست.
+
+**البوابات:** lint 0/0، typecheck 0، build 0، e2e **50/50**.
+
 ### 2026-12-04 — توسيع e2e للأجهزة
 
 `devices.spec.ts` كان حالة واحدة (تفويض/إلغاء) في 44 سطراً. صار **5 حالات**
