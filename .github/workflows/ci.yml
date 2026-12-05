@@ -89,22 +89,23 @@ jobs:
         run: cargo build --all-targets --locked
 
   supply-chain:
-    name: "Supply chain (cargo-deny: advisories · bans · licenses · sources)"
+    name: "Supply chain (cargo-deny · cargo-machete)"
     runs-on: ubuntu-latest
     # No build and no database: cargo-deny reads Cargo.lock against the policy
     # in server/deny.toml — unpatched RustSec advisories, copyleft licences,
-    # wildcard requirements and unknown crate sources/registries. Advisory
-    # triage matches server/.cargo/audit.toml (see ADR-008).
+    # wildcard requirements and unknown crate sources/registries (triage
+    # matches server/.cargo/audit.toml, see ADR-008) — and cargo-machete scans
+    # src/ and tests/ for dependencies that are declared but never referenced.
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # Prebuilt binary instead of `cargo install cargo-deny --locked`.
+      # Prebuilt binaries instead of `cargo install --locked` both.
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny
+          tool: cargo-deny,cargo-machete
       # The same script developers run locally, so the gate cannot drift from
       # `npm run check:deny`.
-      - name: cargo-deny (shared gate script)
+      - name: Supply chain gate (shared script)
         run: bash scripts/check-supply-chain.sh
 
   web:

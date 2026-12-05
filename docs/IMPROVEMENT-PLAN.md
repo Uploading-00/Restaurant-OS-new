@@ -252,7 +252,7 @@ apps/<app>/src/
 | البوابة | اليوم | المطلوب |
 |---|---|---|
 | cargo-audit / npm audit | advisory غير حاجز | **حاجز للثغرات الجديدة High+**؛ استثناءات موثقة بتاريخ انتهاء ومبرر |
-| cargo-deny | **منفّذ:** سكربت مشترك `scripts/check-supply-chain.sh` + `npm run check:deny` + job مستقل `supply-chain` في CI، والفحوص الأربعة مذكورة صراحةً (advisories · bans · licenses · sources) | يبقى؛ يُضاف `cargo-machete` للتبعيات الميتة |
+| cargo-deny + cargo-machete | **منفّذ:** سكربت مشترك `scripts/check-supply-chain.sh` + `npm run check:deny` + job مستقل `supply-chain` في CI؛ الفحوص الأربعة مذكورة صراحةً (advisories · bans · licenses · sources) و`cargo-machete` يمنع أي تبعية معلنة بلا استدعاء | يبقى؛ `knip` للواجهة |
 | Secret scanning + push protection | غير مفعّل | تفعيل (مستودع عام) |
 | Branch protection | غائب | required: fmt · clippy · unit+integration · e2e · audit · typecheck |
 | sqlx | استعلامات وقت التشغيل (`sqlx::query`) بلا قاعدة عند البناء | **منفّذ:** job ‏`sqlx-offline` بلا خدمة PostgreSQL يبني كل الأهداف بـ`SQLX_OFFLINE=true`، ويُفشل البناء إن ظهر ماكرو `query!` بلا `server/.sqlx` |

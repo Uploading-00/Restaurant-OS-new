@@ -4,6 +4,19 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — cargo-machete في بوابة الاستدامة + حذف `tower` الميت
+
+- **`cargo-machete` داخل نفس السكربت:** `scripts/check-supply-chain.sh` صار يشغّل الأداة بعد `cargo-deny`،
+  ويفحص أن كل تبعية معلنة في `server/Cargo.toml` مذكورة فعلاً في `src/` أو `tests/`؛ غياب الأداة
+  يخرج برسالة تركيب واضحة مثل `cargo-deny`. `npm run check:deny` يغطي الاثنين بلا أمر جديد.
+- **بلا `--with-metadata`:** تلك الراية تعيد كتابة `Cargo.lock`، وبوابة للقراءة فقط لا يجب أن تعدّل الملف
+  (وبقية الـCI يعمل بـ`--locked`). الإيجابيات الكاذبة تُستثنى في `[package.metadata.cargo-machete]`.
+- **تبعية ميتة محذوفة:** `tower = { version = "0.5", features = ["util"] }` كان في `server/Cargo.toml`
+  بلا أي استدعاء `tower::` في `src/` أو `tests/` (كل ما نحتاجه يأتي عبر `tower-http` وaxum). أُزيل،
+  فتراجعت ميزة `util` غير المستخدمة من الرسم.
+- **job ‏`supply-chain` في CI** يثبّت الأداة الثانية عبر `taiki-e/install-action` (`cargo-deny,cargo-machete`)
+  ويشغّل نفس السكربت، فالبوابة واحدة محلياً وفي CI.
+
 ### 2026-12-05 — بوابة الاستدامة (cargo-deny) كسكربت مشترك وjob مستقل
 
 - **سكربت واحد للبوابة:** `scripts/check-supply-chain.sh` يشغّل الفحوص الأربعة **صراحةً**
