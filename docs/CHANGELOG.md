@@ -4,6 +4,19 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — مراجعة نقدية لتفكيك `orders/`
+
+البوابات الأربع خضراء بعد تقليص التكرار بلا تغيير سلوك (346 → 342 سطراً):
+
+| قبل | بعد |
+|---|---|
+| بادج الحالة و`STATUS_TONE` مكرران في `OrdersTable` و`OrderDetailDialog` | `OrderStatusBadge` واحد في `orders/format.tsx` |
+| `changeStatus` + `changeSource` متطابقتان في الشاشة | `changeFilter(changed)` واحدة، و`OrderFilters` تستقبل `onChange` بدل مُعالجين |
+| `formatMoney(String(value), …)` | `formatMoney(value, …)` — الدالة تقبل رقماً |
+| `PAGE_SIZE` في `orders/format.ts` (وحدة عرض) | في الشاشة: حجم طلب، لا ثابت عرضي |
+
+**البوابات:** lint 0/0، typecheck 0، build 0، e2e **62/62**.
+
 ### 2026-12-04 — تفكيك `OrdersScreen`
 
 | قبل | بعد |

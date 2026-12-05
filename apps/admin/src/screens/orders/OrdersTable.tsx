@@ -2,8 +2,8 @@
 import { useTranslation } from 'react-i18next';
 import { formatDateTime, formatMoney } from '@ros/i18n';
 import type { Order } from '@ros/types';
-import { Badge, Button, DataTable } from '@ros/ui';
-import { STATUS_TONE } from './format';
+import { Button, DataTable } from '@ros/ui';
+import { OrderStatusBadge } from './format';
 
 export function OrdersTable({
   orders,
@@ -40,9 +40,7 @@ export function OrdersTable({
           {
             key: 'status',
             header: t('app.status'),
-            render: (o) => (
-              <Badge tone={STATUS_TONE[o.status] ?? 'default'}>{t(`order.${o.status}`)}</Badge>
-            ),
+            render: (o) => <OrderStatusBadge status={o.status} />,
           },
           {
             key: 'type',

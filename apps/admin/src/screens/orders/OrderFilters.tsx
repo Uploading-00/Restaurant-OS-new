@@ -6,13 +6,11 @@ import { SOURCES, STATUSES } from './format';
 export function OrderFilters({
   status,
   source,
-  onStatus,
-  onSource,
+  onChange,
 }: {
   status: string;
   source: string;
-  onStatus: (value: string) => void;
-  onSource: (value: string) => void;
+  onChange: (changed: { status?: string; source?: string }) => void;
 }) {
   const { t } = useTranslation();
 
@@ -20,7 +18,7 @@ export function OrderFilters({
     <>
       <Select
         value={status}
-        onChange={(e) => onStatus(e.target.value)}
+        onChange={(e) => onChange({ status: e.target.value })}
         aria-label={t('app.status')}
         style={{ width: 180 }}
       >
@@ -33,7 +31,7 @@ export function OrderFilters({
       </Select>
       <Select
         value={source}
-        onChange={(e) => onSource(e.target.value)}
+        onChange={(e) => onChange({ source: e.target.value })}
         aria-label={t('order.channel')}
         style={{ width: 160 }}
       >

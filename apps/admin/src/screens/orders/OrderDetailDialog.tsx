@@ -2,8 +2,8 @@
 import { useTranslation } from 'react-i18next';
 import { formatDateTime, formatMoney } from '@ros/i18n';
 import type { Order } from '@ros/types';
-import { Badge, DataTable, Dialog } from '@ros/ui';
-import { STATUS_TONE } from './format';
+import { DataTable, Dialog } from '@ros/ui';
+import { OrderStatusBadge } from './format';
 
 export function OrderDetailDialog({ order, onClose }: { order: Order | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -19,7 +19,7 @@ export function OrderDetailDialog({ order, onClose }: { order: Order | null; onC
       {order && (
         <div>
           <div className="ros-row ros-row--spread" style={{ marginBottom: 10 }}>
-            <Badge tone={STATUS_TONE[order.status] ?? 'default'}>{t(`order.${order.status}`)}</Badge>
+            <OrderStatusBadge status={order.status} />
             <span className="ros-muted" style={{ fontSize: 12 }}>
               {formatDateTime(order.created_at, lang)}
             </span>
@@ -55,7 +55,7 @@ export function OrderDetailDialog({ order, onClose }: { order: Order | null; onC
             ].map(([label, value]) => (
               <div key={label} className="ros-row ros-row--spread">
                 <span>{label}</span>
-                <span className="ros-num">{formatMoney(String(value), order.currency, lang)}</span>
+                <span className="ros-num">{formatMoney(value, order.currency, lang)}</span>
               </div>
             ))}
           </div>

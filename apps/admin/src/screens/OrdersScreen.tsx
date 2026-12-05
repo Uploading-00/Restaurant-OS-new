@@ -12,7 +12,9 @@ import { Card, ErrorState, Spinner, useToast } from '@ros/ui';
 import { OrderDetailDialog } from './orders/OrderDetailDialog';
 import { OrderFilters } from './orders/OrderFilters';
 import { OrdersTable } from './orders/OrdersTable';
-import { PAGE_SIZE } from './orders/format';
+
+/** Page size of the list request, not a display concern. */
+const PAGE_SIZE = 30;
 
 export function OrdersScreen() {
   const { t } = useTranslation();
@@ -61,13 +63,9 @@ export function OrdersScreen() {
   };
 
   // A filter change returns to the first page; the pager alone moves it.
-  const changeStatus = (value: string) => {
-    setStatus(value);
-    setPage(1);
-  };
-
-  const changeSource = (value: string) => {
-    setSource(value);
+  const changeFilter = (changed: { status?: string; source?: string }) => {
+    if (changed.status !== undefined) setStatus(changed.status);
+    if (changed.source !== undefined) setSource(changed.source);
     setPage(1);
   };
 
@@ -77,12 +75,7 @@ export function OrdersScreen() {
         <h1 className="ros-page-title" style={{ margin: 0 }}>
           {t('dash.orders')}
         </h1>
-        <OrderFilters
-          status={status}
-          source={source}
-          onStatus={changeStatus}
-          onSource={changeSource}
-        />
+        <OrderFilters status={status} source={source} onChange={changeFilter} />
       </div>
 
       <Card>
