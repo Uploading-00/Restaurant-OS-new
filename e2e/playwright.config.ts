@@ -90,14 +90,6 @@ export default defineConfig({
       use: { baseURL: E2E_KDS_URL, storageState: 'e2e/.auth/kds.json' },
     },
     {
-      // Needs the POS project's completed order — the invoice it issued is
-      // what this register lists and cancels.
-      name: 'invoices',
-      testMatch: /invoices\.spec\.ts/,
-      dependencies: ['pos'],
-      use: { storageState: 'e2e/.auth/state.json' },
-    },
-    {
       // Product Scope v1.1 W2: guest orders from the QR Menu.
       name: 'qr',
       testMatch: /qr\.spec\.ts/,
@@ -130,8 +122,17 @@ export default defineConfig({
       use: { storageState: 'e2e/.auth/state.json' },
     },
     {
-      // Runs last: it creates a user/role, and its cashier session must see the
-      // final permission set of the other projects' seeded data.
+      // Needs the POS project's completed order — the invoice it issued is what
+      // this register lists. It also cancels that document, which removes it
+      // from paid sales, so it must run after every report that reads them.
+      name: 'invoices',
+      testMatch: /invoices\.spec\.ts/,
+      dependencies: ['pos', 'reportscenter'],
+      use: { storageState: 'e2e/.auth/state.json' },
+    },
+    {
+      // Creates a user/role, and its cashier session must see the final
+      // permission set of the seeded data — so it runs after those projects.
       name: 'roles',
       testMatch: /roles\.spec\.ts/,
       dependencies: ['reports', 'devices'],
