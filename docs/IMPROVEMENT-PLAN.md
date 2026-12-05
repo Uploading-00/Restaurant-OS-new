@@ -426,11 +426,14 @@ trial_balance 92, mod 56}`. نقل ميكانيكي: `mod.rs` وحدها ترب�
 فبقيت المسارات الخارجية كما هي (`crate::ledger::post_payment` و9 مواضع أخرى لم تُمس)، وحُرّاس
 الصلاحيات (`ledger.view` / `ledger.post` / `ledger.close`) والاستعلامات منقولة حرفياً بلا تغيير سلوك.
 
+**ثم `kds`:** 471 سطراً → `kds/{status 213, tickets 134, fire 114, mod 33}`، و`crate::kds::fire_items`
+بقي بمساره لموضعي الاستدعاء في `orders` (الإطلاق وإعادة الإطلاق).
+
 **مراجعة نقدية لآخر تفكيك (Orders):** حُذف تكرار بادج الحالة و`STATUS_TONE` بين الجدول والحوار
 (`OrderStatusBadge` واحد)، وأزيل `String()` زائد قبل `formatMoney` (يقبل رقماً)، ودُمجت `changeStatus`/
 `changeSource` في `changeFilter` واحد، ونُقل `PAGE_SIZE` من وحدة العرض إلى الشاشة لأنه حجم طلب لا عرض.
 
-**ما تبقى داخل M1:** بقية نطاقات الخادم (§4.1: `kds` 471 · `hr` 683 · `shifts` 616 · `config` 437) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
+**ما تبقى داخل M1:** بقية نطاقات الخادم (§4.1: `hr` 683 · `shifts` 616 · `config` 437) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
 proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل · **فجوة e2e مؤكدة:** الدفتر
 (`ledger.spec.ts`) يغطي الترحيل والرفض والفلترة والإقفال لكن **لا يغطي دوراً بلا `ledger.post`**
 (`canPost=false`)، بينما بوابة `canRefund` في الفواتير مغطاة فعلاً — تُضاف الحالة بنمط الجلسة

@@ -4,6 +4,23 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك نطاق المطبخ `kds`
+
+نقل ميكانيكي بلا تغيير سلوك أو مسار API، ثاني نطاق خادم بعد `ledger`:
+
+| قبل | بعد |
+|---|---|
+| `kds.rs` = 471 سطراً | **`kds/`** — `mod.rs` 33 (ربط الـrouter + `pub use fire::fire_items`) |
+| — | `status.rs` 213 — حالات التذكرة/الصنف والاسترجاع (تدقيق + `kds.ticket.updated`) |
+| — | `tickets.rs` 134 — محطات + تذاكر مفتوحة بimportاتها |
+| — | `fire.rs` 114 — `fire_items` مكتبة تُستدعى داخل معاملة الطلب |
+
+- `crate::kds::fire_items` بقي كما هو، وتُستدعى من `orders` في موضعين (الإطلاق والـre-fire) بلا تغيير.
+- الحراس (`kds.view` / `kds.manage`)، ونشر الـWebSocket، وسجلات التدقيق، والاستعلامات منقولة حرفياً.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 29 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **62/62**.
+
 ### 2026-12-05 — تفكيك نطاق الدفتر `ledger`
 
 أول نطاق خادم بعد إعادة هيكلة `catalog/` و`reports/` و`backup/`. نقل ميكانيكي بلا تغيير سلوك
