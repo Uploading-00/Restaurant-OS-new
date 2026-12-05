@@ -468,7 +468,13 @@ load_order_payload}` كما هي.
 `assert_not_last_owner`، `validate_pin`)، مع بقاء `rbac::{router, public_router, middleware,
 app_type, devices}` كما هي فلم يتغير أي مستهلك خارجي.
 
-**ما تبقى داخل M1:** `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 ·
+**`catalog/inventory` فُكّك:** `inventory.rs` 1090 → `mod` 69 (الـrouter + `actor` المشترك) ·
+`items` 402 · `warehouses` 257 · `ledger` 236 · `ingredients` 106 · `movements` 88، مع إعادة تصدير
+`inventory::{post_movement, post_movement_in, default_warehouse_id, resolve_warehouse,
+reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعاء في `purchasing` و`orders.lifecycle`
+و`payments.service` و`invoices` كما هي.
+
+**ما تبقى داخل M1:** `printing/mod.rs` 1050 ·
 `auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
 توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 

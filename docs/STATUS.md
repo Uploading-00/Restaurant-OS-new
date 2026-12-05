@@ -147,7 +147,7 @@
 | الطباعة المركزية + دورة حياة المهمة | ✅ | ADR-005 · `printing/` · Spool + Reprint |
 | السلامة المالية: NUMERIC + Idempotency + فواتير | ✅ | ADR-003 · `full_pos_cycle` · `money.rs` |
 | **دفتر الأستاذ العام (قيود مزدوجة)** | ✅ | `ledger.rs` · `0008_ledger.sql` · شاشة Ledger · `ledger_double_entry_refunds_and_period_locks` · D-16 |
-| المخزون: حركات/جرد/هالك/حد أدنى | ✅ | `inventory.rs` · `inventory_ingredient_consumption` |
+| المخزون: حركات/جرد/هالك/حد أدنى | ✅ | `catalog/inventory/` · `inventory_ingredient_consumption` |
 | **مخزون بمستوى المخزن + تحويلات** | ✅ | `0012_warehouses.sql` · `/warehouses` · `/inventory/{id}/stock` · `/inventory/transfers` · بطاقة المخازن في Settings · شاشة المخزون (اختيار المخزن/تحويل/رصيد حسب المخزن) · `warehouse_levels_and_transfers` (D-23) |
 | المشتريات: مورّدون/أوامر/استلام جزئي | ✅ | `purchasing.rs` · `purchase_order_receiving` |
 | X/Z والإقفال اليومي | ✅ | `finreports.rs` · `x_and_z_reports` |

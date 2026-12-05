@@ -4,6 +4,31 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك `catalog/inventory.rs` (1090 سطراً)
+
+`server/src/catalog/inventory.rs` → ستة ملفات في مجلد `inventory/`، بتقسيم حسب المسؤولية:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `mod.rs` | 69 | إعلانات الوحدات + `actor` المشترك + الـrouter |
+| `items.rs` | 402 | إنشاء/تعديل الصنف · الجرد (`recount`) · الهدر · قائمة الأصناف |
+| `warehouses.rs` | 257 | المستودعات · رصيد الصنف لكل مستودع · التحويل بين المستودعات |
+| `ledger.rs` | 236 | `post_movement`/`post_movement_in` · `resolve_warehouse` · `reverse_for_order` · `consume_for_order` |
+| `ingredients.rs` | 106 | روابط مكوّنات المنتج (الوصفة) |
+| `movements.rs` | 88 | سجل حركات المخزون |
+
+- نقل ميكانيكي: لم يتغير أي استعلام أو حارس أو حدث. تحقّق آلي: كل سطر غير فارغ في الملف القديم
+  موجود في الجديد؛ الأسطر «المفقودة» كلها هيكلية (`async fn`/`struct` صارت `pub(super)`، وأسطر الـrouter
+  صارت بمسارات الوحدات، وفواصل الأقسام أُزيلت، وأسطر `use` أُعيد تنظيمها).
+- السطح العام كما هو بإعادة التصدير: `inventory::{post_movement, post_movement_in,
+  default_warehouse_id, resolve_warehouse, reverse_for_order, consume_for_order}` — مواضع الاستدعاء
+  في `catalog::purchasing` و`orders::lifecycle` و`payments::service` و`invoices` لم تُمس، و`lib.rs` بلا تعديل.
+- ثابت الدفتر (كل حركة تكتب سطر `stock_movements` + `stock_levels` للمستودع + `current_qty` الكلي في
+  نفس المعاملة) والقيد `current_qty = SUM(stock_levels.quantity)` بقي في ملف واحد `ledger.rs`.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
 ### 2026-12-05 — تفكيك `rbac/mod.rs` (1244 سطراً)
 
 `server/src/rbac/mod.rs` → خمسة ملفات جديدة، بتقسيم حسب المسؤولية:
