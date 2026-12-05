@@ -45,7 +45,8 @@ test('a customer is created with every field', async ({ page }) => {
 test('editing a customer updates it and survives a reload', async ({ page }) => {
   await page.goto('/#customers');
 
-  await row(page).getByTitle('تعديل عميل').click();
+  // The row buttons are icons; their accessible name is "<action> <name>".
+  await row(page).getByRole('button', { name: /تعديل عميل/ }).click();
   const dialog = page.getByRole('dialog');
   // The form opens prefilled from the record, not empty.
   await expect(dialog.getByLabel('الاسم الكامل')).toHaveValue(NAME);
@@ -65,7 +66,7 @@ test('editing a customer updates it and survives a reload', async ({ page }) => 
 test('deleting a customer asks for the archive confirmation', async ({ page }) => {
   await page.goto('/#customers');
 
-  await row(page).getByTitle('حذف').click();
+  await row(page).getByRole('button', { name: /حذف/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('سيُؤرشف ملف العميل');
   await dialog.getByRole('button', { name: 'حذف' }).click();

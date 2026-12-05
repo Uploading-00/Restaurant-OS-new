@@ -4,6 +4,25 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — تفكيك `CustomersScreen`
+
+| قبل | بعد |
+|---|---|
+| `CustomersScreen.tsx` = 242 سطراً | **141** — الحالة والكتابات (`load`/`openCreate`/`openEdit`/`save`/`remove`) |
+| — | `customers/CustomersTable.tsx` (92) |
+| — | `customers/CustomerDialog.tsx` (66) |
+| — | `customers/format.ts` (19) — `CustomerForm`، `EMPTY_FORM`، `formFor` |
+
+- `formFor` أزالت 4 إسنادات يدوية في `openEdit`، و`onChange(patch)` بدل
+  `setForm({ ...form, x })` أربع مرات.
+- **إمكانية الوصول:** زرّا الصف كانا أيقونيين بلا اسم؛ صار لكل واحد
+  `aria-label="<الفعل> <اسم العميل>"` مع إبقاء `title`، والاختبار يعنونهما
+  بالدور `/تعديل عميل/` و`/حذف/` بدل `getByTitle`.
+- `fail(e)` واحدة بدل تكرار التوست في `save` و`remove`.
+- لا تغيير على `App.tsx` ولا في الترويسات.
+
+**البوابات:** lint 0/0، typecheck 0، build 0، e2e **58/58**.
+
 ### 2026-12-04 — e2e للعملاء + تغطية بوّابة `canRefund`
 
 **`customers.spec.ts` (جديد، مشروع `customers`) — كانت الشاشة بلا أي تغطية:**
