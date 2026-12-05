@@ -404,7 +404,7 @@ RestaurantOS-Setup.exe  (NSIS عبر Tauri — P3: Windows أولاً)
 | Inventory | 484 | **354** | 4 |
 | Catalog | 433 | **260** | 7 |
 | Reports | 376 | **109** | 1 |
-| Ledger | 360 | **181** | 5 (منها "عرض فقط" بدون `canPost`) |
+| Ledger | 360 | **181** | 5 — **لا تغطية لـ"عرض فقط" (`canPost=false`)** |
 | Purchasing | 357 | **259** | 1 |
 | Users | 357 | **229** | 8 (مشروع `roles`) |
 | Employees | 318 | **178** | 5 |
@@ -421,13 +421,20 @@ RestaurantOS-Setup.exe  (NSIS عبر Tauri — P3: Windows أولاً)
 - **مكسب جودة غير مطلوب صراحةً لكنه جاء مع التغطية:** أسماء وصول (`aria-label`) لأزرار الأيقونات
   والفلاتر، و`role="group"` للصفوف غير الجدولية، وإثبات غياب زر الإلغاء لدور بلا `payments.view`.
 
+**M1-أ (الخادم) — بدأ بـ`ledger`:** 1024 سطراً → `ledger/{posting 388, journal 316, coa 156, periods 102,
+trial_balance 92, mod 56}`. نقل ميكانيكي: `mod.rs` وحدها تربط الـrouter وتعيد تصدير السطح العام،
+فبقيت المسارات الخارجية كما هي (`crate::ledger::post_payment` و9 مواضع أخرى لم تُمس)، وحُرّاس
+الصلاحيات (`ledger.view` / `ledger.post` / `ledger.close`) والاستعلامات منقولة حرفياً بلا تغيير سلوك.
+
 **مراجعة نقدية لآخر تفكيك (Orders):** حُذف تكرار بادج الحالة و`STATUS_TONE` بين الجدول والحوار
 (`OrderStatusBadge` واحد)، وأزيل `String()` زائد قبل `formatMoney` (يقبل رقماً)، ودُمجت `changeStatus`/
 `changeSource` في `changeFilter` واحد، ونُقل `PAGE_SIZE` من وحدة العرض إلى الشاشة لأنه حجم طلب لا عرض.
 
-**ما تبقى داخل M1:** تفكيك نطاقات الخادم (§4.1) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
-proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل · تأكيد أن كل تقارير `CanPost`
-و`CanRefund` مغطاة.
+**ما تبقى داخل M1:** بقية نطاقات الخادم (§4.1: `kds` 471 · `hr` 683 · `shifts` 616 · `config` 437) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
+proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل · **فجوة e2e مؤكدة:** الدفتر
+(`ledger.spec.ts`) يغطي الترحيل والرفض والفلترة والإقفال لكن **لا يغطي دوراً بلا `ledger.post`**
+(`canPost=false`)، بينما بوابة `canRefund` في الفواتير مغطاة فعلاً — تُضاف الحالة بنمط الجلسة
+المحدودة من `invoices.spec.ts` قبل أي تفكيك للشاشة.
 
 ---
 

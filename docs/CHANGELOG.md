@@ -4,6 +4,32 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك نطاق الدفتر `ledger`
+
+أول نطاق خادم بعد إعادة هيكلة `catalog/` و`reports/` و`backup/`. نقل ميكانيكي بلا تغيير سلوك
+أو مسار API:
+
+| قبل | بعد |
+|---|---|
+| `ledger.rs` = 1024 سطراً | **`ledger/`** — `mod.rs` 56 (ربط الـrouter + إعادة التصدير) |
+| — | `posting.rs` 388 — الأقلمة: `Line`، `post_entry`، `find_entry`، `reverse_entry` + الترحيلات التلقائية |
+| — | `journal.rs` 316 — القيود اليدوية والقائمة والنطاق الزمني |
+| — | `coa.rs` 156 — أكواد الحسابات، `tender_account`، واجهة الحسابات |
+| — | `periods.rs` 102 — قفل/فك قفل الفترة |
+| — | `trial_balance.rs` 92 — ميزان المراجعة |
+
+- السطح العام محفوظ بإعادة التصدير: `crate::ledger::post_payment` و`post_invoice` و`find_entry`
+  و`reverse_entry` و`business_date_conn` تُستدعى من `payments`/`orders`/`invoices`/`purchasing`
+  بنفس المسار (10 مواضع خارجية).
+- حراس الصلاحيات (`ledger.view` / `ledger.post` / `ledger.close`) والاستعلامات والسطور المحاسبية
+  منقولة حرفياً — الدفتر المزدوج وبصمة منع الترحيل المكرر بلا مساس.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 29 وحدة + 25 تكامل
+على PostgreSQL حقيقي ✓ · lint 0/0 · typecheck 0 · build 0 · e2e **62/62**.
+
+**تصحيح:** ادعاء سابق في خطة التحسين بأن `ledger.spec.ts` يغطي «عرض فقط» كان خاطئاً — الحالات
+الخمس تغطي الترحيل والرفض والقائمة والفلترة والإقفال فقط، وبوابة `canPost=false` بلا تغطية.
+
 ### 2026-12-05 — مراجعة نقدية لتفكيك `orders/`
 
 البوابات الأربع خضراء بعد تقليص التكرار بلا تغيير سلوك (346 → 342 سطراً):
