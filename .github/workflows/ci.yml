@@ -55,16 +55,6 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Unit + integration tests (real PostgreSQL)
         run: cargo test --all --locked
-      # Supply chain: unpatched advisories, copyleft licences, unexpected crate
-      # sources/registries, wildcard requirements. Same advisory triage as
-      # server/.cargo/audit.toml — see server/deny.toml and ADR-008.
-      - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
-      # Quote the name: a bare scalar may not contain ": ", which made this
-      # whole workflow invalid YAML (it never parsed).
-      - name: "Supply chain (cargo-deny: advisories · licences · bans · sources)"
-        run: cargo deny check
-
   sqlx-offline:
     name: Rust build without a database (sqlx offline)
     runs-on: ubuntu-latest
@@ -97,6 +87,25 @@ jobs:
           fi
       - name: Build every target (no database)
         run: cargo build --all-targets --locked
+
+  supply-chain:
+    name: "Supply chain (cargo-deny: advisories · bans · licenses · sources)"
+    runs-on: ubuntu-latest
+    # No build and no database: cargo-deny reads Cargo.lock against the policy
+    # in server/deny.toml — unpatched RustSec advisories, copyleft licences,
+    # wildcard requirements and unknown crate sources/registries. Advisory
+    # triage matches server/.cargo/audit.toml (see ADR-008).
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Prebuilt binary instead of `cargo install cargo-deny --locked`.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      # The same script developers run locally, so the gate cannot drift from
+      # `npm run check:deny`.
+      - name: cargo-deny (shared gate script)
+        run: bash scripts/check-supply-chain.sh
 
   web:
     name: Web apps (typecheck · build)

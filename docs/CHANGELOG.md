@@ -4,6 +4,23 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — بوابة الاستدامة (cargo-deny) كسكربت مشترك وjob مستقل
+
+- **سكربت واحد للبوابة:** `scripts/check-supply-chain.sh` يشغّل الفحوص الأربعة **صراحةً**
+  (`advisories · bans · licenses · sources`) على `server/Cargo.lock` بالسياسة في `server/deny.toml`،
+  فلا يستطيع إصدار جديد من cargo-deny أن يغيّر ما تفرضه البوابة بصمت. إن غاب `cargo-deny` يخرج برسالة
+  تركيب واضحة بدل خطأ غامض.
+- **`--offline` (أو `CARGO_DENY_OFFLINE=1`):** يشغّل الفحص بقاعدة RustSec المخزّنة محلياً بلا شبكة —
+  مسار موثّق للأجهزة بلا إنترنت أو خلف git proxy معطّل (استُخدم في تشغيل هذه الخطوة).
+- **`npm run check:deny`** من الجذر: نفس السكربت ونفس السياسة، بلا معرفة مسبقة بمجلد الخادم.
+- **job مستقل `supply-chain` في CI** كان خطوتين داخل job `server`، وفُصل لأنه لا يبني شيئاً ولا يحتاج
+  PostgreSQL: checkout + toolchain + `taiki-e/install-action` (ثنائي جاهز بدل `cargo install --locked`
+  الذي يكلّف دقائق) ثم السكربت نفسه. صار سياقاً مستقلاً قابلاً للإدراج في branch protection،
+  و`server` يبقى fmt · clippy · test فقط.
+- **تشغيل أخضر:** `advisories ok, bans ok, licenses ok, sources ok` — استثنينا chrono/chrono-tz موثقان
+  في `server/deny.toml` و`server/.cargo/audit.toml`، وتكرار `rand` 0.8/0.9 المثبّت بـ sqlx-postgres يبقى
+  `warn` لا حاجزاً (قرار مراجعة لا فشل تلقائي).
+
 ### 2026-12-05 — تفكيك `auth/mod.rs` (815 سطراً)
 
 `server/src/auth/mod.rs` → خمسة ملفات جديدة بجانب `service.rs` الذي لم يُمس:
