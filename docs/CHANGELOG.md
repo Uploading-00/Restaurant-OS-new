@@ -4,6 +4,33 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك `printing/mod.rs` (1050 سطراً)
+
+`server/src/printing/mod.rs` → خمسة ملفات، و`escpos.rs` لم يُمس:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `handlers.rs` | 540 | `GET/POST /print/jobs` · claim · raw · mark · reprint · cancel · retry |
+| `spool.rs` | 197 | `claim`/`claim_one` بحجز `FOR UPDATE SKIP LOCKED` · `release` · `try_send` عبر TCP 9100 |
+| `payloads.rs` | 180 | بناء إيصال الفاتورة وتذكرة المطبخ من SQL إلى بايتات ESC/POS |
+| `enqueue.rs` | 127 | `enqueue` (مع `dedupe_key`) · `enqueue_kitchen` · `enqueue_receipt` |
+| `mod.rs` | 48 | إعلانات الوحدات + إعادة التصدير + الـrouter |
+
+- نقل ميكانيكي: لم يتغير أي استعلام أو حارس أو حدث. تحقّق آلي: كل سطر غير فارغ في الملف القديم
+  موجود في الجديد؛ الفروق كلها هيكلية (`pub(super)` على الـhandlers والـDTO، ومسارات الـrouter،
+  وتقسيم `use`، وتغليف توقيع `ticket_payload` على سطرين).
+  والتحقق أمسك فرقًا حقيقيًا فأُعيد: سلسلة `.flatten()` بعد قراءة `station_id` في `enqueue_kitchen`
+  (تذكرة بلا محطة تُبقي `None` بدل أن يفشل فكّ الترميز على `NULL`).
+- السطح العام كما هو بإعادة التصدير: `printing::{enqueue, enqueue_kitchen, enqueue_receipt,
+  claim, ClaimedJob, escpos, router}` — مواضع الاستدعاء في `orders::{lifecycle, items}`
+  و`payments` و`reports::financial` و`lib.rs` لم تُمس.
+- قاعدة «حجز واحد لكل مهمة» (ROS-PRINT-001: `pending|retrying → claimed → sending → sent|failed|retrying`)
+  صارت في `spool.rs` وحده: كل من المرسل المباشر ووكلاء الشبكة يمرون بنفس `FOR UPDATE SKIP LOCKED`،
+  وتحرير الحجز عند غياب الطابعة أو انتهاء المهلة لم يتغير.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
 ### 2026-12-05 — تفكيك `catalog/inventory.rs` (1090 سطراً)
 
 `server/src/catalog/inventory.rs` → ستة ملفات في مجلد `inventory/`، بتقسيم حسب المسؤولية:

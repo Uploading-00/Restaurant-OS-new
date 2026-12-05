@@ -474,8 +474,13 @@ app_type, devices}` كما هي فلم يتغير أي مستهلك خارجي.
 reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعاء في `purchasing` و`orders.lifecycle`
 و`payments.service` و`invoices` كما هي.
 
-**ما تبقى داخل M1:** `printing/mod.rs` 1050 ·
-`auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
+**`printing/` فُكّك:** `mod.rs` 1050 → `handlers` 540 · `spool` 197 · `payloads` 180 ·
+`enqueue` 127 · `mod` 48 (والـ`escpos.rs` لم يُمس)، مع إعادة تصدير
+`printing::{enqueue, enqueue_kitchen, enqueue_receipt, claim, ClaimedJob}` كي تبقى مواضع الاستدعاء
+في `orders` و`payments` و`reports::financial` و`lib.rs` كما هي. قاعدة الحجز الواحد (ROS-PRINT-001)
+صارت محصورة في `spool.rs`.
+
+**ما تبقى داخل M1:** `auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
 توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---
