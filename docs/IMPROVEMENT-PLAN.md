@@ -458,8 +458,13 @@ environment 31}`. أقسام مكتوبة الأنواع (`HttpSection`/`AuthSec
 **انتهى تفكيك ملفات النطاقات في الجذر:** `ledger` · `kds` · `hr` · `shifts` · `system` · `tables` · `install`
 كلها مجلدات بنفس النمط، والسطح العام محفوظ بإعادة التصدير.
 
-**ما تبقى داخل M1:** `orders/mod.rs` 1842 · `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 ·
-`printing/mod.rs` 1050 · `auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
+**`orders/` فُكّك:** `mod.rs` 1842 → `mod` 190 (المساعدات المشتركة + router) · `lifecycle` 522 ·
+`structure` 386 · `items` 259 · `adjustments` 212 · `payload` 177 · `dto` 113 · `queries` 112،
+مع إعادة تصدير السطح العام كي تبقى `orders::{router, NewItemInput, create_order_core,
+load_order_payload}` كما هي.
+
+**ما تبقى داخل M1:** `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 ·
+`auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
 توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---

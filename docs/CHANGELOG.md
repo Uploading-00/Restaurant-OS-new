@@ -11,6 +11,30 @@
 تحميل ولا يكتب الحالة إلا لآخر طلب (`latestRequest`)، فلا تعود الفلترة تُلغى صامتة. السباق ظهر
 فعليًا في e2e (صف QR فوق صف POS أثناء قراءة التفاصيل).
 
+### 2026-12-05 — تفكيك `orders/mod.rs` (1842 سطراً)
+
+`server/src/orders/mod.rs` → ثمانية ملفات، بتقسيم حسب المسؤولية:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `mod.rs` | 190 | `actor` · `validate_transition` · `insert_item_tx` + السطح العام + الـrouter |
+| `lifecycle.rs` | 522 | الإنشاء (`CreateOrderCore`/`create_order_core`) · submit/hold · resume · complete · cancel |
+| `structure.rs` | 386 | transfer · split · merge |
+| `items.rs` | 259 | إضافة/تعديل/إلغاء سطر |
+| `adjustments.rs` | 212 | الخصومات · الملاحظات · السجل |
+| `payload.rs` | 177 | `load_order_payload` + صفوفه |
+| `dto.rs` | 113 | أجسام الطلبات |
+| `queries.rs` | 112 | القائمة وقراءة طلب |
+
+- نقل ميكانيكي: لم يتغير أي استعلام أو حارس أو حدث. تحقّق آلي: كل سطر غير فارغ في الملف القديم
+  موجود في الجديد (66 سطراً «مفقوداً» كلها هيكلية: `async fn` صار `pub(super) async fn`، وحقول
+  الـDTO صارت `pub(super)`، وفواصل الأقسام، وسطر الـrouter الذي صار `lifecycle::create_order`).
+- السطح العام محفوظ بإعادة التصدير: `orders::NewItemInput` (يستهلكه `device_channel`)،
+  و`orders::{create_order_core, CreateOrderCore, load_order_payload, router}` كما كانت.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · e2e **63/63**.
+
 ### 2026-12-05 — نقل معالج التثبيت إلى `system/`
 
 `server/src/install.rs` (309 أسطر) + `setup_page.html` → **`system/install.rs`** و`system/setup_page.html`.
