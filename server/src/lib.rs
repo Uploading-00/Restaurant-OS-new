@@ -39,7 +39,6 @@ pub mod settings;
 pub mod shifts;
 pub mod state;
 pub mod system;
-pub mod tables;
 pub mod time;
 
 pub use config::Config;
@@ -51,7 +50,7 @@ pub use state::AppState;
 pub use reports::{center as reports_center, financial as finreports};
 
 /// Backwards-compatible paths after the `catalog/` re-grouping.
-pub use catalog::{inventory, products, purchasing};
+pub use catalog::{inventory, products, purchasing, tables};
 
 /// Server release version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -4,6 +4,18 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — نقل `tables` إلى `catalog/`
+
+`server/src/tables.rs` (346 سطراً) → **`catalog/tables.rs`**، كما في §4.1 (الكتالوج = ما يُبيع + ما يُخزّن).
+
+- `git mv` نقل كامل، لا تعديل في سطر واحد: المسارات (`/table-sections`، `/tables`، الحالة، السجل) والحراس
+  (`orders.view`، `orders.edit`، `system.configuration`) وسجل `table_status_history` ونشر
+  `tables.status.changed` كما هي.
+- `lib.rs` يُبقي المسار القديم بإعادة تصدير `catalog::tables`، فلا مستهلك ولا اختبار تكامل تغيّر.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
 ### 2026-12-05 — تفكيك `system`
 
 | قبل | بعد |
