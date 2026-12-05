@@ -4,6 +4,27 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك `system`
+
+| قبل | بعد |
+|---|---|
+| `system.rs` = 410 سطراً | **`system/`** — `mod.rs` 53 (الـrouters + دورة تقليم الجلسات) |
+| — | `ws.rs` 186 — قناة WebSocket: مصادقة أول إطار، القنوات حسب الصلاحيات، إعادة تحقق كل 60 ثانية، ping→pong |
+| — | `metrics.rs` 165 — العدادات التشغيلية (قاعدة، أجهزة، نسخ، طباعة، دفتر، أعباء الجهاز) |
+| — | `health.rs` 27 — فحص الصحة العام قبل الدخول |
+
+- `system::open_router` و`system::protected_router` و`system::session_prune_loop` بمساراتها الأصلية؛
+  لا تغيير في الحراس (`users.view` للعدادات) ولا في شكل الاستجابة ولا في دورية التقليم (6 ساعات).
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · **30 وحدة** + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
+### 2026-12-05 — إصلاح سباق حقيقي في `orders.spec.ts`
+
+التشغيل الكامل كشف فشلاً حقيقياً (لا عيباً في الخادم): مساعد `channel()` كان ينتظر ظهور أي
+`tbody tr`، وهي مرئية قبل إعادة التحميل — فقرأ طلب QR الذي أنشأه مشروع `qr` بالتوازي وادّعى أن ما
+يراه هو فلتر POS. صار ينتظر استجابة `/api/v1/orders?…source=<x>` ثم يتحقق من قيمة الفلتر نفسها.
+
 ### 2026-12-05 — بوابة sqlx offline في CI
 
 - **job جديد `sqlx-offline`:** بلا خدمة PostgreSQL، يبني `--all-targets --locked` بـ`SQLX_OFFLINE=true`،

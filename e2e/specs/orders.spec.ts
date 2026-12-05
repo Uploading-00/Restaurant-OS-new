@@ -18,10 +18,19 @@ const row = (page: Page) => page.locator('tbody tr').first();
 const statusFilter = (page: Page) => page.getByLabel('الحالة');
 const channelFilter = (page: Page) => page.getByLabel('القناة');
 
-/** Narrow to one channel and wait for the reloaded list. */
+/**
+ * Narrow to one channel and wait for THAT request to come back. Waiting for a
+ * row to be visible is not enough: the previous list is still on screen, so a
+ * QR order created concurrently could be read before the filtered list lands.
+ */
 async function channel(page: Page, value: string) {
+  const reloaded = page.waitForResponse((response) => {
+    const url = response.url();
+    return url.includes('/api/v1/orders?') && url.includes(`source=${value}`) && response.ok();
+  });
   await channelFilter(page).selectOption(value);
-  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await reloaded;
+  await expect(channelFilter(page)).toHaveValue(value);
 }
 
 let orderNumber = '';
