@@ -4,6 +4,22 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — تفكيك `ShiftsScreen`
+
+| قبل | بعد |
+|---|---|
+| `ShiftsScreen.tsx` = 267 سطراً (ثلاث بطاقات + جدول + حوار) | **134** — الحالة والكتابات والتركيب |
+| — | `shifts/ShiftPanels.tsx` (171) — `CurrentShiftCard`، `OpenShiftCard`، `ShiftHistoryCard` + `Row` محلية |
+| — | `shifts/CloseShiftDialog.tsx` (59) — النقد المعدود والملاحظات |
+| — | `shifts/format.ts` (9) — `amount` |
+
+- مكوّن `Row` لم يُمرَّر عبر الطبقات: بقي داخل ملف البطاقات حيث يُستخدم وحده.
+- `amount` صارت مشتركة بين البطاقات والسجل والحوار بدل تعريفها في الملف الواحد.
+- `fail(e)` واحدة بدل تكرار التوست في `openShift` و`closeShift`.
+- ملكية الحالة لم تتغير: الشاشة ما زالت تملك `current`/`history`/`openingFloat`/`countedCash`/`closingNotes`/`busy`، والمجلد عرضي بـprops فقط.
+
+**البوابات:** lint 0/0، typecheck 0، build 0، e2e **46/46**.
+
 ### 2026-12-04 — توسيع e2e للورديات
 
 `shifts.spec.ts` كان حالتين فقط وبسقف تحقق منخفض (`getByText('100.00').first()`
