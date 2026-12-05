@@ -117,6 +117,14 @@ export default defineConfig({
       use: { storageState: 'e2e/.auth/state.json' },
     },
     {
+      // Reads the POS project's order while it is still completed: the invoices
+      // project reopens it by cancelling the invoice, so this runs before it.
+      name: 'orders',
+      testMatch: /orders\.spec\.ts/,
+      dependencies: ['pos'],
+      use: { storageState: 'e2e/.auth/state.json' },
+    },
+    {
       // Uses the receipt/kitchen jobs the POS project spooled.
       name: 'printing',
       testMatch: /printing\.spec\.ts/,
