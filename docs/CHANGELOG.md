@@ -4,6 +4,20 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — بوابة sqlx offline في CI
+
+- **job جديد `sqlx-offline`:** بلا خدمة PostgreSQL، يبني `--all-targets --locked` بـ`SQLX_OFFLINE=true`،
+  أي إثبات أن الخادم يُبنى بلا قاعدة قريبة منه.
+- **حارس الماكروهات:** إن ظهر `sqlx::query!` / `query_as!` / `query_scalar!` (يحتاج القاعدة وقت البناء)
+  يفشل الـjob برسالة تطلب `cargo sqlx prepare --workspace` والتزام `server/.sqlx` — أو البقاء على
+  الاستعلامات وقت التشغيل. المشروع اليوم بلا ماكروهات، فهذه البوابة تحمي هذا القرار من الانزلاق الصامت.
+- **عيب سابق مكشوف:** سطر `name: Supply chain (cargo-deny: advisories …)` كان بلا اقتباس، و`: ` داخل
+  قيمة YAML يمنع التحليل — أي أن ملف الـworkflow كله لم يكن YAML صالحاً. أُضيف الاقتباس، وتُحقّق الملف
+  بـ`YAML.safe_load` وبوظائف الـjobs الستة.
+
+**التحقق المحلي:** الحارس لا يجد ماكروهات · `SQLX_OFFLINE=true cargo build --all-targets --locked` = 0.
+تشغيل الـworkflow على GitHub لم يحدث من هذا الجهاز.
+
 ### 2026-12-05 — تفكيك `config` وتقرير إعداد موحّد بالعربية
 
 | قبل | بعد |

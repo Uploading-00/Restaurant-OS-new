@@ -252,10 +252,10 @@ apps/<app>/src/
 | البوابة | اليوم | المطلوب |
 |---|---|---|
 | cargo-audit / npm audit | advisory غير حاجز | **حاجز للثغرات الجديدة High+**؛ استثناءات موثقة بتاريخ انتهاء ومبرر |
-| cargo-deny | غير موجود | تراخيص + advisories + bans (منع تكرار نسخ crates) |
+| cargo-deny | **منفّذ** في CI (advisories · licences · bans · sources) | يبقى؛ يُضاف `cargo-machete` للتبعيات الميتة |
 | Secret scanning + push protection | غير مفعّل | تفعيل (مستودع عام) |
 | Branch protection | غائب | required: fmt · clippy · unit+integration · e2e · audit · typecheck |
-| sqlx | macros runtime | `cargo sqlx prepare` + `SQLX_OFFLINE=true` في CI — بناء بلا قاعدة |
+| sqlx | استعلامات وقت التشغيل (`sqlx::query`) بلا قاعدة عند البناء | **منفّذ:** job ‏`sqlx-offline` بلا خدمة PostgreSQL يبني كل الأهداف بـ`SQLX_OFFLINE=true`، ويُفشل البناء إن ظهر ماكرو `query!` بلا `server/.sqlx` |
 | اختبارات الترقية | version gate موجود | اختبار آلي: قاعدة بمخطط N-1 → إقلاع → ترحيلات → صحة بيانات (لكل إصدار) |
 | اختبارات المال | تكامل ممتاز | + `proptest`: تقريب half-up · استرداد > مدفوع · تقسيم/دمج بخصائص عشوائية |
 | التزامن | idempotency مختبر | + سباق دفعين متزامنين بنفس المفتاح · سباق claim lease للطباعة · سباق Z متزامن |

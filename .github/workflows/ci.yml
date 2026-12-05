@@ -60,8 +60,43 @@ jobs:
       # server/.cargo/audit.toml — see server/deny.toml and ADR-008.
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked
-      - name: Supply chain (cargo-deny: advisories · licences · bans · sources)
+      # Quote the name: a bare scalar may not contain ": ", which made this
+      # whole workflow invalid YAML (it never parsed).
+      - name: "Supply chain (cargo-deny: advisories · licences · bans · sources)"
         run: cargo deny check
+
+  sqlx-offline:
+    name: Rust build without a database (sqlx offline)
+    runs-on: ubuntu-latest
+    # No postgres service on purpose: this job proves the server compiles with
+    # no database anywhere near it. The queries are runtime `sqlx::query`
+    # calls, so there is nothing to prepare; the guard below keeps it that way.
+    env:
+      SQLX_OFFLINE: "true"
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      # A compile-time macro (query!/query_as!/query_scalar!) needs the database
+      # at build time, which is exactly what this job forbids. If one is added,
+      # it must come with the committed `cargo sqlx prepare` cache (server/.sqlx),
+      # otherwise this fails instead of the build silently requiring PostgreSQL.
+      - name: Compile-time query macros need a prepared cache
+        run: |
+          if grep -rnE 'sqlx::(query|query_as|query_scalar)!' src tests > /tmp/macros.txt; then
+            cat /tmp/macros.txt
+            if [ ! -d .sqlx ]; then
+              echo "::error::compile-time sqlx macros found without server/.sqlx — run 'cargo sqlx prepare --workspace' and commit the cache, or use runtime queries"
+              exit 1
+            fi
+          fi
+      - name: Build every target (no database)
+        run: cargo build --all-targets --locked
 
   web:
     name: Web apps (typecheck · build)
