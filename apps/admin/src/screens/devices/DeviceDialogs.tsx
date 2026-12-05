@@ -1,10 +1,11 @@
 /**
  * The devices console dialogs: register a device, show its one-time
- * credentials, rename it, and confirm the two destructive actions.
+ * credentials, rename it. The two destructive confirmations are plain
+ * ConfirmDialogs and live in the screen, next to their handlers.
  */
 import { useTranslation } from 'react-i18next';
 import type { Device } from '@ros/types';
-import { Button, ConfirmDialog, Dialog, Field, Input, Select } from '@ros/ui';
+import { Button, Dialog, Field, Input, Select } from '@ros/ui';
 import { APP_TYPES, type AppType, type DeviceCredentials } from './format';
 
 export function RegisterDeviceDialog({
@@ -127,49 +128,3 @@ export function RenameDeviceDialog({
   );
 }
 
-export function RotateTokenDialog({
-  device,
-  onConfirm,
-  onCancel,
-}: {
-  device: Device | null;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <ConfirmDialog
-      open={Boolean(device)}
-      title={t('devices.rotate')}
-      message={t('devices.rotateNote')}
-      confirmLabel={t('devices.rotate')}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-    />
-  );
-}
-
-export function DeleteDeviceDialog({
-  device,
-  onConfirm,
-  onCancel,
-}: {
-  device: Device | null;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <ConfirmDialog
-      open={Boolean(device)}
-      title={t('app.delete')}
-      message={t('devices.deleteNote', { name: device?.name ?? '' })}
-      danger
-      confirmLabel={t('app.delete')}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-    />
-  );
-}

@@ -10,13 +10,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Device } from '@ros/types';
-import { Button, useToast } from '@ros/ui';
+import { Button, ConfirmDialog, useToast } from '@ros/ui';
 import {
   CredentialsDialog,
-  DeleteDeviceDialog,
   RegisterDeviceDialog,
   RenameDeviceDialog,
-  RotateTokenDialog,
 } from './devices/DeviceDialogs';
 import { DeviceList } from './devices/DeviceList';
 import type { AppType, DeviceCredentials } from './devices/format';
@@ -176,14 +174,21 @@ export function DevicesScreen() {
         onClose={() => setRenaming(null)}
       />
 
-      <RotateTokenDialog
-        device={rotating}
+      <ConfirmDialog
+        open={Boolean(rotating)}
+        title={t('devices.rotate')}
+        message={t('devices.rotateNote')}
+        confirmLabel={t('devices.rotate')}
         onConfirm={() => void rotate()}
         onCancel={() => setRotating(null)}
       />
 
-      <DeleteDeviceDialog
-        device={deleting}
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title={t('app.delete')}
+        message={t('devices.deleteNote', { name: deleting?.name ?? '' })}
+        danger
+        confirmLabel={t('app.delete')}
         onConfirm={() => void remove()}
         onCancel={() => setDeleting(null)}
       />
