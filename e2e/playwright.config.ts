@@ -70,6 +70,14 @@ export default defineConfig({
       use: { storageState: 'e2e/.auth/state.json' },
     },
     {
+      // The customer book starts empty and the spec creates, edits and archives
+      // its own profile, so nothing leaks into the later projects.
+      name: 'customers',
+      testMatch: /customers\.spec\.ts/,
+      dependencies: ['seed'],
+      use: { storageState: 'e2e/.auth/state.json' },
+    },
+    {
       // Needs the seeded category/product; creates and deletes its own rows, so
       // it never changes what the later projects see.
       name: 'catalog',

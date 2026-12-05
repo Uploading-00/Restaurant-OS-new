@@ -5,7 +5,22 @@
  * cancellation case works on the document the first case opened, and the last
  * case reads that same document back.
  */
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { api, storageStateFor, type LoginData, type RegisteredDevice } from '../api';
+import { E2E_API_URL, E2E_STATE_PATH, E2E_UI_URL } from '../env';
+
+/** The admin storage state's bearer token (the owner, written by auth.setup). */
+function ownerToken(): string {
+  const state = JSON.parse(readFileSync(E2E_STATE_PATH, 'utf8')) as {
+    origins: { localStorage: { name: string; value: string }[] }[];
+  };
+  for (const origin of state.origins) {
+    const entry = origin.localStorage.find((item) => item.name === 'ros.access');
+    if (entry) return entry.value;
+  }
+  throw new Error('admin storage state has no access token');
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -66,6 +81,92 @@ test('cancelling needs a written reason and marks the document cancelled', async
   await expect(registerRow(page)).toContainText('ملغاة');
   // A cancelled document offers no second cancellation.
   await expect(registerRow(page).getByRole('button', { name: 'إلغاء الفاتورة' })).toHaveCount(0);
+});
+
+test('a viewer without orders.refund sees the register but no cancel action', async ({
+  browser,
+  request,
+}) => {
+  const token = ownerToken();
+  // A role that may read payments and nothing else.
+  await api('/roles', {
+    method: 'POST',
+    token,
+    body: {
+      name: 'e2e-invoice-viewer',
+      description: 'E2E: reads invoices, cannot refund',
+      permission_codes: ['payments.view'],
+    },
+  });
+  const roles = await api<{ items: { id: string; name: string }[] }>('/roles', { token });
+  const role = roles.items.find((r) => r.name === 'e2e-invoice-viewer');
+  await api('/users', {
+    method: 'POST',
+    token,
+    body: {
+      username: 'e2e.invoice.viewer',
+      full_name: 'Invoice Viewer',
+      password: 'ViewerPass.2024',
+      role_ids: [role!.id],
+    },
+  });
+
+  // It signs in on its own admin-console device, authorized by the owner.
+  const device = await api<RegisteredDevice>('/devices/register', {
+    method: 'POST',
+    body: { name: 'e2e-viewer-device', app_type: 'admin' },
+  });
+  await api(`/devices/${device.device_id}/authorize`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+  const session = await api<LoginData>('/auth/login', {
+    method: 'POST',
+    body: {
+      username: 'e2e.invoice.viewer',
+      password: 'ViewerPass.2024',
+      app_type: 'admin',
+      device_id: device.device_id,
+      device_token: device.device_token,
+    },
+  });
+
+  const context = await browser.newContext({
+    baseURL: E2E_UI_URL,
+    storageState: storageStateFor(E2E_UI_URL, {
+      'ros.server': E2E_API_URL,
+      'ros.access': session.access_token,
+      'ros.refresh': session.refresh_token,
+      'ros.access_expires': Date.now() + (session.expires_in ?? 900) * 1000,
+      'ros.device_id': session.device_id,
+      'ros.device_token': session.device_token,
+      'ros.locale': 'ar',
+    }),
+  });
+  const viewer = await context.newPage();
+  await viewer.goto('/#invoices');
+
+  // payments.view is enough to read the register…
+  await expect(viewer.getByRole('heading', { name: 'الفواتير' })).toBeVisible();
+  await expect(viewer.locator('tbody tr').first()).toBeVisible();
+  // …but orders.refund is what the cancel action is gated on, in the UI and
+  // on the server (the row action is absent, and the endpoint refuses).
+  await expect(viewer.getByRole('button', { name: 'إلغاء الفاتورة' })).toHaveCount(0);
+
+  const listed = await api<{ items: { id: string }[] }>('/invoices?page_size=5', {
+    token: session.access_token,
+  });
+  const refused = await request.post(
+    `${E2E_API_URL}/api/v1/invoices/${listed.items[0].id}/cancel`,
+    {
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      data: { reason: 'محاولة بلا صلاحية' },
+    },
+  );
+  expect(refused.status()).toBe(403);
+
+  await context.close();
 });
 
 test('the cancelled detail names who cancelled and why', async ({ page }) => {
