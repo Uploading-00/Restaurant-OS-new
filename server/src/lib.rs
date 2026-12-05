@@ -24,7 +24,6 @@ pub mod error;
 pub mod events;
 pub mod host;
 pub mod hr;
-pub mod install;
 pub mod invoices;
 pub mod kds;
 pub mod ledger;
@@ -39,6 +38,8 @@ pub mod settings;
 pub mod shifts;
 pub mod state;
 pub mod system;
+/// Backwards-compatible path after the move into `system/`.
+pub use system::install;
 pub mod time;
 
 pub use config::Config;

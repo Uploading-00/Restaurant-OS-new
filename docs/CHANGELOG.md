@@ -4,6 +4,21 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — نقل معالج التثبيت إلى `system/`
+
+`server/src/install.rs` (309 أسطر) + `setup_page.html` → **`system/install.rs`** و`system/setup_page.html`.
+
+- `git mv` فقط: `GET /setup` و`GET /setup/status` و`POST /setup/initialize` بنفس المسارات والحراس
+  (قفل `pg_advisory_xact_lock`، وإعادة الفحص داخل المعاملة، وإغلاق المعالج نهائياً بعد أول مالك).
+- `include_str!("setup_page.html")` نسبي لموضع الملف، فنُقلت الصفحة معه؛ المسار العام لم يتغير.
+- `lib.rs` يعيد تصدير `system::install` فبقي `install::router()` في الموجه العام المحدود المعدل كما هو.
+- بهذا اختفى كل ملف نطاق في الجذر (`ledger`, `kds`, `hr`, `shifts`, `system`, `tables`, `install`): كلها
+  مجلدات بنفس النمط. بقيت الملفات الكبيرة التالية وقد كُتبت في الخطة: `orders/mod.rs` 1842 ·
+  `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 · `auth/mod.rs` 815.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓
+(منها `install_wizard_creates_owner_only_once`) · lint 0/0 · typecheck 0 · e2e **63/63**.
+
 ### 2026-12-05 — نقل `tables` إلى `catalog/`
 
 `server/src/tables.rs` (346 سطراً) → **`catalog/tables.rs`**، كما في §4.1 (الكتالوج = ما يُبيع + ما يُخزّن).

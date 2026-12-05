@@ -455,8 +455,12 @@ environment 31}`. أقسام مكتوبة الأنواع (`HttpSection`/`AuthSec
 (`OrderStatusBadge` واحد)، وأزيل `String()` زائد قبل `formatMoney` (يقبل رقماً)، ودُمجت `changeStatus`/
 `changeSource` في `changeFilter` واحد، ونُقل `PAGE_SIZE` من وحدة العرض إلى الشاشة لأنه حجم طلب لا عرض.
 
-**ما تبقى داخل M1:** `install` 309 → داخل `system/` · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
-proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
+**انتهى تفكيك ملفات النطاقات في الجذر:** `ledger` · `kds` · `hr` · `shifts` · `system` · `tables` · `install`
+كلها مجلدات بنفس النمط، والسطح العام محفوظ بإعادة التصدير.
+
+**ما تبقى داخل M1:** `orders/mod.rs` 1842 · `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 ·
+`printing/mod.rs` 1050 · `auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
+توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---
 

@@ -156,7 +156,7 @@
 | المراقبة التشغيلية | 🟡 | `/system/metrics` (قاعدة/جلسات/نسخ/طباعة/أستاذ + CPU/RAM/load) + بطاقة حالة النظام في Settings؛ التخزين/LAN/الأجهزة غير منفذة (انحراف موثّق) |
 | الموظفون/العملاء/الورديات | ✅ | `hr.rs` · `shifts.rs` · `0007_hr_shifts_customers.sql` · شاشات Employees/Shifts/Customers · D-14/D-15 (الولاء خارج النطاق) |
 | مركز التقارير والتصدير | ✅ | `reports_center.rs` · `/reports/sales|products|hours|inventory|purchases|financial` · `/reports/export` · شاشة Reports · `reports_center_exports_and_permissions` |
-| معالج التثبيت | ✅ | `install.rs` + `setup_page.html` + `install_wizard_creates_owner_only_once` (D-18) |
+| معالج التثبيت | ✅ | `system/install.rs` + `setup_page.html` + `install_wizard_creates_owner_only_once` (D-18) |
 | حزم توزيع نهائية (.msi/.deb/.dmg) | 🟡 | أدوات وأيقونات وبيانات حزمة جاهزة (`scripts/package.sh` · `docs/RELEASE.md`)؛ البناء والتوقيع واختبار جهاز نظيف على المالك |
 | Customer Display | ⏳ | لاحقاً بعد المراحل الأساسية |
 
