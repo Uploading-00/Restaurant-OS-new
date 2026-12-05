@@ -4,6 +4,21 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك نطاق الموظفين والعملاء `hr`
+
+نقل ميكانيكي؛ المسارات (`/employees`، `/customers`) والحراس (`employees.view/manage`،
+`customers.view/manage`) وسجلات التدقيق بلا تغيير:
+
+| قبل | بعد |
+|---|---|
+| `hr.rs` = 683 سطراً | **`hr/`** — `mod.rs` 40 (router فقط) |
+| — | `employees.rs` 347 — مع `ensure_linkable_user` (حساب واحد لكل موظف) |
+| — | `customers.rs` 291 — مع `ensure_phone_free` (لا هاتف مكرر) |
+| — | `common.rs` 37 — `audit_actor`، `require_name`، `clean_optional` |
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 29 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
 ### 2026-12-05 — e2e لبوابة العرض فقط في الدفتر
 
 `ledger.spec.ts` (5 → **6 حالات**): الحالة السادسة تُثبت الوجه الآخر للبوابة — دور بـ`ledger.view`
