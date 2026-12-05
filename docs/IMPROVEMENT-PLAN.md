@@ -480,7 +480,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 في `orders` و`payments` و`reports::financial` و`lib.rs` كما هي. قاعدة الحجز الواحد (ROS-PRINT-001)
 صارت محصورة في `spool.rs`.
 
-**ما تبقى داخل M1:** `auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
+**`auth/` فُكّك:** `mod.rs` 815 → `mod` 135 (إعادة التصدير + الـrouters + اختبارات الحدّ) ·
+`login` 224 · `sessions` 202 · `rate_limit` 201 · `profile` 52 · `bodies` 48 (و`service.rs` 733 لم يُمس)،
+مع إعادة تصدير `auth::{router, protected_router, auth_rate_limit_mw, rbac_user_profile}` وكل
+الـDTO كي تبقى مواضع الاستدعاء في `lib.rs` و`rbac` و`main.rs` و`tests/integration.rs` كما هي.
+
+**ما تبقى داخل M1:** بوابات §6 (deny/upgrade-tests/proptest) ·
 توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---

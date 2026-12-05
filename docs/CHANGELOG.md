@@ -4,6 +4,33 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك `auth/mod.rs` (815 سطراً)
+
+`server/src/auth/mod.rs` → خمسة ملفات جديدة بجانب `service.rs` الذي لم يُمس:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `mod.rs` | 135 | إعلانات الوحدات + إعادة التصدير + `router()`/`protected_router()` + اختبارات الحدّ |
+| `login.rs` | 224 | `login` · `pin_login` · `issue_pair` · `refresh` · `validated_app_type` |
+| `sessions.rs` | 202 | `logout` · `session_info` · `my_sessions` · `revoke_my_session` · `change_password` |
+| `rate_limit.rs` | 201 | `AuthBucket` · `RateLimits` · `admit` · `client_ip` · `auth_rate_limit_mw` · `throttle_account` |
+| `profile.rs` | 52 | `rbac_user_profile` (الشكل المشترك لملف المستخدم) |
+| `bodies.rs` | 48 | `LoginBody` · `PinLoginBody` · `RefreshBody` · `DeviceGate` · `ChangePasswordBody` |
+
+- نقل ميكانيكي: لم يتغير أي استعلام أو حدّ (rate/bucket/account) أو حدث أو تدقيق. تحقّق آلي
+  بمقارنة كل سطر غير فارغ: الفروق كلها هيكلية (`pub(super)` على الـhandlers، وتأهيل الـrouter
+  بـ`login::`/`sessions::`، وتقسيم `use`، ومسار `AxumResult` الكامل في التواقيع)، ولم يغب أي سطر منطقي.
+- السطح العام كما هو بإعادة التصدير: `auth::{router, protected_router, auth_rate_limit_mw,
+  rbac_user_profile, AuthBucket, RateLimits, LoginBody, PinLoginBody, RefreshBody, DeviceGate,
+  ChangePasswordBody, service}` — مواضع الاستدعاء في `lib.rs` و`rbac/{users,overrides}` و`main.rs`
+  و`tests/integration.rs` لم تُمس.
+- `RateLimits`/`AuthBucket`/`admit` بقيت في `rate_limit.rs` وحده: الطبقتان (IP الكلي + الحاوية
+  لكل عملية) والتهدئة لكل حساب ما زالت تمر بنفس النافذة المنزلقة `admit`، فالسلوك الأمني
+  (ROS-SEC-003) غير قابل للانحراف بين مسارين.
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
 ### 2026-12-05 — تفكيك `printing/mod.rs` (1050 سطراً)
 
 `server/src/printing/mod.rs` → خمسة ملفات، و`escpos.rs` لم يُمس:
@@ -122,7 +149,7 @@ lint 0/0 · typecheck 0 · e2e **63/63**.
 - `lib.rs` يعيد تصدير `system::install` فبقي `install::router()` في الموجه العام المحدود المعدل كما هو.
 - بهذا اختفى كل ملف نطاق في الجذر (`ledger`, `kds`, `hr`, `shifts`, `system`, `tables`, `install`): كلها
   مجلدات بنفس النمط. بقيت الملفات الكبيرة التالية وقد كُتبت في الخطة: `orders/mod.rs` 1842 ·
-  `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 · `auth/mod.rs` 815.
+  `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 · `auth/mod.rs` 815 (فُكّك).
 
 **البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓
 (منها `install_wizard_creates_owner_only_once`) · lint 0/0 · typecheck 0 · e2e **63/63**.
