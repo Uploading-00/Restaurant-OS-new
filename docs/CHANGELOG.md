@@ -4,6 +4,29 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-04 — تفكيك `InvoicesScreen`
+
+| قبل | بعد |
+|---|---|
+| `InvoicesScreen.tsx` = 246 سطراً (سجل + تفاصيل + حوار إلغاء) | **113** — الحالة والكتابات (`load`/`openDetail`/`closeCancel`/`cancelInvoice`) |
+| — | `invoices/InvoiceTable.tsx` (76) — السجل وأزرار الإلغاء |
+| — | `invoices/InvoiceDetail.tsx` (85) — بطاقة المستند: البنود والتفصيل المالي وبيانات الإلغاء |
+| — | `invoices/CancelInvoiceDialog.tsx` (47) — الإلغاء بالسبب المكتوب |
+| — | `invoices/format.tsx` (18) — `money` و`InvoiceStatusBadge` |
+
+- `fmt` في التفاصيل تجمع `money(..., detail.currency, i18n.language)` ثماني مرات
+  في استدعاء واحد — العملة تخص المستند لا السطر.
+- `InvoiceStatusBadge` كانت دالة داخل الشاشة تُستخدم في السجل والتفاصيل معاً؛
+  صارت مكوّناً مشتركاً بدل تمرير دالة عبر الطبقات.
+- `closeCancel` واحدة تمسح الهدف والسبب (كانتا مكرّرتين في زر الإلغاء وفي
+  حوار الإغلاق).
+- **أثر جانبي التقطه التشغيل الكامل:** إلغاء الفاتورة في الاختبار أزالها من
+  المبيعات المدفوعة، فسقط مشروع `reportscenter` الذي يتحقق من 40.00. نُقل
+  مشروع `invoices` في `playwright.config.ts` ليعمل بعد `reportscenter` مع
+  تعليق يشرح السبب (التزام `c8a803b`).
+
+**البوابات:** lint 0/0، typecheck 0، build 0، e2e **53/53**.
+
 ### 2026-12-04 — توسيع e2e للفواتير
 
 `invoices.spec.ts` كان حالة واحدة تفتح التفاصيل ولا تغلقها، بينما **سير الإلغاء**
