@@ -437,11 +437,18 @@ trial_balance 92, mod 56}`. نقل ميكانيكي: `mod.rs` وحدها ترب�
 **ثم `shifts`:** 616 سطراً → `shifts/{api 334, totals 181, record 89, mod 37}`؛ معادلة النقد المتوقع
 وقفل الصف عند الفتح/الإغلاق ونشر `shifts.*` بلا تغيير.
 
+**ثم `config`:** 437 سطراً → `config/{sections 200, mod 162, tests 118, validation 115, env 48,
+environment 31}`. أقسام مكتوبة الأنواع (`HttpSection`/`AuthSection`/`RuntimeSection`) + **تحقق واحد يجمع كل
+الأخطاء** في تقرير عربي مرقّم بدل التوقف عند أول خطأ؛ `Config` بقي مسطحاً فلم يُمس أي مستهلك.
+`ROS_ENV` غير الصالح يُبلّغ عنه ويُفترض `production` أثناء الفحص (فشل مغلق).
+هذا البند يغيّر **شكل تقرير الفشل** فقط (مطلوب صراحةً في §4.1-4)، وكل القواعد كما هي، مع اختبار يثبت جمع
+مشكلتين في تقرير واحد.
+
 **مراجعة نقدية لآخر تفكيك (Orders):** حُذف تكرار بادج الحالة و`STATUS_TONE` بين الجدول والحوار
 (`OrderStatusBadge` واحد)، وأزيل `String()` زائد قبل `formatMoney` (يقبل رقماً)، ودُمجت `changeStatus`/
 `changeSource` في `changeFilter` واحد، ونُقل `PAGE_SIZE` من وحدة العرض إلى الشاشة لأنه حجم طلب لا عرض.
 
-**ما تبقى داخل M1:** بقية نطاقات الخادم (§4.1: `config` 437 · `install` 309 · `system` 410) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
+**ما تبقى داخل M1:** بقية نطاقات الخادم (§4.1: `system` 410 · `tables` 346 · `install` 309) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
 proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---

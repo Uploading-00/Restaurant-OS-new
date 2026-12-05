@@ -15,7 +15,15 @@ use ros_server::{auth, config::Config, events::EventHub, state::AppState};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let started_at = Instant::now();
-    let config = Config::from_env()?;
+    // A bad configuration is reported as the readable Arabic list the loader
+    // produced; `?` would print it through Debug and escape the Arabic text.
+    let config = match Config::from_env() {
+        Ok(config) => config,
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+    };
 
     // Structured console logging (spec 14.2: system/application logs here;
     // audit & security events go to the audit_logs table).
