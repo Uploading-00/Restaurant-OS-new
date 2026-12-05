@@ -4,7 +4,7 @@
  *
  * This screen owns the state and the fetches; `orders/` only renders.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
 import type { Order } from '@ros/types';
@@ -28,8 +28,13 @@ export function OrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Order | null>(null);
   const [detailBusy, setDetailBusy] = useState<string | null>(null);
+  // Responses can land out of order: a filter change fires a new request while
+  // the previous one is still in flight, and the stale answer used to overwrite
+  // the freshly filtered list. Only the newest request may write state.
+  const latestRequest = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -37,12 +42,14 @@ export function OrdersScreen() {
       if (status) params.set('status', status);
       if (source) params.set('source', source);
       const res = await api.get<{ items: Order[]; total: number }>(`/orders?${params}`);
+      if (request !== latestRequest.current) return;
       setOrders(res.items);
       setTotal(res.total ?? res.items.length);
     } catch (e) {
+      if (request !== latestRequest.current) return;
       setError(e instanceof ApiClientError ? e.message : t('errors.network'));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, source, page]);
