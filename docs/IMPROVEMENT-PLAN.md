@@ -256,7 +256,7 @@ apps/<app>/src/
 | Secret scanning + push protection | غير مفعّل | تفعيل (مستودع عام) |
 | Branch protection | غائب | required: fmt · clippy · unit+integration · e2e · audit · typecheck |
 | sqlx | استعلامات وقت التشغيل (`sqlx::query`) بلا قاعدة عند البناء | **منفّذ:** job ‏`sqlx-offline` بلا خدمة PostgreSQL يبني كل الأهداف بـ`SQLX_OFFLINE=true`، ويُفشل البناء إن ظهر ماكرو `query!` بلا `server/.sqlx` |
-| اختبارات الترقية | version gate موجود | اختبار آلي: قاعدة بمخطط N-1 → إقلاع → ترحيلات → صحة بيانات (لكل إصدار) |
+| اختبارات الترقية | **منفّذ:** `server/tests/upgrade.rs` يبني قاعدة بمخطط N-1، يزرع طلباً مدفوعاً وسجل تدقيق، يُقلع ثنائي `ros-server` الحقيقي حتى `/system/health`، ثم يقارن بصمة البيانات ويعيد فحص القيود؛ يُشغَّل بـ`npm run test:upgrade` وخطوة مسماة في CI | يبقى مع كل ترحيل جديد |
 | اختبارات المال | تكامل ممتاز | + `proptest`: تقريب half-up · استرداد > مدفوع · تقسيم/دمج بخصائص عشوائية |
 | التزامن | idempotency مختبر | + سباق دفعين متزامنين بنفس المفتاح · سباق claim lease للطباعة · سباق Z متزامن |
 | e2e | chromium / Linux | + تشغيل على `windows-latest` (منصة المنتج الأولى!) |
@@ -485,7 +485,7 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 مع إعادة تصدير `auth::{router, protected_router, auth_rate_limit_mw, rbac_user_profile}` وكل
 الـDTO كي تبقى مواضع الاستدعاء في `lib.rs` و`rbac` و`main.rs` و`tests/integration.rs` كما هي.
 
-**ما تبقى داخل M1:** بوابات §6 (deny/upgrade-tests/proptest) ·
+**ما تبقى داخل M1:** بوابة §6 المتبقية (`proptest` للمال) ·
 توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---

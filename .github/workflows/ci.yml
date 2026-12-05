@@ -55,6 +55,12 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Unit + integration tests (real PostgreSQL)
         run: cargo test --all --locked
+      # Named separately so a broken upgrade path is visible in the PR checks
+      # instead of hiding inside the test suite. Builds a database at schema
+      # N-1, boots the real binary to apply migration N, then verifies the
+      # seeded rows and constraints (see tests/upgrade.rs).
+      - name: Upgrade path gate (schema N-1 → boot → migrations → data)
+        run: cargo test --test upgrade --locked
   sqlx-offline:
     name: Rust build without a database (sqlx offline)
     runs-on: ubuntu-latest

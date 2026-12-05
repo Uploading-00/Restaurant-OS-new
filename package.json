@@ -17,6 +17,7 @@
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "version:check": "node scripts/check-versions.mjs",
     "check:deny": "bash scripts/check-supply-chain.sh",
+    "test:upgrade": "cargo test --manifest-path server/Cargo.toml --test upgrade --locked -- --nocapture",
     "dev:kds": "npm run dev -w @ros/app-kds",
     "dev:qr": "npm run dev -w @ros/app-qr",
     "dev:kiosk": "npm run dev -w @ros/app-kiosk"
