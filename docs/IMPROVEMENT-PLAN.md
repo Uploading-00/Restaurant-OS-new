@@ -404,7 +404,7 @@ RestaurantOS-Setup.exe  (NSIS عبر Tauri — P3: Windows أولاً)
 | Inventory | 484 | **354** | 4 |
 | Catalog | 433 | **260** | 7 |
 | Reports | 376 | **109** | 1 |
-| Ledger | 360 | **181** | 5 — **لا تغطية لـ"عرض فقط" (`canPost=false`)** |
+| Ledger | 360 | **181** | 6 (منها "عرض فقط" بدون `ledger.post` + 403) |
 | Purchasing | 357 | **259** | 1 |
 | Users | 357 | **229** | 8 (مشروع `roles`) |
 | Employees | 318 | **178** | 5 |
@@ -415,8 +415,10 @@ RestaurantOS-Setup.exe  (NSIS عبر Tauri — P3: Windows أولاً)
 | Orders | 198 | **102** | 4 |
 
 - **لا شاشة تتجاوز الآن ~354 سطراً** (كانت 13 شاشة بين 198 و877).
-- **e2e:** 17 → **62 حالة** في 18 ملفاً، مع مشاريع Playwright مستقلة لكل شاشة واعتماديات صريحة
+- **e2e:** 17 → **63 حالة** في 18 ملفاً، مع مشاريع Playwright مستقلة لكل شاشة واعتماديات صريحة
   (`orders` قبل `invoices`، و`invoices` بعد `reportscenter` و`roles`).
+- **بوابتا الصلاحيات مغطاتان:** `canRefund` في الفواتير (زر غائب + 403) و`canPost` في الدفتر
+  (بطاقة "عرض فقط" بلا زر ترحيل + 403) — كلتاهما بجلسة دور محدود وليس بتقدير.
 - **البوابات قبل كل commit:** `lint` 0/0 · `typecheck` 0 · `build` 0 · e2e أخضر.
 - **مكسب جودة غير مطلوب صراحةً لكنه جاء مع التغطية:** أسماء وصول (`aria-label`) لأزرار الأيقونات
   والفلاتر، و`role="group"` للصفوف غير الجدولية، وإثبات غياب زر الإلغاء لدور بلا `payments.view`.
@@ -434,10 +436,7 @@ trial_balance 92, mod 56}`. نقل ميكانيكي: `mod.rs` وحدها ترب�
 `changeSource` في `changeFilter` واحد، ونُقل `PAGE_SIZE` من وحدة العرض إلى الشاشة لأنه حجم طلب لا عرض.
 
 **ما تبقى داخل M1:** بقية نطاقات الخادم (§4.1: `hr` 683 · `shifts` 616 · `config` 437) · بوابات §6 (clippy/deny/sqlx-offline/upgrade-tests/
-proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل · **فجوة e2e مؤكدة:** الدفتر
-(`ledger.spec.ts`) يغطي الترحيل والرفض والفلترة والإقفال لكن **لا يغطي دوراً بلا `ledger.post`**
-(`canPost=false`)، بينما بوابة `canRefund` في الفواتير مغطاة فعلاً — تُضاف الحالة بنمط الجلسة
-المحدودة من `invoices.spec.ts` قبل أي تفكيك للشاشة.
+proptest) · توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
 ---
 
