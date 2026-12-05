@@ -4,6 +4,31 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-05 — تفكيك `rbac/mod.rs` (1244 سطراً)
+
+`server/src/rbac/mod.rs` → خمسة ملفات جديدة، بتقسيم حسب المسؤولية:
+
+| الملف | الأسطر | المحتوى |
+|---|---|---|
+| `mod.rs` | 57 | إعلانات الوحدات + الـrouter + `public_router` |
+| `users.rs` | 619 | المستخدمون: القائمة/التفاصيل/الإنشاء/التعديل/الحذف الناعم · تعيين الأدوار · إبطال الجلسات |
+| `roles.rs` | 282 | الأدوار والصلاحيات: `list/create/update/delete_role` · `list_permissions` · `assign_permissions_tx` |
+| `overrides.rs` | 148 | تجاوزات الصلاحيات لكل مستخدم (`user_permissions`) |
+| `audit.rs` | 121 | عارض سجل التدقيق (`system.logs`) |
+| `guards.rs` | 72 | `assert_can_grant` · `assert_not_last_owner` · `validate_pin` |
+
+- نقل ميكانيكي: لم يتغير أي استعلام أو حارس أو حدث تدقيق. تحقّق آلي: كل سطر غير فارغ في الملف القديم
+  موجود في الجديد؛ الأسطر «المفقودة» الـ28 كلها هيكلية (تعديل الظهور إلى `pub(super)`، وفواصل أقسام
+  أُزيلت، وأسطر `use` أُعيد تنظيمها).
+- السطح العام كما هو: `rbac::router` و`rbac::public_router` و`rbac::middleware` و`rbac::app_type`
+  و`rbac::devices` — 47 موضع استدعاء خارجي (`rbac::middleware::AuthContext`) لم يُمس، و`lib.rs` بلا تعديل.
+- الحراس الأمنيون في مكان واحد (`guards.rs`) يستدعيهم `users` و`roles` و`overrides` بلا تكرار:
+  لا مانح يمنح صلاحية لا يملكها (F-25)، ولا حساب يترك التثبيت بلا Owner نشط، وإعادة تعيين كلمة سر/PIN
+  لمالك آخر محصورة بمالك آخر (F-26).
+
+**البوابات:** `cargo fmt --check` 0 · `clippy --all-targets -D warnings` 0 · 30 وحدة + 25 تكامل ✓ ·
+lint 0/0 · typecheck 0 · build 0 · e2e **63/63**.
+
 ### 2026-12-05 — قائمة الطلبات لا تُستبدل باستجابة قديمة
 
 بعد تحديد القناة في شاشة الطلبات كان الطلب الذي بدأ قبل التغيير يصل متأخرًا ويكتب فوق القائمة

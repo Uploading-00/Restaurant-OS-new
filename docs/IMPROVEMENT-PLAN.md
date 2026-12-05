@@ -463,7 +463,12 @@ environment 31}`. أقسام مكتوبة الأنواع (`HttpSection`/`AuthSec
 مع إعادة تصدير السطح العام كي تبقى `orders::{router, NewItemInput, create_order_core,
 load_order_payload}` كما هي.
 
-**ما تبقى داخل M1:** `rbac/mod.rs` 1244 · `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 ·
+**`rbac/` فُكّك:** `mod.rs` 1244 → `mod` 57 (الـrouter فقط) · `users` 619 · `roles` 282 ·
+`overrides` 148 · `audit` 121 · `guards` 72 (الحراس الثلاثة المشتركة: `assert_can_grant`،
+`assert_not_last_owner`، `validate_pin`)، مع بقاء `rbac::{router, public_router, middleware,
+app_type, devices}` كما هي فلم يتغير أي مستهلك خارجي.
+
+**ما تبقى داخل M1:** `catalog/inventory.rs` 1090 · `printing/mod.rs` 1050 ·
 `auth/mod.rs` 815 · بوابات §6 (deny/upgrade-tests/proptest) ·
 توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
 
