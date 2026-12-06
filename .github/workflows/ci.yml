@@ -65,6 +65,12 @@ jobs:
       # half-up rounding, refunds never exceeding payments, split/merge totals.
       - name: Money properties (proptest · rounding · refunds · split/merge)
         run: cargo test --test money_properties --locked
+      # The ts-rs export tests write packages/types/src/generated from the Rust
+      # wire types; a diff means the committed TypeScript is stale.
+      - name: Generated types match the server (ts-rs)
+        run: |
+          cargo test --lib export_bindings --locked
+          git diff --exit-code ../packages/types/src/generated
   sqlx-offline:
     name: Rust build without a database (sqlx offline)
     runs-on: ubuntu-latest

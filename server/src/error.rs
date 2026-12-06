@@ -5,7 +5,30 @@
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use serde_json::json;
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::response::ApiMeta;
+
+/// Machine-readable failure detail block; `details` is a list of extra hints.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct ApiErrorBody {
+    pub code: String,
+    pub message: String,
+    #[ts(type = "Array<unknown>")]
+    pub details: Vec<serde_json::Value>,
+}
+
+/// Failure envelope; `success` is always `false`.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct ApiFailure {
+    #[ts(type = "false")]
+    pub success: bool,
+    pub error: ApiErrorBody,
+    pub meta: ApiMeta,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -116,15 +139,15 @@ impl IntoResponse for ApiError {
         let request_id = crate::state::current_request_id()
             .map(|id| id.to_string())
             .unwrap_or_default();
-        let body = json!({
-            "success": false,
-            "error": {
-                "code": self.code(),
-                "message": self.message(),
-                "details": [],
+        let body = ApiFailure {
+            success: false,
+            error: ApiErrorBody {
+                code: self.code().to_string(),
+                message: self.message(),
+                details: Vec::new(),
             },
-            "meta": { "request_id": request_id }
-        });
+            meta: ApiMeta { request_id },
+        };
         (status, axum::Json(body)).into_response()
     }
 }

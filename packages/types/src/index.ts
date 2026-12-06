@@ -5,38 +5,22 @@
 
 // ---------------------------------------------------------------------------
 // Envelope (spec 6.3)
+//
+// Generated from the Rust structs that actually serialize these responses
+// (`server/src/response.rs` and `server/src/error.rs`); regenerate with
+// `npm run gen:types`. Do not hand-edit anything under `generated/`.
 // ---------------------------------------------------------------------------
 
-export interface ApiMeta {
-  request_id: string;
-}
+import type { ApiSuccess } from './generated/ApiSuccess';
+import type { ApiFailure } from './generated/ApiFailure';
 
-export interface ApiSuccess<T> {
-  success: true;
-  data: T;
-  meta: ApiMeta;
-}
-
-export interface ApiErrorBody {
-  code: string;
-  message: string;
-  details: unknown[];
-}
-
-export interface ApiFailure {
-  success: false;
-  error: ApiErrorBody;
-  meta: ApiMeta;
-}
+export type { ApiMeta } from './generated/ApiMeta';
+export type { ApiSuccess } from './generated/ApiSuccess';
+export type { ApiFailure } from './generated/ApiFailure';
+export type { ApiErrorBody } from './generated/ApiErrorBody';
+export type { Paged } from './generated/Paged';
 
 export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure;
-
-export interface Paged<T> {
-  items: T[];
-  page: number;
-  page_size: number;
-  total: number;
-}
 
 // ---------------------------------------------------------------------------
 // WebSocket events (spec 7.2)

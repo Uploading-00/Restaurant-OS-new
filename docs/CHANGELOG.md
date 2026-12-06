@@ -4,6 +4,23 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد TypeScript من Rust لمغلّف الـAPI (ts-rs) + فحص انحراف في CI
+
+- **المغلّف صار له مصدر واحد:** `response.rs` يعرّف `ApiMeta` · `ApiSuccess<T>` · `Paged<T>`، و`error.rs` يعرّف
+  `ApiErrorBody` · `ApiFailure`؛ `ok`/`created` و`IntoResponse` **تُسلسل هذه البنى نفسها** بدل `json!` يدوي،
+  فما يُرسل على الشبكة وما يُولَّد للواجهة من مصدر واحد.
+- **`packages/types/src/generated/` من ts-rs 12:** خمس ملفات `.ts` مع رأس "do not edit"، و`index.ts`
+  يعيد تصديرها بدل النسخ اليدوية (`ApiEnvelope<T>` يبقى اتحاداً مكتوباً كثلاً لأن ts-rs لا يمثل الاتحادات).
+  `Paged` يحمل `#[ts(type = "number")]` على `i64` كي لا يخرج `bigint` — القيم تُسافر كأرقام JSON.
+- **البوابة:** `npm run gen:types` يولّد، و`npm run check:types` يفشل عند أي انحراف، وخطوة CI مسماة
+  `Generated types match the server (ts-rs)` تشغّل اختبارات التصدير ثم `git diff --exit-code` على المجلد.
+- **بلا تغيير سلوك:** نفس شكل JSON حرفياً (`success` · `data` · `meta.request_id` · `error.details: []`)؛
+  الفرق أن فشل تسلسل غير متوقع صار 500 صريحاً بدل `data: null` صامت — لا مسار حالي يصل إليه.
+- **التحقق:** `gen:types` 5/5 · `typecheck` (الخمس تطبيقات) · `build` · `lint` · `vitest 14/14` · `fmt` ·
+  `clippy -D warnings` · `cargo test --all` · `cargo machete` · `version:check` · YAML.
+- **المتبقي في التوليد:** بقية الأنواع (auth · catalog · orders …) ما زالت يدوية وتُولد تدريجياً عند
+  تحويل مساراتها إلى DTOs مُعرّفة في Rust.
+
 ### 2026-12-06 — بوابة خصائص المال (`proptest`): تقريب half-up · استرداد ≤ مدفوع · تقسيم/دمج
 
 - **`server/tests/money_properties.rs` جديد (6 خصائص):** تُختبر الدوال التي تستدعيها المسارات
