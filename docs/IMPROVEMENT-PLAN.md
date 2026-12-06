@@ -493,11 +493,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `line_total` · `outstanding` بخصائص عشوائية (تقريب half-up، استرداد ≤ مدفوع، تقسيم/دمج)، وخطوة مسماة في CI.
 
 **توليد الأنواع بدأ:** مغلّف الـAPI (`ApiMeta` · `ApiSuccess` · `ApiFailure` · `ApiErrorBody` · `Paged`)
-وشريحتا auth (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`) وcatalog
-(`Category` · `Product` · `Modifier` · `ProductDetail`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
+وشرائح auth (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`) وcatalog
+(`Category` · `Product` · `Modifier` · `ProductDetail`) وtables
+(`TableStatus` · `TableRow` · `TableSection`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
 بقية الأنواع تُنقل تدريجياً.
 
-**ما تبقى داخل M1:** بقية `packages/types` (orders · invoices · inventory · …) كـDTOs مُولَّدة ·
+**ما تبقى داخل M1:** بقية `packages/types` (orders · invoices · inventory · shifts · …) كـDTOs مُولَّدة ·
 Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
 
 ---

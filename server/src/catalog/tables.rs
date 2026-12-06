@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
+use super::dto::{TableRow, TableSection};
 use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
@@ -25,16 +26,12 @@ async fn list_sections(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("orders.view")?;
-    let rows: Vec<(Uuid, String, i32, bool)> = sqlx::query_as(
+    let items: Vec<TableSection> = sqlx::query_as(
         "SELECT id, name, sort_order, is_active FROM table_sections ORDER BY sort_order, name",
     )
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(id, name, sort_order, is_active)| json!({ "id": id, "name": name, "sort_order": sort_order, "is_active": is_active }))
-        .collect();
     Ok(ok(&request_id.to_string(), json!({ "items": items })))
 }
 
@@ -84,16 +81,6 @@ async fn create_section(
 // ---------------------------------------------------------------------------
 // Tables
 // ---------------------------------------------------------------------------
-
-#[derive(sqlx::FromRow, serde::Serialize)]
-pub struct TableRow {
-    pub id: Uuid,
-    pub section_id: Option<Uuid>,
-    pub name: String,
-    pub seats: i32,
-    pub status: String,
-    pub current_order_id: Option<Uuid>,
-}
 
 #[derive(Deserialize)]
 struct TableQuery {

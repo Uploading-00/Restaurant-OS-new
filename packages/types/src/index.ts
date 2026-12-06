@@ -23,6 +23,9 @@ export type { Category } from './generated/Category';
 export type { Product } from './generated/Product';
 export type { Modifier } from './generated/Modifier';
 export type { ProductDetail } from './generated/ProductDetail';
+export type { TableStatus } from './generated/TableStatus';
+export type { TableRow } from './generated/TableRow';
+export type { TableSection } from './generated/TableSection';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -99,24 +102,6 @@ export interface AuditLogEntry {
 // ---------------------------------------------------------------------------
 // Tables
 // ---------------------------------------------------------------------------
-
-export type TableStatus = 'available' | 'occupied' | 'reserved' | 'out_of_service';
-
-export interface TableRow {
-  id: string;
-  section_id: string | null;
-  name: string;
-  seats: number;
-  status: TableStatus;
-  current_order_id: string | null;
-}
-
-export interface TableSection {
-  id: string;
-  name: string;
-  sort_order: number;
-  is_active: boolean;
-}
 
 // ---------------------------------------------------------------------------
 // Orders

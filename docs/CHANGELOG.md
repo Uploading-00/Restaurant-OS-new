@@ -4,6 +4,20 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة tables من Rust (`TableStatus` · `TableRow` · `TableSection`)
+
+- **`TableStatus` enum حقيقي في `server/src/catalog/dto.rs`:** `sqlx::Type` مع `type_name = "TEXT"`
+  فتُفكَّك من عمود `dining_tables.status` مباشرة (الـCHECK في المخطط يحصر القيم الأربع)؛ يُسلسل
+  `snake_case` ويُصدّر اتحاداً في TS. `occupied` يبقى مدفوعاً من الطلبات فقط.
+- **`TableRow` و`TableSection`** في `dto.rs` (بـ`sqlx::FromRow`)؛ `list_tables` و`list_sections`
+  يقرآن إليهما مباشرة بدل `json!` من صفوف tuple — نفس الحقول ونفس الترتيب.
+- **اختبار وحدة حارس:** `table_status_reads_as_text` يثبت أن `TypeInfo` للـenum = `TEXT`؛ لو تغير
+  العمود إلى نوع enum في القاعدة يفشل الاختبار بدل أن يفشل فك الترميز وقت التشغيل.
+- **`packages/types/src/index.ts`:** حُذفت التعريفات اليدوية الثلاثة وأُعيد تصدير المُولّد
+  (الآن 16 توليداً).
+- **التحقق:** توليد 16/16 · `typecheck` · `build` · `lint` · `vitest 14/14` · `cargo test --all` ·
+  `fmt` · `clippy -D warnings` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة catalog من Rust (`Category` · `Product` · `Modifier` · `ProductDetail`)
 
 - **`Category` و`Product`** في `server/src/catalog/products.rs` يحملان الآن `ts_rs::TS` ويُصدّران إلى
