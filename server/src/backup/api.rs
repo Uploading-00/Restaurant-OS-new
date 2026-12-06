@@ -260,6 +260,7 @@ async fn get_schedule(
             last_run_at,
             last_run_status,
             next_run_at,
+            copy_encrypted: state.config.backup_copy_passphrase.is_some(),
         },
     ))
 }

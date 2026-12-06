@@ -118,6 +118,8 @@ fn test_config(db_name: &str) -> Config {
         warnings: Vec::new(),
         // Static hosting is exercised by its own test with a temp directory.
         web_dir: None,
+        // Destination copies stay plaintext outside the encryption test.
+        backup_copy_passphrase: None,
     }
 }
 
@@ -4379,5 +4381,73 @@ async fn guided_restore_swaps_the_live_database() {
     .execute(&admin)
     .await
     .expect("drop guard database");
+    srv.cleanup(&admin).await;
+}
+
+#[tokio::test]
+async fn encrypted_destination_copies_use_age() {
+    let srv = spawn_server_with("agecopy", |config| {
+        config.backup_copy_passphrase = Some("test-passphrase-123".into());
+    })
+    .await;
+    let admin = admin_pool().await;
+    let owner = srv.login_owner().await;
+
+    // Same environment guard as the other backup tests.
+    if !std::path::Path::new(&"/tmp/pg/postgresql-17.5.0-x86_64-unknown-linux-gnu/bin/pg_dump")
+        .exists()
+        && std::env::var("ROS_PG_DUMP").is_err()
+    {
+        eprintln!("pg_dump not found — skipping the encryption assertions");
+        srv.cleanup(&admin).await;
+        return;
+    }
+
+    let dest_dir = std::env::temp_dir().join(format!("ros-test-age-{}", std::process::id()));
+    let (status, _) = srv
+        .post(
+            "/system/backups/destinations",
+            Some(&owner),
+            json!({ "label": "usb-enc", "path": dest_dir.to_string_lossy() }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "destination");
+
+    // The schedule reports that copies are encrypted — never the passphrase.
+    let (_, sched) = srv.get("/system/backups/schedule", Some(&owner)).await;
+    assert_eq!(sched["data"]["copy_encrypted"], true);
+
+    let (status, b) = srv
+        .post("/system/backups", Some(&owner), json!({ "kind": "manual" }))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "backup: {b}");
+    let filename = b["data"]["filename"].as_str().unwrap().to_string();
+
+    // The destination holds an age file, not a plaintext dump.
+    let enc_path = dest_dir.join(format!("{filename}.age"));
+    assert!(
+        enc_path.exists(),
+        "encrypted copy must exist: {filename}.age"
+    );
+    let enc_bytes = std::fs::read(&enc_path).unwrap();
+    let head = String::from_utf8_lossy(&enc_bytes[..24]);
+    assert!(
+        head.starts_with("age-encryption.org/v1"),
+        "age header expected, got: {head}"
+    );
+    assert!(
+        !dest_dir.join(&filename).exists(),
+        "no plaintext copy may sit next to the encrypted one"
+    );
+
+    // The primary copy stays plaintext so drills/restores are unchanged.
+    let primary = std::path::Path::new("/tmp/ros-test-backups-agecopy").join(&filename);
+    let primary_bytes = std::fs::read(&primary).unwrap();
+    let head = String::from_utf8_lossy(&primary_bytes[..64]);
+    assert!(
+        head.contains("PostgreSQL database dump") || head.starts_with("--"),
+        "primary must stay a plain dump, got: {head}"
+    );
+
     srv.cleanup(&admin).await;
 }

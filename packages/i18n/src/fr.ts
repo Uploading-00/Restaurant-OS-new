@@ -510,6 +510,8 @@ export const fr = {
     restoreNote: "L'archive est vérifiée par somme de contrôle, la base actuelle est sauvegardée par sécurité, puis la restauration est préparée, validée et échangée. Le serveur doit être redémarré ensuite ; la base précédente est conservée comme copie de garde.",
     restoreReasonPrompt: 'Motif écrit (obligatoire) — ex. annuler un import erroné',
     restoreDone: 'Restauration en direct terminée — redémarrez le serveur maintenant',
+    encryptionOn: 'Les copies de destination sont chiffrées (age)',
+    encryptionWarning: "perdre la phrase secrète ROS_BACKUP_COPY_PASSPHRASE perd ces archives — gardez une copie écrite en lieu sûr et lancez un test de restauration après tout changement.",
     pitrReady: 'PITR prêt',
     pitrNotReady: 'PITR non prêt',
     archiveMode: 'Archivage WAL',

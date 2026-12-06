@@ -104,6 +104,9 @@ pub struct BackupSchedule {
     pub last_run_at: Option<DateTime<Utc>>,
     pub last_run_status: Option<BackupStatus>,
     pub next_run_at: Option<DateTime<Utc>>,
+    /// P9: destination copies are age-encrypted (a passphrase is configured).
+    /// The passphrase itself is never returned.
+    pub copy_encrypted: bool,
 }
 
 /// An extra copy destination (USB / NAS mount).

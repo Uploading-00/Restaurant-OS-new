@@ -510,6 +510,8 @@ export const en = {
     restoreNote: 'The archive is checksum-verified, the current database is dumped as a safety net, then the restore is staged, validated and swapped in. The server must be restarted afterwards; the previous database is kept as a guard copy.',
     restoreReasonPrompt: 'Written reason (required) — e.g. reverting a bad import',
     restoreDone: 'Live restore completed — restart the server now',
+    encryptionOn: 'Destination copies are encrypted (age)',
+    encryptionWarning: 'losing the ROS_BACKUP_COPY_PASSPHRASE passphrase loses those archives — keep a written copy somewhere safe and run a restore drill after changing it.',
     pitrReady: 'PITR ready',
     pitrNotReady: 'PITR not ready',
     archiveMode: 'WAL archiving',

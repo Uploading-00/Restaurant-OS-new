@@ -153,25 +153,54 @@ async fn copy_to_destinations(
     let source = std::path::Path::new(&config.backup_dir).join(filename);
     for (id, label, dest_path) in dests {
         let target_dir = std::path::Path::new(&dest_path);
-        let target = target_dir.join(filename);
+        // P9: with a passphrase configured, the destination copy is an age
+        // file (`<filename>.age`); the primary copy stays plaintext so the
+        // drill and the guided restore keep working unchanged. The sha256
+        // recorded per copy is of the bytes that actually traveled.
+        let target_name = if config.backup_copy_passphrase.is_some() {
+            format!("{filename}.age")
+        } else {
+            filename.to_string()
+        };
+        let target = target_dir.join(&target_name);
         let result = async {
             tokio::fs::create_dir_all(target_dir)
                 .await
                 .map_err(|e| e.to_string())?;
-            tokio::fs::copy(&source, &target)
-                .await
-                .map_err(|e| e.to_string())?;
-            let copied = tokio::fs::read(&target).await.map_err(|e| e.to_string())?;
+            let copied = match &config.backup_copy_passphrase {
+                Some(passphrase) => {
+                    let plain = tokio::fs::read(&source).await.map_err(|e| e.to_string())?;
+                    let encryptor = age::Encryptor::with_user_passphrase(
+                        secrecy::SecretString::from(passphrase.clone()),
+                    );
+                    let mut writer = encryptor
+                        .wrap_output(std::fs::File::create(&target).map_err(|e| e.to_string())?)
+                        .map_err(|e| e.to_string())?;
+                    std::io::Write::write_all(&mut writer, &plain).map_err(|e| e.to_string())?;
+                    writer
+                        .finish()
+                        .map_err(|e| e.to_string())?
+                        .sync_all()
+                        .map_err(|e| e.to_string())?;
+                    tokio::fs::read(&target).await.map_err(|e| e.to_string())?
+                }
+                None => {
+                    tokio::fs::copy(&source, &target)
+                        .await
+                        .map_err(|e| e.to_string())?;
+                    tokio::fs::read(&target).await.map_err(|e| e.to_string())?
+                }
+            };
             let copied_sha = hex::encode(Sha256::digest(&copied));
-            if copied_sha != sha {
+            if config.backup_copy_passphrase.is_none() && copied_sha != sha {
                 return Err(format!("checksum mismatch after copy to {label}"));
             }
-            Ok::<(), String>(())
+            Ok::<String, String>(copied_sha)
         }
         .await;
 
         match result {
-            Ok(()) => {
+            Ok(copied_sha) => {
                 let _ = sqlx::query(
                     r#"
                     INSERT INTO backup_copies (backup_id, destination_id, status, sha256)
@@ -182,7 +211,7 @@ async fn copy_to_destinations(
                 )
                 .bind(backup_id)
                 .bind(id)
-                .bind(sha)
+                .bind(copied_sha)
                 .execute(pool)
                 .await;
                 let _ = sqlx::query("UPDATE backup_destinations SET last_copy_at = now(), last_error = NULL WHERE id = $1")

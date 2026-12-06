@@ -5,4 +5,9 @@ import type { BackupStatus } from "./BackupStatus";
  * `GET /system/backups/schedule`: the schedule and retention rules, with the
  * next run derived from the last one.
  */
-export type BackupSchedule = { schedule_enabled: boolean, interval_hours: number, retention_count: number, retention_days: number, last_run_at: string | null, last_run_status: BackupStatus | null, next_run_at: string | null, };
+export type BackupSchedule = { schedule_enabled: boolean, interval_hours: number, retention_count: number, retention_days: number, last_run_at: string | null, last_run_status: BackupStatus | null, next_run_at: string | null, 
+/**
+ * P9: destination copies are age-encrypted (a passphrase is configured).
+ * The passphrase itself is never returned.
+ */
+copy_encrypted: boolean, };

@@ -184,6 +184,9 @@ pub(super) struct RuntimeSection {
     pub backup_dir: String,
     pub pg_dump_path: String,
     pub psql_path: String,
+    /// Optional passphrase (P9): when set, every extra-destination copy is
+    /// age-encrypted with it. Unset keeps plaintext copies.
+    pub backup_copy_passphrase: Option<String>,
     pub web_dir: Option<String>,
 }
 
@@ -213,6 +216,10 @@ impl RuntimeSection {
             backup_dir: var_or("ROS_BACKUP_DIR", "./backups"),
             pg_dump_path: var_or("ROS_PG_DUMP", "pg_dump"),
             psql_path: var_or("ROS_PSQL", "psql"),
+            backup_copy_passphrase: env::var("ROS_BACKUP_COPY_PASSPHRASE")
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty()),
             web_dir: env::var("ROS_WEB_DIR")
                 .ok()
                 .map(|v| v.trim().to_string())

@@ -237,6 +237,24 @@ export function BackupCard() {
         )}
       </p>
 
+      {/* P9: destination copies are age-encrypted when the server was given a
+          passphrase (ROS_BACKUP_COPY_PASSPHRASE). Losing it loses those
+          archives — the warning ships with the badge on purpose. */}
+      {schedule?.copy_encrypted && (
+        <div
+          style={{
+            margin: '10px 0 4px',
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1px solid var(--ros-warning)',
+            background: 'var(--ros-warning-soft)',
+            fontSize: 12.5,
+          }}
+        >
+          🔒 {t('backup.encryptionOn')} — {t('backup.encryptionWarning')}
+        </div>
+      )}
+
       {schedule && (
         <BackupScheduleForm
           schedule={schedule}

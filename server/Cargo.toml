@@ -51,6 +51,10 @@ url = "2"
 rust_xlsxwriter = "0.105"
 axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-ring"] }
 ts-rs = { version = "12", features = ["uuid-impl", "chrono-impl"] }
+# P9: optional age encryption of destination backup copies (ROS_BACKUP_COPY_PASSPHRASE).
+age = "0.13.0"
+# SecretString type age expects for the passphrase.
+secrecy = "0.10"
 
 [dev-dependencies]
 proptest = "1.12.0"
