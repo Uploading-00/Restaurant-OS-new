@@ -1,6 +1,9 @@
 # One pinned toolchain for every contributor and every future installer build
 # (ADR-007/M2): rustup honors this file per-directory, so `cargo` resolves to
 # the same compiler on macOS, Linux, CI and the Windows packaging machine.
+# The declared components auto-install on first use — CI relies on that when
+# the per-job toolchain input is overridden by this file.
 # Bump = update VERSION-tagged release notes and rebuild the Tauri lockfiles.
 [toolchain]
 channel = "1.100.1"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
