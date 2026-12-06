@@ -1,4 +1,4 @@
-# cargo-audit triage — reviewed 2026-12-04
+# cargo-audit triage — reviewed 2026-12-04, rsa entry re-reviewed 2026-12-06
 # Everything ignored here is either not compiled into our binary or has no
 # fixed upgrade available. Re-review quarterly and after dependency bumps.
 
@@ -8,8 +8,11 @@ ignore = [
     # (lock entry only; cargo tree --target all finds no path). PostgreSQL-only
     # deployment: never compiled or linked into the ros-server binary.
     "RUSTSEC-2026-0459",
-    # rsa arrives only via the DISABLED sqlx-mysql driver feature. JWT signing
-    # is HMAC-family; no RSA code path exists in our binary.
+    # rsa arrives via sqlx's DISABLED mysql driver feature and, since the
+    # jsonwebtoken 12 upgrade, as an UNUSED algorithm backend of the
+    # rust_crypto feature. We only ever issue/verify HS256 (HMAC-SHA256)
+    # tokens — no RSA key is ever parsed or used, so the Marvin timing
+    # side channel has no reachable path. Re-check if any RSA use appears.
     "RUSTSEC-2023-0071",
     # chrono marked unmaintained with NO fixed upgrade. Deeply embedded
     # (timestamps, business dates, IANA zones); migration to time/jiff is a
