@@ -5,10 +5,49 @@
 //! yields `null` for that field. The values are read from the operating system
 //! without shelling out to a package-manager binary.
 
-use serde_json::{json, Value};
+use serde::Serialize;
+use ts_rs::TS;
 
-/// One snapshot of the server machine as JSON (fields may be `null`).
-pub fn snapshot() -> Value {
+/// One snapshot of the server machine (fields may be `None`); exported to
+/// `packages/types/src/generated/` by ts-rs.
+#[derive(Debug, Default, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct HostSnapshot {
+    #[ts(type = "number | null")]
+    pub cpu_cores: Option<u64>,
+    pub cpu_percent: Option<f64>,
+    pub load_average: Option<HostLoadAverage>,
+    #[ts(type = "number | null")]
+    pub memory_total_bytes: Option<u64>,
+    #[ts(type = "number | null")]
+    pub memory_available_bytes: Option<u64>,
+    pub memory_used_percent: Option<f64>,
+    pub disk: Option<HostDisk>,
+    pub platform: String,
+}
+
+/// One-minute / five-minute / fifteen-minute load.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct HostLoadAverage {
+    pub one: f64,
+    pub five: f64,
+    pub fifteen: f64,
+}
+
+/// The volume holding the data directory.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct HostDisk {
+    pub mount: String,
+    #[ts(type = "number")]
+    pub total_bytes: u64,
+    #[ts(type = "number")]
+    pub free_bytes: u64,
+    pub used_percent: f64,
+}
+
+pub fn snapshot() -> HostSnapshot {
     let cores = std::thread::available_parallelism()
         .map(|n| n.get() as u64)
         .ok();
@@ -28,29 +67,29 @@ pub fn snapshot() -> Value {
         _ => None,
     };
 
-    json!({
-        "cpu_cores": cores,
-        "cpu_percent": cpu_percent.map(round1),
-        "load_average": load.map(|[one, five, fifteen]| json!({
-            "one": round2(one),
-            "five": round2(five),
-            "fifteen": round2(fifteen),
-        })),
-        "memory_total_bytes": memory_total,
-        "memory_available_bytes": memory_available,
-        "memory_used_percent": memory_used_percent.map(round1),
-        "disk": disk.map(|(total, free)| json!({
-            "mount": "/",
-            "total_bytes": total,
-            "free_bytes": free,
-            "used_percent": if total > 0 {
+    HostSnapshot {
+        cpu_cores: cores,
+        cpu_percent: cpu_percent.map(round1),
+        load_average: load.map(|[one, five, fifteen]| HostLoadAverage {
+            one: round2(one),
+            five: round2(five),
+            fifteen: round2(fifteen),
+        }),
+        memory_total_bytes: memory_total,
+        memory_available_bytes: memory_available,
+        memory_used_percent: memory_used_percent.map(round1),
+        disk: disk.map(|(total, free)| HostDisk {
+            mount: "/".into(),
+            total_bytes: total,
+            free_bytes: free,
+            used_percent: if total > 0 {
                 round1(((total - free) as f64 / total as f64) * 100.0)
             } else {
                 0.0
             },
-        })),
-        "platform": std::env::consts::OS,
-    })
+        }),
+        platform: std::env::consts::OS.to_string(),
+    }
 }
 
 fn round1(value: f64) -> f64 {
@@ -268,7 +307,7 @@ mod tests {
 
     #[test]
     fn snapshot_is_complete_and_serializable() {
-        let value = snapshot();
+        let value = serde_json::to_value(snapshot()).expect("host snapshot serializes");
         assert!(value.get("cpu_cores").is_some());
         assert!(value.get("platform").is_some());
         assert!(value.to_string().len() > 2);

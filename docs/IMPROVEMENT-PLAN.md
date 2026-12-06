@@ -537,8 +537,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 بلا تغيير إعدادات (نفس `target es2022` والمنافذ)، ومع `vitest` 5.1.2 صارت الشجرة كلها على Vite واحد
 (كانت نسخة vitest القديمة تجرّ Vite 5)، والحاجز **e2e 63/63** أخضر مع كروم المثبّت.
 
-**ما تبقى داخل M1:** بقية `packages/types` (settings · …) كـDTOs
-مُولّدة · `knip` للواجهة (اختياري).
+**DTOs الإعدادات والمقاييس مولّدة أيضاً:** `Settings` (الحقول العشرة كما يرسلها الخادم) و
+`Metrics` مع `MetricsDevices` · `MetricsBackups` · `MetricsPrintJobs` · `MetricsLedger`
+و`HostSnapshot`/`HostLoadAverage`/`HostDisk` — **134 توليداً**، والواجهة المحلية في
+`screens/settings/types.ts` صارت إعادة تصدير فقط.
+
+**ما تبقى داخل M1:** `knip` للواجهة (اختياري).
 
 ---
 

@@ -4,6 +4,20 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد DTOs الإعدادات والمقاييس من Rust
+
+- **`server/src/settings.rs`:** بنية `Settings` (`sqlx::FromRow` + `Serialize` + `ts_rs::TS`) تحل محل
+  `SettingsRow` ودالة `to_json` المكرّرة: عشرة حقول، `tax_rate` نص عشري عبر `money::decimal_string`
+  و`locale` اتحاد `ar|en|fr`. JSON الرد وسجل التدقيق لم يتغيرا.
+- **`server/src/host.rs`:** `snapshot()` صار يُعيد `HostSnapshot` مع `HostLoadAverage` و`HostDisk`
+  بدل `serde_json::Value`، و`system/metrics.rs` يبني `Metrics` مع `MetricsDevices` ·
+  `MetricsBackups` · `MetricsPrintJobs` · `MetricsLedger`؛ و`host` يبقى `null` إن فشل الالتقاط.
+- **`packages/types/src/index.ts`:** تسعة تصديرات جديدة (الآن 134 توليداً).
+- **`apps/admin/screens/settings/types.ts`:** إعادة تصدير `Settings` و`Metrics` المولّدين بدل الواجهتين
+  المحليتين — وظهر أخيراً `legal_name`/`address`/`phone`/`email` التي كان الخادم يرسلها ولا يعرفها العميل.
+- **التحقق:** توليد 134/134 · وحدة 176 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` ·
+  `machete` · `check:types` · `typecheck` (5) · `build` (5) · `lint` · `vitest 14/14`.
+
 ### 2026-12-06 — ترقية Vite 8 (فرع `chore/vite-8`)
 
 - **`vite` 6.0.3 → 8.4.1** في التطبيقات الخمسة (admin · pos · kds · qr · kiosk)، مع

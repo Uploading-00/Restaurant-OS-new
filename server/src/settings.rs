@@ -6,8 +6,9 @@ use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
 use rust_decimal::Decimal;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
+use ts_rs::TS;
 
 use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
@@ -15,33 +16,25 @@ use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
-#[derive(sqlx::FromRow)]
-struct SettingsRow {
-    restaurant_name: String,
-    legal_name: Option<String>,
-    address: Option<String>,
-    phone: Option<String>,
-    email: Option<String>,
-    timezone: String,
-    base_currency_code: String,
-    tax_rate: Decimal,
-    tax_inclusive: bool,
-    locale: String,
-}
-
-fn to_json(s: &SettingsRow) -> serde_json::Value {
-    json!({
-        "restaurant_name": s.restaurant_name,
-        "legal_name": s.legal_name,
-        "address": s.address,
-        "phone": s.phone,
-        "email": s.email,
-        "timezone": s.timezone,
-        "base_currency_code": s.base_currency_code,
-        "tax_rate": s.tax_rate.to_string(),
-        "tax_inclusive": s.tax_inclusive,
-        "locale": s.locale,
-    })
+/// The settings singleton as `GET /system/settings` returns it (and as
+/// `PUT /system/settings` accepts it; `tax_rate` is a decimal string both
+/// ways). Exported to `packages/types/src/generated/` by ts-rs.
+#[derive(Debug, sqlx::FromRow, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct Settings {
+    pub restaurant_name: String,
+    pub legal_name: Option<String>,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    pub email: Option<String>,
+    pub timezone: String,
+    pub base_currency_code: String,
+    #[serde(with = "crate::money::decimal_string")]
+    #[ts(type = "string")]
+    pub tax_rate: Decimal,
+    pub tax_inclusive: bool,
+    #[ts(type = "\"ar\" | \"en\" | \"fr\"")]
+    pub locale: String,
 }
 
 async fn get_settings(
@@ -50,7 +43,7 @@ async fn get_settings(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("system.configuration")?;
-    let row: SettingsRow = sqlx::query_as(
+    let row: Settings = sqlx::query_as(
         r#"
         SELECT restaurant_name, legal_name, address, phone, email, timezone,
                base_currency_code, tax_rate, tax_inclusive, locale
@@ -61,7 +54,7 @@ async fn get_settings(
     .await
     .map_err(ApiError::from)?
     .ok_or_else(|| ApiError::internal("restaurant_settings row missing"))?;
-    Ok(ok(&request_id.to_string(), to_json(&row)))
+    Ok(ok(&request_id.to_string(), row))
 }
 
 #[derive(Deserialize)]
@@ -112,7 +105,7 @@ async fn update_settings(
     }
 
     let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
-    let current: SettingsRow = sqlx::query_as(
+    let current: Settings = sqlx::query_as(
         r#"
         SELECT restaurant_name, legal_name, address, phone, email, timezone,
                base_currency_code, tax_rate, tax_inclusive, locale
@@ -190,7 +183,7 @@ async fn update_settings(
         "restaurant_settings",
         None,
         json!({
-            "before": to_json(&current),
+            "before": &current,
             "after": {
                 "restaurant_name": name,
                 "timezone": body.timezone.trim(),
@@ -203,7 +196,7 @@ async fn update_settings(
     )
     .await?;
 
-    let row: SettingsRow = sqlx::query_as(
+    let row: Settings = sqlx::query_as(
         r#"
         SELECT restaurant_name, legal_name, address, phone, email, timezone,
                base_currency_code, tax_rate, tax_inclusive, locale
@@ -214,7 +207,7 @@ async fn update_settings(
     .await
     .map_err(ApiError::from)?;
 
-    Ok(ok(&request_id.to_string(), to_json(&row)))
+    Ok(ok(&request_id.to_string(), row))
 }
 
 pub fn router() -> Router<AppState> {

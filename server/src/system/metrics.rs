@@ -1,12 +1,13 @@
 //! Operational metrics (authenticated). Split out of `system`.
 
 use axum::extract::State;
-use serde_json::json;
 
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
+
+use super::wire::{Metrics, MetricsBackups, MetricsDevices, MetricsLedger, MetricsPrintJobs};
 
 /// GET /system/metrics — authenticated basic counters (full monitoring: Phase 9).
 pub(super) async fn metrics(
@@ -117,9 +118,10 @@ pub(super) async fn metrics(
         backups.unwrap_or((0, None, None, 0));
     let (schedule_enabled, interval_hours, last_run_at) = schedule.unwrap_or((false, 24, None));
     // Host metrics shell out on some platforms; keep it off the async reactor.
-    let host = tokio::task::spawn_blocking(crate::host::snapshot)
-        .await
-        .unwrap_or(serde_json::Value::Null);
+    let host: Option<crate::host::HostSnapshot> =
+        tokio::task::spawn_blocking(crate::host::snapshot)
+            .await
+            .ok();
     let next_run_at = if schedule_enabled {
         match last_run_at {
             Some(last) => Some(last + chrono::Duration::hours(i64::from(interval_hours))),
@@ -131,35 +133,41 @@ pub(super) async fn metrics(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "database_latency_ms": db_latency_ms,
-            "uptime_secs": state.started_at.elapsed().as_secs(),
-            "users": users,
-            "open_orders": open_orders,
-            "authorized_devices": devices,
-            "devices": {
-                "authorized": devices,
-                "pending": pending_devices,
-                "stale": stale_devices,
+        Metrics {
+            database_latency_ms: db_latency_ms,
+            uptime_secs: state.started_at.elapsed().as_secs(),
+            users,
+            open_orders,
+            authorized_devices: devices,
+            devices: MetricsDevices {
+                authorized: devices,
+                pending: pending_devices,
+                stale: stale_devices,
             },
-            "active_sessions": active_sessions,
-            "version": state.version,
-            "schema_version": schema_version,
-            "database_size_bytes": database_size,
-            "database_connections": db_connections,
-            "ws_connections": state.hub.subscriber_count(),
-            "backups": {
-                "completed": backup_count,
-                "last_at": last_backup_at,
-                "last_status": last_backup_status,
-                "total_bytes": backup_bytes,
-                "schedule_enabled": schedule_enabled,
-                "interval_hours": interval_hours,
-                "next_run_at": next_run_at,
+            active_sessions,
+            version: state.version.to_string(),
+            schema_version,
+            database_size_bytes: database_size,
+            database_connections: db_connections,
+            ws_connections: state.hub.subscriber_count(),
+            backups: MetricsBackups {
+                completed: backup_count,
+                last_at: last_backup_at,
+                last_status: last_backup_status,
+                total_bytes: backup_bytes,
+                schedule_enabled,
+                interval_hours,
+                next_run_at,
             },
-            "print_jobs": { "pending": pending_prints, "failed": failed_prints },
-            "ledger": { "entries": ledger_entries, "locked_periods": locked_periods },
-            "host": host,
-        }),
+            print_jobs: MetricsPrintJobs {
+                pending: pending_prints,
+                failed: failed_prints,
+            },
+            ledger: MetricsLedger {
+                entries: ledger_entries,
+                locked_periods,
+            },
+            host,
+        },
     ))
 }
