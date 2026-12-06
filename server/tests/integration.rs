@@ -2855,6 +2855,10 @@ async fn tax_inclusive_pricing_and_balanced_invoice() {
             Some(&owner),
             json!({
                 "restaurant_name": "Tax Kitchen",
+                "legal_name": "First Legal Co",
+                "address": "1 First Street",
+                "phone": "+966500000010",
+                "email": "first@example.com",
                 "timezone": "Asia/Riyadh",
                 "base_currency_code": "SAR",
                 "tax_rate": "0.15",
@@ -2865,6 +2869,46 @@ async fn tax_inclusive_pricing_and_balanced_invoice() {
         .await;
     assert_eq!(status, StatusCode::OK, "settings: {saved}");
     assert_eq!(saved["data"]["tax_inclusive"], true);
+    assert_eq!(saved["data"]["legal_name"], "First Legal Co");
+
+    // Second save changes only the legal name. The audit entry must keep both
+    // sides of the change, so an operator can read the previous value.
+    let (status, saved) = srv
+        .put(
+            "/system/settings",
+            Some(&owner),
+            json!({
+                "restaurant_name": "Tax Kitchen",
+                "legal_name": "Second Legal Co",
+                "address": "1 First Street",
+                "phone": "+966500000010",
+                "email": "first@example.com",
+                "timezone": "Asia/Riyadh",
+                "base_currency_code": "SAR",
+                "tax_rate": "0.15",
+                "tax_inclusive": true,
+                "locale": "en"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "settings: {saved}");
+    assert_eq!(saved["data"]["legal_name"], "Second Legal Co");
+
+    let (status, logs) = srv
+        .get("/audit-logs?action=settings.updated", Some(&owner))
+        .await;
+    assert_eq!(status, StatusCode::OK, "audit logs: {logs}");
+    let entry = &logs["data"]["items"][0];
+    assert_eq!(entry["action"], "settings.updated");
+    assert_eq!(entry["entity_type"], "restaurant_settings");
+    // after = what this save persisted, including the legal identity fields.
+    assert_eq!(entry["details"]["after"]["legal_name"], "Second Legal Co");
+    assert_eq!(entry["details"]["after"]["address"], "1 First Street");
+    assert_eq!(entry["details"]["after"]["phone"], "+966500000010");
+    assert_eq!(entry["details"]["after"]["email"], "first@example.com");
+    // before = the row as the previous save left it.
+    assert_eq!(entry["details"]["before"]["legal_name"], "First Legal Co");
+    assert_eq!(entry["details"]["before"]["address"], "1 First Street");
 
     let (_, prod) = srv
         .post(

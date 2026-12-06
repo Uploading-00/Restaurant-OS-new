@@ -154,6 +154,19 @@ async fn update_settings(
 
     tx.commit().await.map_err(ApiError::from)?;
 
+    // The persisted row is both the response and the audit "after", so the
+    // log carries every field the save touched (the legal identity included).
+    let row: Settings = sqlx::query_as(
+        r#"
+        SELECT restaurant_name, legal_name, address, phone, email, timezone,
+               base_currency_code, tax_rate, tax_inclusive, locale
+        FROM restaurant_settings LIMIT 1
+        "#,
+    )
+    .fetch_one(&state.pool)
+    .await
+    .map_err(ApiError::from)?;
+
     record(
         &state.pool,
         request_id,
@@ -165,30 +178,9 @@ async fn update_settings(
         "settings.updated",
         "restaurant_settings",
         None,
-        json!({
-            "before": &current,
-            "after": {
-                "restaurant_name": name,
-                "timezone": body.timezone.trim(),
-                "base_currency_code": &body.base_currency_code,
-                "tax_rate": tax_rate.to_string(),
-                "tax_inclusive": body.tax_inclusive,
-                "locale": &body.locale,
-            },
-        }),
+        json!({ "before": &current, "after": &row }),
     )
     .await?;
-
-    let row: Settings = sqlx::query_as(
-        r#"
-        SELECT restaurant_name, legal_name, address, phone, email, timezone,
-               base_currency_code, tax_rate, tax_inclusive, locale
-        FROM restaurant_settings LIMIT 1
-        "#,
-    )
-    .fetch_one(&state.pool)
-    .await
-    .map_err(ApiError::from)?;
 
     Ok(ok(&request_id.to_string(), row))
 }

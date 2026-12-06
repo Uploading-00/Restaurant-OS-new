@@ -54,7 +54,7 @@
 | `device_app_type_bounds_routes` | `kds` محدود بمساره، `customer_display` قراءة فقط، و`pos` بلا قيد إضافي؛ تغيير النوع يتطلب إعادة تسجيل الجهاز (D-21) |
 | `device_maintenance_rename_rotate_delete` | إعادة تسمية/تدوير/حذف جهاز مع `devices.manage` وتدقيق، ورفض التوكن القديم بعد التدوير، ومنع حذف جهاز الجلسة الحالية |
 | `print_job_cancel_retry_lifecycle` | `retrying → failed → cancelled`، إعادة المحاولة إلى `pending`، ورفض `mark` لوظيفة ملغاة (D-22) |
-| `tax_inclusive_pricing_and_balanced_invoice` | سعر شامل 15% ← صافي 100 وضريبة 15، وفاتورة مدفوعة بدفتر متوازن (D-1/D-6) |
+| `tax_inclusive_pricing_and_balanced_invoice` | سعر شامل 15% ← صافي 100 وضريبة 15، وفاتورة مدفوعة بدفتر متوازن (D-1/D-6)؛ وحفظ حقول الجهة يُسجَّل في سجل التدقيق بـ`before`/`after` كاملين (الاسم القانوني/العنوان/الهاتف/البريد) |
 | `warehouse_levels_and_transfers` | مخزنان (`MAIN` افتراضي)، رصيد لكل مخزن لاستلام أمر شراء في مخزنه، تحويل بنقلتين بمرجع واحد، ورفض تحويل يتجاوز الرصيد؛ `current_qty = SUM(stock_levels)` (D-23) |
 
 ## 4. التحقق بالمتصفح (E2E)
