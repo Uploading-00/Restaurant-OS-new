@@ -18,6 +18,7 @@ use super::dto::{CreateOrderBody, NewItemInput, TransitionBody};
 use super::insert_item_tx;
 use super::payload::load_order_payload;
 use super::service;
+use super::wire::Order;
 use super::{actor, validate_transition};
 
 pub(super) async fn create_order(
@@ -84,7 +85,7 @@ pub(crate) struct CreatedOrder {
     /// True when a client_ref replay matched an existing order: the caller
     /// should answer 200 (not 201) with the SAME payload.
     pub replayed: bool,
-    pub payload: serde_json::Value,
+    pub payload: Order,
 }
 
 pub(crate) async fn create_order_core(p: CreateOrderCore<'_>) -> ApiResult<CreatedOrder> {

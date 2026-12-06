@@ -8,10 +8,12 @@
 //! bodies) and `payload` (the canonical order payload). This module keeps the
 //! shared helpers, the public surface and the router, so every existing path
 //! (`orders::router`, `orders::NewItemInput`, `orders::create_order_core`,
-//! `orders::load_order_payload`) is unchanged.
+//! `orders::load_order_payload`) is unchanged. `wire` holds the response DTOs
+//! exported to `packages/types`.
 
 pub mod device_channel;
 pub mod service;
+pub mod wire;
 
 mod dto;
 mod payload;

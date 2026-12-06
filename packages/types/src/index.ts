@@ -13,6 +13,7 @@
 
 import type { ApiSuccess } from './generated/ApiSuccess';
 import type { ApiFailure } from './generated/ApiFailure';
+import type { OrderStatus } from './generated/OrderStatus';
 
 export type { ApiMeta } from './generated/ApiMeta';
 export type { RoleRef } from './generated/RoleRef';
@@ -35,6 +36,20 @@ export type { InvoiceItem } from './generated/InvoiceItem';
 export type { InvoiceSummary } from './generated/InvoiceSummary';
 export type { Invoice } from './generated/Invoice';
 export type { InvoiceCancellation } from './generated/InvoiceCancellation';
+export type { OrderStatus } from './generated/OrderStatus';
+export type { OrderType } from './generated/OrderType';
+export type { OrderSource } from './generated/OrderSource';
+export type { OrderItemStatus } from './generated/OrderItemStatus';
+export type { DiscountType } from './generated/DiscountType';
+export type { OrderModifier } from './generated/OrderModifier';
+export type { OrderItem } from './generated/OrderItem';
+export type { OrderDiscount } from './generated/OrderDiscount';
+export type { OrderPaymentRef } from './generated/OrderPaymentRef';
+export type { OrderNote } from './generated/OrderNote';
+export type { Order } from './generated/Order';
+export type { OrderListItem } from './generated/OrderListItem';
+export type { OrderHistoryEntry } from './generated/OrderHistoryEntry';
+export type { OrderHistory } from './generated/OrderHistory';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -115,83 +130,6 @@ export interface AuditLogEntry {
 // ---------------------------------------------------------------------------
 // Orders
 // ---------------------------------------------------------------------------
-
-export type OrderStatus = 'draft' | 'held' | 'submitted' | 'completed' | 'cancelled';
-export type OrderType = 'dine_in' | 'takeaway';
-
-/** Sales channel (Product Scope v1.1). Derived server-side from the
- *  authenticated device identity — never trusted from client payloads. */
-export type OrderSource = 'pos' | 'qr' | 'kiosk' | 'waiter' | 'delivery';
-
-export interface OrderItem {
-  id: string;
-  product_id: string;
-  product_name: string;
-  unit_price: string;
-  quantity: number;
-  line_discount: string;
-  line_total: string;
-  notes: string | null;
-  status: 'pending' | 'sent' | 'void';
-  /** Chosen modifiers (name + price), included since the POS shows them in the cart. */
-  modifiers?: { name: string; price: string }[];
-}
-
-export interface OrderDiscount {
-  id: string;
-  type: 'percentage' | 'fixed_amount';
-  value: string;
-  amount: string;
-  name: string | null;
-}
-
-export interface OrderPaymentRef {
-  id: string;
-  method: string;
-  amount: string;
-  status: string;
-}
-
-export interface Order {
-  id: string;
-  order_number: number;
-  order_type: OrderType;
-  order_source: OrderSource;
-  status: OrderStatus;
-  table_id: string | null;
-  guest_count: number;
-  opened_by: string | null;
-  subtotal: string;
-  discount_total: string;
-  tax_total: string;
-  total: string;
-  paid_total: string;
-  due_total: string;
-  currency: string;
-  version: number;
-  submitted_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-  items: OrderItem[];
-  discounts: OrderDiscount[];
-  payments: OrderPaymentRef[];
-  notes: { note: string; created_at: string }[];
-}
-
-export interface OrderListItem {
-  id: string;
-  order_number: number;
-  order_type: OrderType;
-  order_source: OrderSource;
-  status: OrderStatus;
-  table_id: string | null;
-  total: string;
-  paid_total: string;
-  due_total: string;
-  /** Currency of this order (the restaurant's base currency at creation). */
-  currency: string;
-  created_at: string;
-}
 
 // ---------------------------------------------------------------------------
 // Payments & invoices

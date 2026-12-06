@@ -18,6 +18,7 @@ use super::actor;
 use super::dto::{DiscountBody, NoteBody};
 use super::payload::load_order_payload;
 use super::service;
+use super::wire::{OrderHistory, OrderHistoryEntry};
 
 pub(super) async fn add_discount(
     State(state): State<AppState>,
@@ -187,16 +188,9 @@ pub(super) async fn order_history(
     Path(order_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("orders.view")?;
-    let rows: Vec<(
-        Uuid,
-        Option<String>,
-        String,
-        Option<Uuid>,
-        Option<String>,
-        chrono::DateTime<chrono::Utc>,
-    )> = sqlx::query_as(
+    let items: Vec<OrderHistoryEntry> = sqlx::query_as(
         r#"
-        SELECT id, from_status, to_status, changed_by, reason, created_at
+        SELECT id, from_status, to_status, changed_by, reason, created_at AS at
         FROM order_status_history WHERE order_id = $1 ORDER BY created_at
         "#,
     )
@@ -204,9 +198,5 @@ pub(super) async fn order_history(
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(id, from, to, by, reason, at)| json!({ "id": id, "from_status": from, "to_status": to, "changed_by": by, "reason": reason, "at": at }))
-        .collect();
-    Ok(ok(&request_id.to_string(), json!({ "items": items })))
+    Ok(ok(&request_id.to_string(), OrderHistory { items }))
 }

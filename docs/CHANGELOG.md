@@ -4,6 +4,28 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة orders من Rust (`Order` · `OrderItem` وأكثر)
+
+- **`server/src/orders/wire.rs` جديد:** كل ما ترسله مسارات الطلبات كـDTOs مع `ts_rs::TS`، تُصدَّر
+  إلى `packages/types/src/generated/`: حمولة `Order` الكاملة (رأس + بنود + معدّلات + خصومات +
+  مدفوعات + ملاحظات)، `OrderListItem` للسجل، `OrderHistory`/`OrderHistoryEntry` للسجل الزمني،
+  و`OrderItem` · `OrderModifier` · `OrderDiscount` · `OrderPaymentRef` · `OrderNote`.
+- **خمسة enums حقيقية بدل نصوص:** `OrderStatus` · `OrderType` · `OrderSource` · `OrderItemStatus` ·
+  `DiscountType` — كلها `sqlx::Type` مع `type_name = "TEXT"` لأن أعمدة القاعدة محمية بـCHECK
+  يحصر قيمها؛ تُسلسل `snake_case` فتبقى القيم على الشبكة كما هي. اختبار `order_enums_read_as_text`
+  يحرس نوع الأعمدة الخمسة.
+- **`payload.rs` يبني `Order` مُنمَّطاً** بدل `json!` (المال يبقى `decimal_string` = نفس `Decimal::to_string`،
+  و`due_total` صار يُحسب في Rust كسابقه)؛ **`queries.rs`** يقرأ `OrderListItem` مباشرة بـ`sqlx::FromRow`
+  (`(total - paid_total) AS due_total` في الاستعلام)؛ **`adjustments.rs`** يقرأ السجل الزمني كـ
+  `OrderHistoryEntry` (`created_at AS at`). لا tuple طويلة ولا خريطة `Value` بعد اليوم.
+- **السجل الزمني يبقى نصياً بقصد:** جدول `order_status_history` بلا CHECK و`split` يسجّل
+  `from_status` فارغاً، فتحويله إلى enum يفشل فك الترميز — موثَّق في `wire.rs`.
+- **`packages/types/src/index.ts`:** حُذفت التعريفات اليدوية (`OrderStatus` · `OrderType` · `OrderSource` ·
+  `Order` · `OrderItem` · `OrderDiscount` · `OrderPaymentRef` · `OrderListItem`) وأُعيد تصدير المُولّد
+  (الآن 39 توليداً). صار `modifiers` في `OrderItem` **مطلوباً** لأن الخادم يرسله دائماً (كان اختيارياً خطأً).
+- **التحقق:** توليد 39/39 · `typecheck` · `build` · `lint` · `vitest 14/14` · وحدة 74 · تكامل 25 ·
+  خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة invoices من Rust (`InvoiceStatus` · `InvoiceItem` · `InvoiceSummary` · `Invoice` · `InvoiceCancellation`)
 
 - **`server/src/invoices/dto.rs` جديد:** البنى التي تُرسل فعلاً في المسارات الثلاثة مع `ts_rs::TS`،
