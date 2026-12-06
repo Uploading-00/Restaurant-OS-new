@@ -157,10 +157,10 @@ async fn update_settings(
     .await
     .map_err(ApiError::from)?;
 
-    tx.commit().await.map_err(ApiError::from)?;
-
+    // Inside the same transaction: the audit entry and the settings row commit
+    // together, so neither can exist without the other.
     record(
-        &state.pool,
+        &mut *tx,
         request_id,
         &AuditActor {
             user_id: Some(auth.user_id),
@@ -173,6 +173,8 @@ async fn update_settings(
         json!({ "before": &current, "after": &row }),
     )
     .await?;
+
+    tx.commit().await.map_err(ApiError::from)?;
 
     Ok(ok(&request_id.to_string(), row))
 }

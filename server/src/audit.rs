@@ -3,7 +3,7 @@
 //! `security.` action prefix. Never log credentials or tokens.
 
 use serde_json::{json, Value};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres};
 use uuid::Uuid;
 
 use crate::error::ApiResult;
@@ -14,15 +14,21 @@ pub struct AuditActor {
     pub ip: Option<String>,
 }
 
-pub async fn record(
-    pool: &PgPool,
+/// Takes any executor, so an operation can write its audit row inside the same
+/// transaction as the change it describes: a crash between the two can then no
+/// longer leave a committed change without its entry (or vice versa).
+pub async fn record<'e, E>(
+    executor: E,
     request_id: Uuid,
     actor: &AuditActor,
     action: &str,
     entity_type: &str,
     entity_id: Option<Uuid>,
     details: Value,
-) -> ApiResult<()> {
+) -> ApiResult<()>
+where
+    E: sqlx::Executor<'e, Database = Postgres>,
+{
     sqlx::query(
         r#"
         INSERT INTO audit_logs (user_id, username, action, entity_type, entity_id, details, ip_address, request_id)
@@ -37,7 +43,7 @@ pub async fn record(
     .bind(details)
     .bind(&actor.ip)
     .bind(request_id)
-    .execute(pool)
+    .execute(executor)
     .await
     .map_err(crate::error::ApiError::from)?;
     Ok(())
