@@ -40,12 +40,27 @@ jobs:
       # admin connection and connects to each test DB via ROS_TEST_DATABASE_URL.
       ROS_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
       ROS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/restaurant_os_test
+      # Real client tools so the backup lifecycle, restore-drill and guided
+      # restore tests RUN instead of skipping (they must match the service's
+      # major version 17).
+      ROS_PG_DUMP: pg_dump
+      ROS_PSQL: psql
     defaults:
       run:
         working-directory: server
     steps:
       # Pinned by SHA (v7); bump = change the SHA and update the comment.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Matching pg_dump/psql for the backup tests (the ubuntu default is 16,
+      # and pg_dump refuses a newer server).
+      - name: Install PostgreSQL 17 client tools (PGDG)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
       # Pinned by SHA (master); the input keeps naming the channel.
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
@@ -280,7 +295,7 @@ jobs:
         with:
           toolchain: stable
       - name: Install cargo-audit (prebuilt)
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-audit
       - name: cargo audit
@@ -316,9 +331,20 @@ jobs:
     env:
       ROS_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
       ROS_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/restaurant_os_test
+      # Same as the server job: backup tests count toward coverage.
+      ROS_PG_DUMP: pg_dump
+      ROS_PSQL: psql
     steps:
       # Pinned by SHA (v7); bump = change the SHA and update the comment.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install PostgreSQL 17 client tools (PGDG)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
       # Pinned by SHA (master); the input keeps naming the channel.
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
@@ -328,7 +354,7 @@ jobs:
         with:
           workspaces: server
       - name: Install cargo-llvm-cov (prebuilt)
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-llvm-cov
       - name: Generate LCOV report (unit + integration)
