@@ -86,6 +86,12 @@ pub struct Config {
     /// insecure development secret"). Emitted by `main` AFTER the logging
     /// subscriber is initialised — warnings logged earlier were lost.
     pub warnings: Vec<String>,
+    /// Directory holding the built web bundles (`admin/`, `pos/`, `kds/`,
+    /// `qr/`, `kiosk/` subdirectories with a Vite build each, `base: './'`).
+    /// When set, the server serves them under their path prefixes so LAN
+    /// browsers need nothing but the server address (C1, `ROS_WEB_DIR`).
+    /// Unset keeps the API-only surface (JSON 404 everywhere else).
+    pub web_dir: Option<String>,
 }
 
 /// One message, every problem: the operator sees the whole list at once.
@@ -143,6 +149,7 @@ impl Config {
 
         Ok(Config {
             warnings,
+            web_dir: runtime.web_dir,
             database_url: runtime.database_url,
             bind_addr: http.bind_addr,
             public_url: http.public_url,

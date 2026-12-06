@@ -15,8 +15,12 @@ interface Props {
 
 export function LoginScreen({ onLoggedIn, healthCheck }: Props) {
   const { t } = useTranslation();
-  // Single source of truth for the address lives in the api client.
-  const [serverUrl, setServerUrl] = useState(() => api.serverUrl || 'http://localhost:8080');
+  // Single source of truth for the address lives in the api client. When the
+  // app is a served build (not the dev server), same origin IS the server —
+  // prefill it so LAN users type nothing.
+  const [serverUrl, setServerUrl] = useState(
+    () => api.serverUrl || (import.meta.env.DEV ? 'http://localhost:8080' : window.location.origin),
+  );
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

@@ -114,6 +114,8 @@ fn test_config(db_name: &str) -> Config {
         device_register_rate_max: 10,
         // The fixture has nothing to warn about.
         warnings: Vec::new(),
+        // Static hosting is exercised by its own test with a temp directory.
+        web_dir: None,
     }
 }
 
@@ -140,12 +142,16 @@ async fn drop_test_db(admin: &sqlx::PgPool, name: &str) {
 }
 
 async fn spawn_server(db_name: &str) -> TestServer {
-    spawn_server_with(db_name, false).await
+    spawn_server_with(db_name, |_| {}).await
 }
 
-/// `setup_wizard = true` skips environment bootstrap so the first-run wizard
-/// can be exercised end to end.
-async fn spawn_server_with(db_name: &str, setup_wizard: bool) -> TestServer {
+/// Spawn with a config tweak — `setup_wizard = true` skips environment
+/// bootstrap so the first-run wizard can be exercised end to end; a closure
+/// setting `web_dir` mounts the static hosting path (C1).
+async fn spawn_server_with(
+    db_name: &str,
+    tweak: impl FnOnce(&mut ros_server::Config),
+) -> TestServer {
     // Surface server-side tracing (sqlx errors log at error level) in tests.
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_new("ros_server=error").unwrap())
@@ -161,7 +167,7 @@ async fn spawn_server_with(db_name: &str, setup_wizard: bool) -> TestServer {
     create_test_db(&admin, db_name).await;
 
     let mut config = test_config(db_name);
-    config.setup_wizard = setup_wizard;
+    tweak(&mut config);
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(10)
         .connect(&config.database_url)
@@ -172,7 +178,7 @@ async fn spawn_server_with(db_name: &str, setup_wizard: bool) -> TestServer {
         .run(&pool)
         .await
         .expect("migrations");
-    if !setup_wizard {
+    if !config.setup_wizard {
         auth::service::bootstrap_owner(&pool, &config)
             .await
             .expect("bootstrap");
@@ -2810,7 +2816,7 @@ async fn scheduled_backup_retention_destinations_and_restore_drill() {
 #[tokio::test]
 async fn install_wizard_creates_owner_only_once() {
     let admin = admin_pool().await;
-    let srv = spawn_server_with("wizard", true).await;
+    let srv = spawn_server_with("wizard", |config| config.setup_wizard = true).await;
 
     let (status, st) = srv.get("/setup/status", None).await;
     assert_eq!(status, StatusCode::OK, "status: {st}");
@@ -3355,7 +3361,7 @@ async fn print_job_cancel_retry_lifecycle() {
 #[tokio::test]
 async fn self_password_change_and_permission_overrides() {
     let admin = admin_pool().await;
-    let srv = spawn_server_with("selfsvc", false).await;
+    let srv = spawn_server_with("selfsvc", |_| {}).await;
     let owner = srv.login_owner().await;
 
     // Create a plain cashier account and sign in with it.
@@ -3549,7 +3555,7 @@ async fn self_password_change_and_permission_overrides() {
 #[tokio::test]
 async fn unified_order_source_channels() {
     let admin = admin_pool().await;
-    let srv = spawn_server_with("ordersrc", false).await;
+    let srv = spawn_server_with("ordersrc", |_| {}).await;
     let owner = srv.login_owner().await;
 
     // A category + product so orders have items.
@@ -3764,7 +3770,7 @@ async fn unified_order_source_channels() {
 #[tokio::test]
 async fn device_channel_order_flow() {
     let admin = admin_pool().await;
-    let srv = spawn_server_with("devchan", false).await;
+    let srv = spawn_server_with("devchan", |_| {}).await;
     let owner = srv.login_owner().await;
 
     // Catalog: category + 2 products + modifiers on one of them.
@@ -4022,7 +4028,7 @@ async fn ws_first_frame_auth_and_live_event() {
     use tokio_tungstenite::tungstenite::Message;
 
     let admin = admin_pool().await;
-    let srv = spawn_server_with("wschan", false).await;
+    let srv = spawn_server_with("wschan", |_| {}).await;
     let owner = srv.login_owner().await;
 
     let ws_url = format!(
@@ -4161,4 +4167,86 @@ async fn ws_first_frame_auth_and_live_event() {
     drop(junk_src);
 
     srv.cleanup(&admin).await;
+}
+
+#[tokio::test]
+async fn web_dir_serves_built_apps_with_spa_fallback() {
+    // A minimal fake bundle: `admin/` with an index and one asset. `pos/` is
+    // deliberately absent — its prefix must keep the JSON 404 behavior.
+    let web_root =
+        std::env::temp_dir().join(format!("ros-webdir-{}-{}", std::process::id(), "admin"));
+    let admin = web_root.join("admin");
+    std::fs::create_dir_all(admin.join("assets")).expect("create bundle dir");
+    std::fs::write(
+        admin.join("index.html"),
+        "<html data-marker=\"ros-web\"></html>",
+    )
+    .expect("write index");
+    std::fs::write(admin.join("assets/app.js"), "// bundle").expect("write asset");
+
+    let srv = spawn_server_with("webstatic", |config| {
+        config.web_dir = Some(web_root.to_string_lossy().into_owned());
+    })
+    .await;
+
+    let base = srv.base.replace("/api/v1", "");
+
+    // The bundle index is served under the app prefix.
+    let resp = srv
+        .client
+        .get(format!("{base}/admin/"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp.text().await.unwrap().contains("ros-web"));
+
+    // Assets resolve under the prefix too.
+    let resp = srv
+        .client
+        .get(format!("{base}/admin/assets/app.js"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // `/admin` redirects to the slash form (reqwest follows redirects by
+    // default, so assert the hop itself with a no-follow client).
+    let no_follow = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let resp = no_follow.get(format!("{base}/admin")).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::TEMPORARY_REDIRECT);
+    assert_eq!(resp.headers()["location"], "/admin/");
+
+    // `/` lands on Administration.
+    let resp = no_follow.get(format!("{base}/")).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::TEMPORARY_REDIRECT);
+    assert_eq!(resp.headers()["location"], "/admin/");
+
+    // SPA fallback: unknown depth inside the app returns the index.
+    let resp = srv
+        .client
+        .get(format!("{base}/admin/some/deep/route"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp.text().await.unwrap().contains("ros-web"));
+
+    // A missing bundle keeps the API-only JSON 404, and so do unknown paths.
+    let (status, body) = srv.get("/pos/", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["success"], serde_json::json!(false));
+    let resp = srv
+        .client
+        .get(format!("{base}/nothing-here"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+    srv.cleanup(&admin_pool().await).await;
+    let _ = std::fs::remove_dir_all(&web_root);
 }

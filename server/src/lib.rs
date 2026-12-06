@@ -144,6 +144,7 @@ pub fn build_router(state: AppState) -> axum::Router {
         .nest("/api/v1", public)
         .nest("/api/v1", open)
         .fallback(|| async { crate::error::ApiError::NotFound("unknown API route".into()) })
+        .merge(web_router(&state))
         .layer(axum::middleware::from_fn(state::request_id_mw))
         .layer(cors)
         .layer(
@@ -159,6 +160,60 @@ pub fn build_router(state: AppState) -> axum::Router {
             ),
         )
         .with_state(state)
+}
+
+/// Static hosting of the built web bundles (C1, `ROS_WEB_DIR`). When the
+/// directory is configured, every built app found there is served under its
+/// own path prefix (`/admin/`, `/pos/`, …) with `index.html` as the SPA
+/// fallback, and `/` redirects to Administration — a LAN browser then needs
+/// nothing but the server address. Unconfigured or missing bundles change
+/// nothing: the JSON 404 fallback above stays in charge.
+fn web_router(state: &AppState) -> axum::Router<AppState> {
+    const APPS: [&str; 5] = ["admin", "pos", "kds", "qr", "kiosk"];
+    let Some(web_dir) = state.config.web_dir.as_deref() else {
+        return axum::Router::new();
+    };
+    let root = std::path::PathBuf::from(web_dir);
+    let mut router = axum::Router::<AppState>::new();
+    let mut mounted: Vec<&str> = Vec::new();
+    for name in APPS {
+        let dir = root.join(name);
+        if !dir.is_dir() {
+            continue;
+        }
+        let index = dir.join("index.html");
+        router = router
+            .route(
+                &format!("/{name}"),
+                axum::routing::get(move || async move {
+                    axum::response::Redirect::temporary(&format!("/{name}/"))
+                }),
+            )
+            .nest_service(
+                &format!("/{name}/"),
+                tower_http::services::ServeDir::new(&dir)
+                    .append_index_html_on_directories(true)
+                    .fallback(tower_http::services::ServeFile::new(&index)),
+            );
+        mounted.push(name);
+    }
+    if mounted.is_empty() {
+        tracing::warn!(
+            "ROS_WEB_DIR='{web_dir}' set but no app bundles were found inside — nothing is served"
+        );
+        return axum::Router::new();
+    }
+    tracing::info!(
+        "serving static web bundles from {web_dir}: {}",
+        mounted.join(", ")
+    );
+    if mounted.contains(&"admin") {
+        router = router.route(
+            "/",
+            axum::routing::get(|| async { axum::response::Redirect::temporary("/admin/") }),
+        );
+    }
+    router
 }
 
 /// Redact secret query parameters (the WebSocket access token arrives as

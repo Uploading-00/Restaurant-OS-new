@@ -15,8 +15,12 @@ interface Props {
 
 export function LoginScreen({ onLoggedIn, healthCheck }: Props) {
   const { t } = useTranslation();
+  // When this is a served build (not the dev server), same origin IS the
+  // server — prefill it so LAN users type nothing.
   const [serverUrl, setServerUrl] = useState(
-    () => localStorage.getItem('ros.server') ?? 'http://localhost:8080',
+    () =>
+      localStorage.getItem('ros.server') ??
+      (import.meta.env.DEV ? 'http://localhost:8080' : window.location.origin),
   );
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [username, setUsername] = useState('');
