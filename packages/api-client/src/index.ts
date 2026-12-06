@@ -405,8 +405,16 @@ export class ApiClient {
   /** Reachability check before login (spec 2.3). Bounded by the request
    *  timeout so an unreachable LAN IP cannot hang the login screen. */
   async health(): Promise<Health | null> {
+    return this.probeServer(this.serverUrl);
+  }
+
+  /** Probe a candidate address WITHOUT adopting it: nothing is persisted
+   *  until the caller calls setServerUrl after a successful probe, so a
+   *  failed "check connection" can never overwrite the stored server. */
+  async probeServer(url: string): Promise<Health | null> {
+    const base = url.trim().replace(/\/+$/, '').replace(/\/api\/v1$/, '');
     try {
-      const resp = await this.fetchWithTimeout(`${this.serverUrl}/api/v1/system/health`, {});
+      const resp = await this.fetchWithTimeout(`${base}/api/v1/system/health`, {});
       if (!resp.ok) return null;
       const json = (await resp.json()) as ApiEnvelope<Health>;
       return json.success === true && json.data.database === true ? json.data : null;

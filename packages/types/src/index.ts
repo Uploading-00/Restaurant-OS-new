@@ -131,6 +131,7 @@ export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
 export type { Paged } from './generated/Paged';
 export type { Device } from './generated/Device';
+export type { DeviceAppType } from './generated/DeviceAppType';
 export type { AuditLogEntry } from './generated/AuditLogEntry';
 export type { PaymentMethod } from './generated/PaymentMethod';
 export type { PaymentResult } from './generated/PaymentResult';

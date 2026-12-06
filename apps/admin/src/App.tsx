@@ -169,8 +169,11 @@ function AdminInner() {
           toast(`${t('login.title')} ✓`, 'success');
         }}
         healthCheck={async (url) => {
-          api.setServerUrl(url);
-          return api.health();
+          const health = await api.probeServer(url);
+          // Persist only a proven-good address — a failed check must not
+          // overwrite the stored server.
+          if (health) api.setServerUrl(url);
+          return health;
         }}
       />
     );

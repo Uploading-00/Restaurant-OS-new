@@ -143,8 +143,11 @@ function PosInner() {
       <LoginScreen
         onLoggedIn={onLoggedIn}
         healthCheck={async (url): Promise<Health | null> => {
-          api.setServerUrl(url);
-          return api.health();
+          const health = await api.probeServer(url);
+          // Persist only a proven-good address — a failed check must not
+          // overwrite the stored server (the login screen promises this).
+          if (health) api.setServerUrl(url);
+          return health;
         }}
       />
     );

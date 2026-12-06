@@ -1,8 +1,23 @@
 /** Shared constants and helpers for the devices screen and its parts. */
+import type { DeviceAppType } from '@ros/types';
 
-export const APP_TYPES = ['pos', 'kds', 'waiter', 'admin', 'reports', 'customer_display'] as const;
+/**
+ * The device kinds the server's CHECK constraint accepts — typed by the
+ * generated union so this list can never drift from the server (qr/kiosk
+ * were missing here once, and the register dialog could not provision them).
+ */
+export const APP_TYPES: readonly DeviceAppType[] = [
+  'pos',
+  'kds',
+  'waiter',
+  'admin',
+  'reports',
+  'customer_display',
+  'qr',
+  'kiosk',
+];
 
-export type AppType = (typeof APP_TYPES)[number];
+export type AppType = DeviceAppType;
 
 /** What the server hands out once: the device id and its pairing token. */
 export interface DeviceCredentials {
