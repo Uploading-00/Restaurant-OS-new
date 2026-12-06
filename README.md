@@ -40,8 +40,8 @@ LAN through a versioned REST API and authorized WebSocket notifications.
   (`INV-YYYY-NNNNNN`), invoice cancellation = payment-void refund flow,
   WebSocket events for orders/tables/payments/devices.
 
-**Verified**: 42 hand-written unit tests (+134 generated ts-rs type-export
-tests) + 26 integration tests (real PostgreSQL) + 6 money property tests + 1
+**Verified**: 44 hand-written unit tests (+134 generated ts-rs type-export
+tests) + 28 integration tests (real PostgreSQL) + 6 money property tests + 1
 schema-upgrade test
 covering the spec 18.2 critical cases plus the Phase 4–8 flows (KDS bump/recall,
 ingredient consumption, PO receiving, X/Z close, backup lifecycle, shift
