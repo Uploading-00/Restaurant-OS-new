@@ -62,6 +62,15 @@ export default defineConfig({
       use: { storageState: 'e2e/.auth/state.json' },
     },
     {
+      // Writes the restaurant's legal identity and reloads to prove the save
+      // reached the server. Only these four fields change, so nothing that
+      // later projects read (name, currency, tax) is affected.
+      name: 'settings',
+      testMatch: /settings\.spec\.ts/,
+      dependencies: ['setup'],
+      use: { storageState: 'e2e/.auth/state.json' },
+    },
+    {
       // The staff master file starts empty and the spec creates, edits and
       // archives its own employee, so nothing leaks into the later projects.
       name: 'employees',
