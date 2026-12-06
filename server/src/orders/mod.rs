@@ -12,6 +12,7 @@
 //! exported to `packages/types`.
 
 pub mod device_channel;
+pub mod device_wire;
 pub mod service;
 pub mod wire;
 

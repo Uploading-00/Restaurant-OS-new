@@ -11,9 +11,13 @@ use axum::extract::{FromRequestParts, Path, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
-use serde_json::json;
 use uuid::Uuid;
 
+use super::device_wire::{
+    DeviceMenu, DeviceMenuCategory, DeviceMenuItem, DeviceMenuLink, DeviceMenuModifier,
+    DeviceOrderStatus,
+};
+use super::wire::{OrderSource, OrderStatus};
 use super::{create_order_core, load_order_payload, CreateOrderCore, NewItemInput};
 use crate::auth::service;
 use crate::error::{ApiError, ApiResult};
@@ -94,72 +98,47 @@ async fn menu(
 ) -> ApiResult<axum::response::Response> {
     device_identity(&state, &headers).await?;
 
-    let categories: Vec<serde_json::Value> =
-        sqlx::query_as::<_, (Uuid, String, Option<String>, i32, bool)>(
-            "SELECT id, name, color, sort_order, is_active FROM categories ORDER BY sort_order, name",
-        )
-        .fetch_all(&state.pool)
-        .await
-        .map_err(ApiError::from)?
-        .into_iter()
-        .map(|(id, name, color, sort_order, is_active)| {
-            json!({ "id": id, "name": name, "color": color, "sort_order": sort_order, "is_active": is_active })
-        })
-        .collect();
-
-    let products: Vec<serde_json::Value> =
-        sqlx::query_as::<_, (Uuid, Option<Uuid>, String, String, Option<String>, String, Option<String>, bool, i32)>(
-            r#"
-            SELECT id, category_id, sku, name, description, price::text, image_path, is_active, sort_order
-            FROM products WHERE deleted_at IS NULL
-            ORDER BY sort_order, name
-            "#,
-        )
-        .fetch_all(&state.pool)
-        .await
-        .map_err(ApiError::from)?
-        .into_iter()
-        .map(|(id, category_id, sku, name, description, price, image_path, is_active, sort_order)| {
-            json!({
-                "id": id, "category_id": category_id, "sku": sku, "name": name,
-                "description": description, "price": price, "image_path": image_path,
-                "is_active": is_active, "sort_order": sort_order,
-            })
-        })
-        .collect();
-
-    let modifiers: Vec<serde_json::Value> = sqlx::query_as::<_, (Uuid, String, String, bool)>(
-        "SELECT id, name, price::text, is_active FROM modifiers ORDER BY name",
+    let categories: Vec<DeviceMenuCategory> = sqlx::query_as(
+        "SELECT id, name, color, sort_order, is_active FROM categories ORDER BY sort_order, name",
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(ApiError::from)?
-    .into_iter()
-    .map(|(id, name, price, is_active)| {
-        json!({ "id": id, "name": name, "price": price, "is_active": is_active })
-    })
-    .collect();
+    .map_err(ApiError::from)?;
 
-    let links: Vec<serde_json::Value> = sqlx::query_as::<_, (Uuid, Uuid)>(
+    let products: Vec<DeviceMenuItem> = sqlx::query_as(
+        r#"
+        SELECT id, category_id, sku, name, description, price::text AS price, image_path,
+               is_active, sort_order
+        FROM products WHERE deleted_at IS NULL
+        ORDER BY sort_order, name
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await
+    .map_err(ApiError::from)?;
+
+    let modifiers: Vec<DeviceMenuModifier> = sqlx::query_as(
+        "SELECT id, name, price::text AS price, is_active FROM modifiers ORDER BY name",
+    )
+    .fetch_all(&state.pool)
+    .await
+    .map_err(ApiError::from)?;
+
+    let links: Vec<DeviceMenuLink> = sqlx::query_as(
         "SELECT product_id, modifier_id FROM product_modifiers ORDER BY product_id, sort_order",
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(ApiError::from)?
-    .into_iter()
-    .map(
-        |(product_id, modifier_id)| json!({ "product_id": product_id, "modifier_id": modifier_id }),
-    )
-    .collect();
+    .map_err(ApiError::from)?;
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "categories": categories,
-            "products": products,
-            "modifiers": modifiers,
-            "product_modifiers": links,
-        }),
+        DeviceMenu {
+            categories,
+            products,
+            modifiers,
+            product_modifiers: links,
+        },
     ))
 }
 
@@ -282,7 +261,7 @@ async fn device_order_status(
     Path(order_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     own_order_guard(&state, &headers, order_id).await?;
-    let row: Option<(String, String)> =
+    let row: Option<(OrderStatus, OrderSource)> =
         sqlx::query_as("SELECT status, order_source FROM orders WHERE id = $1")
             .bind(order_id)
             .fetch_optional(&state.pool)
@@ -293,7 +272,11 @@ async fn device_order_status(
     };
     Ok(ok(
         &request_id.to_string(),
-        json!({ "id": order_id, "status": status, "order_source": order_source }),
+        DeviceOrderStatus {
+            id: order_id,
+            status,
+            order_source,
+        },
     ))
 }
 

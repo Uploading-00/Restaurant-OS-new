@@ -4,6 +4,20 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد فيض جهاز QR/Kiosk من Rust
+
+- **`server/src/orders/device_wire.rs` جديد:** `DeviceMenu` مع `DeviceMenuCategory` ·
+  `DeviceMenuItem` · `DeviceMenuModifier` · `DeviceMenuLink`، و`DeviceOrderStatus`. `menu()` تقرأ
+  الصفوف في هذه البنى مباشرةً بدل بناء `serde_json::Value` لأصناف/منتجات/إضافات/روابط،
+  و`price::text AS price` يبقى كما هو.
+- **`DeviceOrderStatus.status/order_source` صاروا enums حقيقية:** `OrderStatus` و`OrderSource`
+  (المولّدان مسبقاً من CHECK في المخطط) بدل نصّين حرَّين.
+- **تطبيقا `qr` و`kiosk`:** واجهات القائمة المحلية استُبدلت بإعادة تصدير الأنواع المولّدة من
+  `@ros/types` (نفس الأسماء `MenuBundle`/`MenuItem`/… كي لا تمس الشاشات).
+- **`packages/types/src/index.ts`:** ستة تصديرات جديدة (الآن 123 توليداً).
+- **التحقق:** توليد 123/123 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 164 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة X/Z والنظام والأجهزة والمدفوعات من Rust
 
 - **`server/src/reports/wire.rs`:** أُضيف `FinWindowReport` (تقرير X وإيصال Z) و`ZReport`

@@ -529,12 +529,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `JournalEntry` · `TrialBalance` · `LedgerPeriod` · `BackupRecord` · `BackupSchedule` ·
 `BackupDestination` · `RestoreDrill` · `PitrStatus` …) وX/Z (`FinWindowReport` · `ZReport`)
 وsystem (`Health`) وأجهزة/تدقيق (`Device` · `AuditLogEntry`) ومدفوعات (`PaymentMethod` ·
-`PaymentResult`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI — **117 توليداً**؛
-بقية الأنواع تُنقل تدريجياً.
+`PaymentResult`) وقناة الجهاز QR/Kiosk (`DeviceMenu` · `DeviceMenuCategory` · `DeviceMenuItem` ·
+`DeviceMenuModifier` · `DeviceMenuLink` · `DeviceOrderStatus`) مُولَّدة بـ`ts-rs` ومفحوصة ضد
+الانحراف في CI — **123 توليداً**؛ بقية الأنواع تُنقل تدريجياً.
 
 **ما تبقى داخل M1:** بقية `packages/types` (settings · …) كـDTOs
-مُولّدة · فيض جهاز QR/Kiosk (`/device/menu`) كـDTOs مُولّدة ·
-Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
+مُولّدة · Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
 
 ---
 

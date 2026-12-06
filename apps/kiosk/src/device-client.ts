@@ -2,7 +2,17 @@
  * Device-channel client for the Self-Service Kiosk: plain fetch with the device pair
  * headers (X-Device-Id / X-Device-Token). No user session, no JWT — the
  * registered device IS the identity (registered → authorized by an admin).
+ *
+ * The menu/receipt shapes are generated from the server structs; the local
+ * names below keep the screens reading naturally.
  */
+import type {
+  DeviceMenu,
+  DeviceMenuCategory,
+  DeviceMenuItem,
+  DeviceMenuModifier,
+  DeviceOrderStatus,
+} from '@ros/types';
 
 const LS = {
   server: 'rosk.server',
@@ -94,36 +104,10 @@ async function deviceFetch<T>(path: string, init?: RequestInit): Promise<T> {
 // Menu & orders
 // ---------------------------------------------------------------------------
 
-export interface MenuCategory {
-  id: string;
-  name: string;
-  color: string | null;
-  is_active: boolean;
-}
-
-export interface MenuItem {
-  id: string;
-  category_id: string | null;
-  name: string;
-  description: string | null;
-  price: string;
-  image_path: string | null;
-  is_active: boolean;
-}
-
-export interface MenuModifier {
-  id: string;
-  name: string;
-  price: string;
-  is_active: boolean;
-}
-
-export interface MenuBundle {
-  categories: MenuCategory[];
-  products: MenuItem[];
-  modifiers: MenuModifier[];
-  product_modifiers: { product_id: string; modifier_id: string }[];
-}
+export type MenuCategory = DeviceMenuCategory;
+export type MenuItem = DeviceMenuItem;
+export type MenuModifier = DeviceMenuModifier;
+export type MenuBundle = DeviceMenu;
 
 export function loadMenu(): Promise<MenuBundle> {
   return deviceFetch<MenuBundle>('/device/menu');
@@ -145,11 +129,7 @@ export interface DeviceOrderLine {
   modifiers?: { name: string; price: string }[];
 }
 
-export interface DeviceOrderStatus {
-  id: string;
-  status: string;
-  order_source: string;
-}
+export type { DeviceOrderStatus };
 
 export function createDeviceOrder(payload: {
   client_ref: string;

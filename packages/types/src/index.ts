@@ -137,6 +137,12 @@ export type { PaymentResult } from './generated/PaymentResult';
 export type { Health } from './generated/Health';
 export type { FinWindowReport } from './generated/FinWindowReport';
 export type { ZReport } from './generated/ZReport';
+export type { DeviceMenuCategory } from './generated/DeviceMenuCategory';
+export type { DeviceMenuItem } from './generated/DeviceMenuItem';
+export type { DeviceMenuModifier } from './generated/DeviceMenuModifier';
+export type { DeviceMenuLink } from './generated/DeviceMenuLink';
+export type { DeviceMenu } from './generated/DeviceMenu';
+export type { DeviceOrderStatus } from './generated/DeviceOrderStatus';
 
 export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure;
 
