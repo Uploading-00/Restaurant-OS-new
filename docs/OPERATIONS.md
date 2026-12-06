@@ -42,6 +42,7 @@
 | `ROS_REFRESH_RATE_MAX` / `ROS_SETUP_RATE_MAX` | حد منفصل للتجديد / التثبيت | 30 / 5 |
 | `ROS_LOG_LEVEL` | مستوى السجلات | `info` |
 | `ROS_LOG_DIR` | مجلد ملفات سجلات دوّارة يومياً (`ros-server.log.YYYY-MM-DD`) | بدونها: الطرفية فقط |
+| `ROS_BACKUP_COPY_PASSPHRASE` | **P9**: تشفير نسخ الوجهات (USB/NAS) بـ age وتخزينها `<filename>.age` | ⚠ ضياع العبارة = ضياع الأرشيفات؛ الأساسية تبقى صريحة |
 | `ROS_WEB_DIR` | مجلد حزم الواجهات المبنية (`admin/` `pos/` `kds/` `qr/` `kiosk/`) — يخدمها الخادم تحت بادئاتها و`/` يحوّل إلى الإدارة | بدونها: API فقط |
 | `ROS_ALERT_WEBHOOK` | نقطة POST لتنبيه فشل النسخ المجدولة وتعافيها | اختياري |
 

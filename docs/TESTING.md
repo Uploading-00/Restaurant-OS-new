@@ -38,7 +38,7 @@
 | `host::tests` (2) | `host.rs` | لقطة المضيف مكتملة وقابلة للتسلسل، ونسبة المعالج داخل 0–100 |
 | `config::tests::tls_needs_both_halves_or_neither` | `config.rs` | شهادة ومفتاح معاً أو لا شيء؛ نصف زوج (أو قيمة فارغة) لا يتحول إلى HTTP صامتاً |
 
-## 3. اختبارات التكامل — 28/28 ناجحة (PostgreSQL حقيقية)
+## 3. اختبارات التكامل — 29/29 ناجحة (PostgreSQL حقيقية)
 
 | الاختبار | ما يغطيه |
 |---|---|
@@ -65,6 +65,7 @@
 | `tax_inclusive_pricing_and_balanced_invoice` | سعر شامل 15% ← صافي 100 وضريبة 15، وفاتورة مدفوعة بدفتر متوازن (D-1/D-6)؛ وحفظ حقول الجهة يُسجَّل في سجل التدقيق بـ`before`/`after` كاملين (الاسم القانوني/العنوان/الهاتف/البريد) |
 
 | `web_dir_serves_built_apps_with_spa_fallback` | `ROS_WEB_DIR` (C1): يُخدم `/admin/` مع الأصول وfallback الـSPA، و`/` و`/admin` تحوّلان للإدارة، والحزمة الغائبة تُبقي 404 JSON |
+| `encrypted_destination_copies_use_age` | P9: نسخة الوجهة ملف age بترويسة صحيحة، لا نسخة صريحة بجوارها، الأساسية تبقى dump، والجدولة تبلّغ `copy_encrypted` |
 | `guided_restore_swaps_the_live_database` | الاستعادة الموجّهة (C1): بيانات قبل النسخة وبعدها، سبب إلزامي، بوابة البصمة، نسخة الأمان، التبديل يعيد الحالة السابقة، قاعدة الحارس موجودة، وسجل `passed/kind=restore` |
 | `warehouse_levels_and_transfers` | مخزنان (`MAIN` افتراضي)، رصيد لكل مخزن لاستلام أمر شراء في مخزنه، تحويل بنقلتين بمرجع واحد، ورفض تحويل يتجاوز الرصيد؛ `current_qty = SUM(stock_levels)` (D-23) |
 
