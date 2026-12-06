@@ -5,7 +5,7 @@ import type { ReportKey } from '@ros/types';
 import { Button, Card, Input } from '@ros/ui';
 
 /** Every report the screen offers, in the order the buttons appear. */
-export const REPORTS: ReportKey[] = ['sales', 'products', 'hours', 'inventory', 'purchases', 'financial'];
+const REPORTS: ReportKey[] = ['sales', 'products', 'hours', 'inventory', 'purchases', 'financial'];
 
 export function ReportPicker({
   report,

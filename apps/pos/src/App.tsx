@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiClientError } from '@ros/api-client';
-import type { Health, LoginResponse, Order, SessionInfo, TableRow, TableSection, Category, Product, PaymentMethod } from '@ros/types';
+import type { Health, LoginResponse, Order, SessionInfo } from '@ros/types';
 import { ConnectionBanner, ErrorBoundary, ForcedPasswordChange, Input, Spinner, ThemeProvider, ThemeToggle, ToasterProvider, useToast } from '@ros/ui';
 import { LoginScreen } from './screens/LoginScreen';
 import { FloorScreen } from './screens/FloorScreen';
@@ -325,7 +325,3 @@ export default function App() {
     </ErrorBoundary>
   );
 }
-
-// Re-export shared types consumed by screens (keeps imports single-sourced).
-export type { Order, TableRow, TableSection, Category, Product, PaymentMethod };
-export { ApiClientError };

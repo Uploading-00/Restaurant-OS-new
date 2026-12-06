@@ -542,7 +542,11 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 و`HostSnapshot`/`HostLoadAverage`/`HostDisk` — **134 توليداً**، والواجهة المحلية في
 `screens/settings/types.ts` صارت إعادة تصدير فقط.
 
-**ما تبقى داخل M1:** `knip` للواجهة (اختياري).
+**`knip` منفَّذ:** `npm run knip` + خطوة CI بعد `lint`، بمداخل صريحة لأدوات `tools/`؛
+أزال اعتمادية `lucide-react` غير المعلنة في تطبيقين وحزمة من الصادرات/الأنواع الميتة.
+
+**M1 مكتمل:** كل شرائح `packages/types` مولّدة (134) ومفحوصة ضد الانحراف، وVite 8 مدموج،
+والبوابات (deny/offline/proptest/upgrade/clippy/knip/ts-rs) في CI.
 
 ---
 

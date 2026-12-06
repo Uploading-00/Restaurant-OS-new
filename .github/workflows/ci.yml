@@ -136,6 +136,10 @@ jobs:
       - run: npm ci
       - name: Lint (ESLint flat config, app + package sources)
         run: npm run lint
+      # Unused files, exports, types and undeclared imports across the apps
+      # and packages; the standalone tools under tools/ are declared entries.
+      - name: Dead code and dependency check (knip)
+        run: npm run knip
       - name: Unit tests (Vitest · api-client auth logic, i18n parity)
         run: npm test
       - name: Typecheck (every workspace with a typecheck script)

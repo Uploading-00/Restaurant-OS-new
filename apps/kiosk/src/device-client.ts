@@ -6,13 +6,7 @@
  * The menu/receipt shapes are generated from the server structs; the local
  * names below keep the screens reading naturally.
  */
-import type {
-  DeviceMenu,
-  DeviceMenuCategory,
-  DeviceMenuItem,
-  DeviceMenuModifier,
-  DeviceOrderStatus,
-} from '@ros/types';
+import type { DeviceMenu, DeviceMenuItem } from '@ros/types';
 
 const LS = {
   server: 'rosk.server',
@@ -25,10 +19,6 @@ export function serverUrl(): string {
   if (fromUrl) localStorage.setItem(LS.server, fromUrl.replace(/\/+$/, ''));
   const stored = localStorage.getItem(LS.server);
   return (stored ?? '').replace(/\/+$/, '');
-}
-
-export function setServerUrl(url: string): void {
-  localStorage.setItem(LS.server, url.trim().replace(/\/+$/, ''));
 }
 
 /** Register this browser as a qr device (open endpoint) and persist the
@@ -104,9 +94,7 @@ async function deviceFetch<T>(path: string, init?: RequestInit): Promise<T> {
 // Menu & orders
 // ---------------------------------------------------------------------------
 
-export type MenuCategory = DeviceMenuCategory;
 export type MenuItem = DeviceMenuItem;
-export type MenuModifier = DeviceMenuModifier;
 export type MenuBundle = DeviceMenu;
 
 export function loadMenu(): Promise<MenuBundle> {
@@ -121,15 +109,6 @@ export interface DeviceOrderResult {
   total: string;
   currency: string;
 }
-
-export interface DeviceOrderLine {
-  product_name: string;
-  quantity: number;
-  line_total: string;
-  modifiers?: { name: string; price: string }[];
-}
-
-export type { DeviceOrderStatus };
 
 export function createDeviceOrder(payload: {
   client_ref: string;
@@ -147,17 +126,4 @@ export function createDeviceOrder(payload: {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-}
-
-export function orderStatus(id: string): Promise<DeviceOrderStatus> {
-  return deviceFetch<DeviceOrderStatus>(`/device/orders/${id}/status`);
-}
-
-export function orderDetails(id: string): Promise<{
-  id: string;
-  status: string;
-  total: string;
-  items: DeviceOrderLine[];
-}> {
-  return deviceFetch(`/device/orders/${id}`);
 }

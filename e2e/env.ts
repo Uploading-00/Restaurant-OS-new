@@ -3,12 +3,7 @@
  * `global-setup.ts` recreates a dedicated `restaurant_os_e2e` database, and the
  * server started by Playwright runs its migrations against it.
  */
-export const E2E_DB_NAME = process.env.E2E_DB_NAME ?? 'restaurant_os_e2e';
-
-/** Admin connection used only to drop/create the E2E database. */
-export const E2E_ADMIN_DATABASE_URL =
-  process.env.E2E_ADMIN_DATABASE_URL ??
-  'postgres://restaurant_os:restaurant_os@127.0.0.1:5432/postgres';
+const E2E_DB_NAME = process.env.E2E_DB_NAME ?? 'restaurant_os_e2e';
 
 /** Server the app under test talks to (the dev server keeps 8080). */
 export const E2E_API_PORT = Number(process.env.E2E_API_PORT ?? 8090);

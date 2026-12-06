@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["tools/loadtest/index.mjs", "tools/print-agent/index.mjs"]
+    }
+  }
+}

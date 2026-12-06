@@ -4,6 +4,19 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — بوابة `knip` للكود الميت والاعتماديات
+
+- **`knip` 6.52.0** مع `npm run knip` وخطوة CI بعد `lint`، و`knip.json` يعرّف
+  `tools/loadtest` و`tools/print-agent` كمداخل (أدوات مستقلة موثقة، ليست كوداً ميتاً).
+- **اعتمادية غير معلنة:** `lucide-react` كان مستورداً مباشرةً في `apps/admin` و`apps/kds` بينما
+  تعلنه `@ros/ui` وحدها؛ أُضيف إلى حزمتيهما.
+- **كود ميت حُذف:** تصدير `REPORTS` (محلي في `ReportPicker`)، و`setServerUrl`/`orderDetails`/
+  `DeviceOrderLine`/`MenuCategory`/`MenuModifier` في عميلَي qr وkiosk، وكتلة إعادة تصدير أنواع
+  غير مستعملة أسفل `apps/pos/src/App.tsx`، وثابتا `E2E_DB_NAME`/`E2E_ADMIN_DATABASE_URL` من
+  `e2e/env.ts` (يبقيان متغيرَي بيئة يقرأهما `ensure-db.mjs`).
+- **التحقق:** `knip` بلا ملاحظات (تشغيل كامل بلا كاش) · `typecheck` (5) · `build` (5) · `lint` ·
+  `vitest 14/14` · **e2e 63/63**.
+
 ### 2026-12-06 — توليد DTOs الإعدادات والمقاييس من Rust
 
 - **`server/src/settings.rs`:** بنية `Settings` (`sqlx::FromRow` + `Serialize` + `ts_rs::TS`) تحل محل
