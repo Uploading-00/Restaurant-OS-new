@@ -1,14 +1,17 @@
 //! Financial report: the X/Z totals over an arbitrary period (D-13).
 
-use serde_json::{json, Value};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, ApiResult};
+use crate::reports::wire::FinancialReport;
 
 use super::period::{compute_period_totals, currency, f2, Range};
 use super::Table;
 
-pub(super) async fn load_financial(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_financial(
+    pool: &PgPool,
+    range: &Range,
+) -> ApiResult<(FinancialReport, Table)> {
     let currency = currency(pool).await?;
     let mut conn = pool.acquire().await.map_err(ApiError::from)?;
     let totals = compute_period_totals(&mut conn, range, None).await?;
@@ -24,27 +27,24 @@ pub(super) async fn load_financial(pool: &PgPool, range: &Range) -> ApiResult<(V
         vec!["Invoices".into(), totals.invoices_count.to_string()],
     ];
     for (method, value) in &totals.by_method {
-        summary_rows.push(vec![
-            format!("{method} payments"),
-            value.as_str().unwrap_or("").to_string(),
-        ]);
+        summary_rows.push(vec![format!("{method} payments"), value.clone()]);
     }
 
-    let payload = json!({
-        "report": "financial",
-        "currency": currency,
-        "from": range.from.to_string(),
-        "to": range.to.to_string(),
-        "gross_sales": f2(totals.gross_sales),
-        "discount_total": f2(totals.discount_total),
-        "tax_total": f2(totals.tax_total),
-        "net_sales": f2(totals.net_sales),
-        "refunds_total": f2(totals.refunds_total),
-        "cash_expected": f2(totals.cash_expected),
-        "orders_count": totals.orders_count,
-        "invoices_count": totals.invoices_count,
-        "payments_by_method": totals.by_method,
-    });
+    let payload = FinancialReport {
+        report: "financial".to_string(),
+        currency,
+        from: range.from.to_string(),
+        to: range.to.to_string(),
+        gross_sales: f2(totals.gross_sales),
+        discount_total: f2(totals.discount_total),
+        tax_total: f2(totals.tax_total),
+        net_sales: f2(totals.net_sales),
+        refunds_total: f2(totals.refunds_total),
+        cash_expected: f2(totals.cash_expected),
+        orders_count: totals.orders_count,
+        invoices_count: totals.invoices_count,
+        payments_by_method: totals.by_method,
+    };
 
     let table = Table {
         columns: vec!["Item", "Amount"],

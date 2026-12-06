@@ -120,12 +120,9 @@ pub(super) async fn export(
 
     let (table, title) = match q.report.as_str() {
         "sales" => {
-            let group_by = q.group_by.as_deref().unwrap_or("day");
-            if group_by != "day" && group_by != "month" {
-                return Err(ApiError::Validation("group_by must be day or month".into()));
-            }
+            let grouping = super::parse_grouping(q.group_by.as_deref())?;
             (
-                load_sales(&state.pool, &range, group_by, None).await?.1,
+                load_sales(&state.pool, &range, grouping, None).await?.1,
                 "Sales",
             )
         }

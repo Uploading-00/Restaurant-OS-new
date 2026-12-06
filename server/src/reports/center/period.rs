@@ -1,12 +1,14 @@
 //! Shared period and money helpers: inclusive local dates resolved against
 //! `restaurant_settings.timezone` (D-13) and the totals every report reuses.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use rust_decimal::Decimal;
-use serde_json::{json, Map, Value};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, ApiResult};
+use crate::reports::wire::ReportPeriodTotals;
 
 pub(super) fn f2(d: Decimal) -> String {
     format!("{:.2}", d)
@@ -83,22 +85,24 @@ pub(super) struct PeriodTotals {
     pub(super) cash_expected: Decimal,
     pub(super) orders_count: i64,
     pub(super) invoices_count: i64,
-    pub(super) by_method: Map<String, Value>,
+    /// Sorted by payment-method code, exactly the `ORDER BY pm.code` of the
+    /// aggregate query.
+    pub(super) by_method: BTreeMap<String, String>,
 }
 
 impl PeriodTotals {
-    pub(super) fn to_json(&self) -> Value {
-        json!({
-            "gross_sales": f2(self.gross_sales),
-            "discount_total": f2(self.discount_total),
-            "tax_total": f2(self.tax_total),
-            "net_sales": f2(self.net_sales),
-            "refunds_total": f2(self.refunds_total),
-            "cash_expected": f2(self.cash_expected),
-            "orders_count": self.orders_count,
-            "invoices_count": self.invoices_count,
-            "payments_by_method": self.by_method,
-        })
+    pub(super) fn into_wire(self) -> ReportPeriodTotals {
+        ReportPeriodTotals {
+            gross_sales: f2(self.gross_sales),
+            discount_total: f2(self.discount_total),
+            tax_total: f2(self.tax_total),
+            net_sales: f2(self.net_sales),
+            refunds_total: f2(self.refunds_total),
+            cash_expected: f2(self.cash_expected),
+            orders_count: self.orders_count,
+            invoices_count: self.invoices_count,
+            payments_by_method: self.by_method,
+        }
     }
 }
 
@@ -204,9 +208,9 @@ pub(super) async fn compute_period_totals(
     .await
     .map_err(ApiError::from)?;
 
-    let by_method: Map<String, Value> = methods
+    let by_method: BTreeMap<String, String> = methods
         .into_iter()
-        .map(|m| (m.method, json!(f2(m.total))))
+        .map(|m| (m.method, f2(m.total)))
         .collect();
 
     Ok(PeriodTotals {

@@ -1,10 +1,10 @@
 //! Sales report: revenue grouped by day or month, plus its export table.
 
 use rust_decimal::Decimal;
-use serde_json::{json, Value};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, ApiResult};
+use crate::reports::wire::{ReportGrouping, SalesChannelRow, SalesReport, SalesReportRow};
 
 use super::period::{compute_period_totals, currency, f2, Range};
 use super::Table;
@@ -22,9 +22,9 @@ struct SalesRow {
 pub(super) async fn load_sales(
     pool: &PgPool,
     range: &Range,
-    group_by: &str,
+    grouping: ReportGrouping,
     source: Option<&str>,
-) -> ApiResult<(Value, Table)> {
+) -> ApiResult<(SalesReport, Table)> {
     let currency = currency(pool).await?;
     let mut conn = pool.acquire().await.map_err(ApiError::from)?;
     let totals = compute_period_totals(&mut conn, range, source).await?;
@@ -46,7 +46,7 @@ pub(super) async fn load_sales(
     .await
     .map_err(ApiError::from)?;
 
-    let by_month = group_by == "month";
+    let by_month = grouping == ReportGrouping::Month;
     let format = if by_month { "YYYY-MM" } else { "YYYY-MM-DD" };
     let timezone: String = sqlx::query_scalar("SELECT timezone FROM restaurant_settings LIMIT 1")
         .fetch_optional(&mut *conn)
@@ -85,28 +85,34 @@ pub(super) async fn load_sales(
     .await
     .map_err(ApiError::from)?;
 
-    let payload = json!({
-        "report": "sales",
-        "currency": currency,
-        "from": range.from.to_string(),
-        "to": range.to.to_string(),
-        "group_by": if by_month { "month" } else { "day" },
-        "source": source,
-        "totals": totals.to_json(),
-        "by_channel": by_channel.iter().map(|(src, total, orders)| json!({
-            "channel": src,
-            "total": f2(*total),
-            "orders_count": orders,
-        })).collect::<Vec<_>>(),
-        "rows": rows.iter().map(|r| json!({
-            "period": r.period,
-            "gross_sales": f2(r.gross),
-            "discount_total": f2(r.discount),
-            "tax_total": f2(r.tax),
-            "net_sales": f2(r.net),
-            "orders_count": r.orders,
-        })).collect::<Vec<_>>(),
-    });
+    let payload = SalesReport {
+        report: "sales".to_string(),
+        currency,
+        from: range.from.to_string(),
+        to: range.to.to_string(),
+        group_by: grouping,
+        source: source.map(str::to_string),
+        totals: totals.into_wire(),
+        by_channel: by_channel
+            .iter()
+            .map(|(src, total, orders)| SalesChannelRow {
+                channel: src.clone(),
+                total: f2(*total),
+                orders_count: *orders,
+            })
+            .collect(),
+        rows: rows
+            .iter()
+            .map(|r| SalesReportRow {
+                period: r.period.clone(),
+                gross_sales: f2(r.gross),
+                discount_total: f2(r.discount),
+                tax_total: f2(r.tax),
+                net_sales: f2(r.net),
+                orders_count: r.orders,
+            })
+            .collect(),
+    };
 
     let table = Table {
         columns: vec!["Period", "Orders", "Gross", "Discounts", "Tax", "Net"],

@@ -4,6 +4,28 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة reports من Rust (`ReportsOverview` · `ReportPayload`)
+
+- **`server/src/reports/wire.rs` جديد:** كل ما ترسله مسارات التقارير كبنى مع `ts_rs::TS`،
+  تُصدَّر إلى `packages/types/src/generated/`: تغذية لوحة التحليلات كاملة (`ReportsOverview` مع
+  `ReportsKpis` · `ReportsMonthlyPoint` · `ReportsCompletion` · `ReportsTopItem` · `ReportsCategory`)
+  وتقارير المركز الستة (`SalesReport` · `ProductsReport` · `HoursReport` · `InventoryReport` ·
+  `PurchasesReport` · `FinancialReport`) مع صفوفها وإجمالياتها و`ReportPeriodTotals`،
+  و`ReportGrouping` (`day`/`month`).
+- **وسم `report` صار حرفياً في TS:** `#[ts(type = "\"sales\"")]` (وهكذا للبقية) فتبقى
+  `ReportPayload` اتحاداً مميَّزاً كما كانت يدوياً، بدل `report: string` الذي كان سيكسر التضييق.
+- **`reports/sales.rs` و`center/*` تبني البنى بدل `json!`:** الإجماليات من
+  `PeriodTotals::into_wire`، و`payments_by_method` صار `BTreeMap<String, String>` (مرتّبة كما كان
+  `ORDER BY pm.code`)؛ `group_by` يُحلَّل مرة واحدة في `parse_grouping` المشتركة بين تقرير المبيعات
+  وتصديره. لا تغيير على JSON: كل المبالغ ما زالت `f2`، ولقطات المخزون ما زالت `to_string`.
+  `unit` في تقرير المخزون صار `InventoryUnit` (العمود محمي بـCHECK) مع `as_str()` لجداول التصدير.
+- **تصحيحان للعقد اليدوي:** `SalesReport` صار يحمل `source` و`by_channel` اللذين كان الخادم يرسلهما
+  دائماً ولم يكونا في الواجهة.
+- **`packages/types/src/index.ts`:** حُذفت سبع واجهات يدوية وأُعيد تصدير المُولّد (الآن 75 توليداً)؛
+  بقي `ReportKey` و`ReportPayload` يدويين لأن ts-rs لا يمثّل الاتحادات.
+- **التحقق:** توليد 75/75 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 112 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة inventory/purchasing من Rust
 
 - **`server/src/catalog/inventory/wire.rs` جديد:** بنى المخزون كما ترسلها المسارات فعلاً مع

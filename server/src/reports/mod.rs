@@ -13,3 +13,4 @@
 pub mod center;
 pub mod financial;
 pub mod sales;
+pub mod wire;

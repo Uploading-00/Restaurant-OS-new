@@ -10,13 +10,17 @@ use axum::extract::State;
 use axum::routing::get;
 use axum::Router;
 use rust_decimal::Decimal;
-use serde_json::json;
 use sqlx::Row;
 
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
+
+use super::wire::{
+    ReportsCategory, ReportsCompletion, ReportsKpis, ReportsMonthlyPoint, ReportsOverview,
+    ReportsTopItem,
+};
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/reports/overview", get(overview))
@@ -176,39 +180,53 @@ async fn overview(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "currency": currency,
-            "kpis": {
-                "revenue_month": revenue_month.to_string(),
-                "revenue_prev_month": revenue_prev.to_string(),
-                "revenue_trend_pct": trend_pct(revenue_month, revenue_prev),
-                "orders_month": orders_month,
-                "orders_prev_month": orders_prev,
-                "orders_trend_pct": if orders_prev > 0 {
-                    Some(((orders_month - orders_prev) as f64 / orders_prev as f64 * 1000.0).round() / 10.0)
-                } else { None },
-                "products": products_count,
-                "team": team_count,
+        ReportsOverview {
+            currency,
+            kpis: ReportsKpis {
+                revenue_month: revenue_month.to_string(),
+                revenue_prev_month: revenue_prev.to_string(),
+                revenue_trend_pct: trend_pct(revenue_month, revenue_prev),
+                orders_month,
+                orders_prev_month: orders_prev,
+                orders_trend_pct: if orders_prev > 0 {
+                    Some(
+                        ((orders_month - orders_prev) as f64 / orders_prev as f64 * 1000.0).round()
+                            / 10.0,
+                    )
+                } else {
+                    None
+                },
+                products: products_count,
+                team: team_count,
             },
-            "monthly": monthly.iter().map(|m| json!({
-                "month": m.month,
-                "revenue": m.revenue.to_string(),
-                "orders": m.orders,
-            })).collect::<Vec<_>>(),
-            "completion": {
-                "completed": completed,
-                "total": attempted,
-                "percent": completion_pct,
+            monthly: monthly
+                .iter()
+                .map(|m| ReportsMonthlyPoint {
+                    month: m.month.clone(),
+                    revenue: m.revenue.to_string(),
+                    orders: m.orders,
+                })
+                .collect(),
+            completion: ReportsCompletion {
+                completed,
+                total: attempted,
+                percent: completion_pct,
             },
-            "top_items": top_items.iter().map(|t| json!({
-                "name": t.name,
-                "quantity": t.quantity,
-                "revenue": t.revenue.to_string(),
-            })).collect::<Vec<_>>(),
-            "by_category": by_category.iter().map(|c| json!({
-                "name": c.name,
-                "revenue": c.revenue.to_string(),
-            })).collect::<Vec<_>>(),
-        }),
+            top_items: top_items
+                .iter()
+                .map(|t| ReportsTopItem {
+                    name: t.name.clone(),
+                    quantity: t.quantity,
+                    revenue: t.revenue.to_string(),
+                })
+                .collect(),
+            by_category: by_category
+                .iter()
+                .map(|c| ReportsCategory {
+                    name: c.name.clone(),
+                    revenue: c.revenue.to_string(),
+                })
+                .collect(),
+        },
     ))
 }

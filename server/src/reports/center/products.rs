@@ -1,10 +1,10 @@
 //! Products report: units and revenue per product, plus its export table.
 
 use rust_decimal::Decimal;
-use serde_json::{json, Value};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, ApiResult};
+use crate::reports::wire::{ProductReportRow, ProductsReport, ProductsReportTotals};
 
 use super::period::{currency, f2, Range};
 use super::Table;
@@ -21,7 +21,7 @@ pub(super) async fn load_products(
     pool: &PgPool,
     range: &Range,
     limit: i64,
-) -> ApiResult<(Value, Table)> {
+) -> ApiResult<(ProductsReport, Table)> {
     let currency = currency(pool).await?;
     let limit = limit.clamp(1, 500);
     let rows: Vec<ProductRow> = sqlx::query_as(
@@ -54,23 +54,26 @@ pub(super) async fn load_products(
     let quantity: i64 = rows.iter().map(|r| r.quantity).sum();
     let revenue: Decimal = rows.iter().map(|r| r.revenue).sum();
 
-    let payload = json!({
-        "report": "products",
-        "currency": currency,
-        "from": range.from.to_string(),
-        "to": range.to.to_string(),
-        "totals": {
-            "products": rows.len(),
-            "quantity": quantity,
-            "revenue": f2(revenue),
+    let payload = ProductsReport {
+        report: "products".to_string(),
+        currency,
+        from: range.from.to_string(),
+        to: range.to.to_string(),
+        totals: ProductsReportTotals {
+            products: rows.len(),
+            quantity,
+            revenue: f2(revenue),
         },
-        "rows": rows.iter().map(|r| json!({
-            "name": r.name,
-            "quantity": r.quantity,
-            "revenue": f2(r.revenue),
-            "orders_count": r.orders,
-        })).collect::<Vec<_>>(),
-    });
+        rows: rows
+            .iter()
+            .map(|r| ProductReportRow {
+                name: r.name.clone(),
+                quantity: r.quantity,
+                revenue: f2(r.revenue),
+                orders_count: r.orders,
+            })
+            .collect(),
+    };
 
     let table = Table {
         columns: vec!["Product", "Quantity", "Revenue", "Orders"],

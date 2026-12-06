@@ -1,10 +1,10 @@
 //! Hours report: revenue distribution across the hours of the day.
 
 use rust_decimal::Decimal;
-use serde_json::{json, Value};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, ApiResult};
+use crate::reports::wire::{HoursReport, HoursReportRow};
 
 use super::period::{currency, f2, Range};
 use super::Table;
@@ -16,7 +16,7 @@ struct HourRow {
     orders: i64,
 }
 
-pub(super) async fn load_hours(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_hours(pool: &PgPool, range: &Range) -> ApiResult<(HoursReport, Table)> {
     let currency = currency(pool).await?;
     let timezone: String = sqlx::query_scalar("SELECT timezone FROM restaurant_settings LIMIT 1")
         .fetch_optional(pool)
@@ -44,18 +44,21 @@ pub(super) async fn load_hours(pool: &PgPool, range: &Range) -> ApiResult<(Value
     .await
     .map_err(ApiError::from)?;
 
-    let payload = json!({
-        "report": "hours",
-        "currency": currency,
-        "from": range.from.to_string(),
-        "to": range.to.to_string(),
-        "rows": rows.iter().map(|r| json!({
-            "hour": r.hour,
-            "label": format!("{:02}:00", r.hour),
-            "gross_sales": f2(r.gross),
-            "orders_count": r.orders,
-        })).collect::<Vec<_>>(),
-    });
+    let payload = HoursReport {
+        report: "hours".to_string(),
+        currency,
+        from: range.from.to_string(),
+        to: range.to.to_string(),
+        rows: rows
+            .iter()
+            .map(|r| HoursReportRow {
+                hour: r.hour,
+                label: format!("{:02}:00", r.hour),
+                gross_sales: f2(r.gross),
+                orders_count: r.orders,
+            })
+            .collect(),
+    };
 
     let table = Table {
         columns: vec!["Hour", "Orders", "Gross"],

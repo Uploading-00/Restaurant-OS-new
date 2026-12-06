@@ -19,8 +19,18 @@ use serde::Deserialize;
 
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
+use crate::reports::wire::ReportGrouping;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
+
+/// `group_by` is `day` unless the caller asks for months.
+pub(super) fn parse_grouping(value: Option<&str>) -> ApiResult<ReportGrouping> {
+    match value.unwrap_or("day") {
+        "day" => Ok(ReportGrouping::Day),
+        "month" => Ok(ReportGrouping::Month),
+        _ => Err(ApiError::Validation("group_by must be day or month".into())),
+    }
+}
 
 /// A flat table used by both export formats.
 pub(super) struct Table {
@@ -50,12 +60,9 @@ async fn sales(
 ) -> ApiResult<axum::response::Response> {
     auth.require("reports.view")?;
     let range = resolve_range(&state.pool, q.from.as_deref(), q.to.as_deref()).await?;
-    let group_by = q.group_by.as_deref().unwrap_or("day");
-    if group_by != "day" && group_by != "month" {
-        return Err(ApiError::Validation("group_by must be day or month".into()));
-    }
+    let grouping = parse_grouping(q.group_by.as_deref())?;
     let source = crate::orders::service::validated_source(q.source.as_deref())?;
-    let (payload, _) = load_sales(&state.pool, &range, group_by, source.as_deref()).await?;
+    let (payload, _) = load_sales(&state.pool, &range, grouping, source.as_deref()).await?;
     Ok(ok(&request_id.to_string(), payload))
 }
 

@@ -1,10 +1,10 @@
 //! Purchases report: received supplier deliveries per period.
 
 use rust_decimal::Decimal;
-use serde_json::{json, Value};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, ApiResult};
+use crate::reports::wire::{PurchaseReportRow, PurchasesReport, PurchasesReportTotals};
 
 use super::period::{currency, f2, Range};
 use super::Table;
@@ -16,7 +16,10 @@ struct SupplierRow {
     total: Decimal,
 }
 
-pub(super) async fn load_purchases(pool: &PgPool, range: &Range) -> ApiResult<(Value, Table)> {
+pub(super) async fn load_purchases(
+    pool: &PgPool,
+    range: &Range,
+) -> ApiResult<(PurchasesReport, Table)> {
     let currency = currency(pool).await?;
     let rows: Vec<SupplierRow> = sqlx::query_as(
         r#"
@@ -40,22 +43,25 @@ pub(super) async fn load_purchases(pool: &PgPool, range: &Range) -> ApiResult<(V
     let grand_total: Decimal = rows.iter().map(|r| r.total).sum();
     let orders_count: i64 = rows.iter().map(|r| r.orders_count).sum();
 
-    let payload = json!({
-        "report": "purchases",
-        "currency": currency,
-        "from": range.from.to_string(),
-        "to": range.to.to_string(),
-        "totals": {
-            "suppliers": rows.len(),
-            "orders_count": orders_count,
-            "total": f2(grand_total),
+    let payload = PurchasesReport {
+        report: "purchases".to_string(),
+        currency,
+        from: range.from.to_string(),
+        to: range.to.to_string(),
+        totals: PurchasesReportTotals {
+            suppliers: rows.len(),
+            orders_count,
+            total: f2(grand_total),
         },
-        "rows": rows.iter().map(|r| json!({
-            "supplier": r.supplier,
-            "orders_count": r.orders_count,
-            "total": f2(r.total),
-        })).collect::<Vec<_>>(),
-    });
+        rows: rows
+            .iter()
+            .map(|r| PurchaseReportRow {
+                supplier: r.supplier.clone(),
+                orders_count: r.orders_count,
+                total: f2(r.total),
+            })
+            .collect(),
+    };
 
     let table = Table {
         columns: vec!["Supplier", "Purchase orders", "Total"],

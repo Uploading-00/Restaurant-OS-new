@@ -29,6 +29,20 @@ pub enum InventoryUnit {
     Pcs,
 }
 
+impl InventoryUnit {
+    /// The stored/wire spelling (`"g"`, `"kg"`, …) for plain-text output
+    /// such as CSV exports.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            InventoryUnit::G => "g",
+            InventoryUnit::Kg => "kg",
+            InventoryUnit::Ml => "ml",
+            InventoryUnit::L => "l",
+            InventoryUnit::Pcs => "pcs",
+        }
+    }
+}
+
 /// Which way stock moved. Mirrors the `stock_movements.direction` CHECK; the
 /// stored `quantity` is already signed (`in` > 0, `out` < 0, `adjust` = delta).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, TS)]

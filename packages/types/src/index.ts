@@ -14,6 +14,12 @@
 import type { ApiSuccess } from './generated/ApiSuccess';
 import type { ApiFailure } from './generated/ApiFailure';
 import type { OrderStatus } from './generated/OrderStatus';
+import type { SalesReport } from './generated/SalesReport';
+import type { ProductsReport } from './generated/ProductsReport';
+import type { HoursReport } from './generated/HoursReport';
+import type { InventoryReport } from './generated/InventoryReport';
+import type { PurchasesReport } from './generated/PurchasesReport';
+import type { FinancialReport } from './generated/FinancialReport';
 
 export type { ApiMeta } from './generated/ApiMeta';
 export type { RoleRef } from './generated/RoleRef';
@@ -64,6 +70,28 @@ export type { Supplier } from './generated/Supplier';
 export type { PurchaseOrder } from './generated/PurchaseOrder';
 export type { PurchaseOrderLine } from './generated/PurchaseOrderLine';
 export type { PurchaseOrderDetail } from './generated/PurchaseOrderDetail';
+export type { ReportsKpis } from './generated/ReportsKpis';
+export type { ReportsMonthlyPoint } from './generated/ReportsMonthlyPoint';
+export type { ReportsCompletion } from './generated/ReportsCompletion';
+export type { ReportsTopItem } from './generated/ReportsTopItem';
+export type { ReportsCategory } from './generated/ReportsCategory';
+export type { ReportsOverview } from './generated/ReportsOverview';
+export type { ReportGrouping } from './generated/ReportGrouping';
+export type { ReportPeriodTotals } from './generated/ReportPeriodTotals';
+export type { SalesChannelRow } from './generated/SalesChannelRow';
+export type { SalesReportRow } from './generated/SalesReportRow';
+export type { SalesReport } from './generated/SalesReport';
+export type { ProductReportRow } from './generated/ProductReportRow';
+export type { ProductsReportTotals } from './generated/ProductsReportTotals';
+export type { ProductsReport } from './generated/ProductsReport';
+export type { HoursReportRow } from './generated/HoursReportRow';
+export type { HoursReport } from './generated/HoursReport';
+export type { InventoryReportRow } from './generated/InventoryReportRow';
+export type { InventoryReport } from './generated/InventoryReport';
+export type { PurchaseReportRow } from './generated/PurchaseReportRow';
+export type { PurchasesReportTotals } from './generated/PurchasesReportTotals';
+export type { PurchasesReport } from './generated/PurchasesReport';
+export type { FinancialReport } from './generated/FinancialReport';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -184,23 +212,8 @@ export interface Health {
 // Reports (analytics dashboard feed — GET /reports/overview)
 // ---------------------------------------------------------------------------
 
-export interface ReportsOverview {
-  currency: string;
-  kpis: {
-    revenue_month: string;
-    revenue_prev_month: string;
-    revenue_trend_pct: number | null;
-    orders_month: number;
-    orders_prev_month: number;
-    orders_trend_pct: number | null;
-    products: number;
-    team: number;
-  };
-  monthly: { month: string; revenue: string; orders: number }[];
-  completion: { completed: number; total: number; percent: number | null };
-  top_items: { name: string; quantity: number; revenue: string }[];
-  by_category: { name: string; revenue: string }[];
-}
+// `ReportsOverview` and its nested shapes are generated; see the re-exports
+// at the top of this file.
 
 // ---------------------------------------------------------------------------
 // Phase 4 — Kitchen Display System
@@ -300,6 +313,11 @@ export interface ZReport extends FinWindowReport {
 // Phase 8 — Reports center & export
 // ---------------------------------------------------------------------------
 
+// Every report shape (the overview, the six period payloads, their rows and
+// totals) is generated from the Rust structs that serialize them; see the
+// re-exports above. Only the route union and the payload union stay manual:
+// ts-rs has no union types.
+
 export type ReportKey =
   | 'sales'
   | 'products'
@@ -307,86 +325,6 @@ export type ReportKey =
   | 'inventory'
   | 'purchases'
   | 'financial';
-
-export interface PeriodReportTotals {
-  gross_sales: string;
-  discount_total: string;
-  tax_total: string;
-  net_sales: string;
-  refunds_total: string;
-  cash_expected: string;
-  orders_count: number;
-  invoices_count: number;
-  payments_by_method: Record<string, string>;
-}
-
-export interface SalesReport {
-  report: 'sales';
-  currency: string;
-  from: string;
-  to: string;
-  group_by: 'day' | 'month';
-  totals: PeriodReportTotals;
-  rows: {
-    period: string;
-    gross_sales: string;
-    discount_total: string;
-    tax_total: string;
-    net_sales: string;
-    orders_count: number;
-  }[];
-}
-
-export interface ProductsReport {
-  report: 'products';
-  currency: string;
-  from: string;
-  to: string;
-  totals: { products: number; quantity: number; revenue: string };
-  rows: { name: string; quantity: number; revenue: string; orders_count: number }[];
-}
-
-export interface HoursReport {
-  report: 'hours';
-  currency: string;
-  from: string;
-  to: string;
-  rows: { hour: number; label: string; gross_sales: string; orders_count: number }[];
-}
-
-export interface InventoryReport {
-  report: 'inventory';
-  currency: string;
-  items_count: number;
-  low_count: number;
-  stock_value: string;
-  rows: {
-    sku: string;
-    name: string;
-    unit: string;
-    current_qty: string;
-    reorder_level: string;
-    cost_per_unit: string;
-    stock_value: string;
-    low: boolean;
-  }[];
-}
-
-export interface PurchasesReport {
-  report: 'purchases';
-  currency: string;
-  from: string;
-  to: string;
-  totals: { suppliers: number; orders_count: number; total: string };
-  rows: { supplier: string; orders_count: number; total: string }[];
-}
-
-export interface FinancialReport extends PeriodReportTotals {
-  report: 'financial';
-  currency: string;
-  from: string;
-  to: string;
-}
 
 export type ReportPayload =
   | SalesReport
