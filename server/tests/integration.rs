@@ -112,6 +112,8 @@ fn test_config(db_name: &str) -> Config {
         refresh_rate_max: 30,
         setup_rate_max: 5,
         device_register_rate_max: 10,
+        // The fixture has nothing to warn about.
+        warnings: Vec::new(),
     }
 }
 
@@ -1738,8 +1740,8 @@ async fn backup_lifecycle() {
     assert_eq!(b["data"]["sha256"].as_str().unwrap().len(), 64);
 
     // Registered in the list.
-    let (_, list) = srv.get("/system/backups", Some(&owner)).await;
-    assert_eq!(list["data"]["total"], 1);
+    let (status, list) = srv.get("/system/backups", Some(&owner)).await;
+    assert_eq!(list["data"]["total"], 1, "backup list ({status}): {list}");
     assert_eq!(list["data"]["items"][0]["filename"], filename);
     assert_eq!(list["data"]["items"][0]["status"], "completed");
 

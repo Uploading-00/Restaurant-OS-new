@@ -35,6 +35,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .compact()
         .init();
 
+    // Config-time notices were collected before the subscriber existed —
+    // logging them any earlier meant they never reached the console.
+    for warning in &config.warnings {
+        tracing::warn!("{warning}");
+    }
+
     tracing::info!(
         "Restaurant OS server v{} starting ({:?} mode)",
         ros_server::VERSION,

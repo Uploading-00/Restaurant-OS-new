@@ -6,7 +6,15 @@ use crate::config::Config;
 use crate::error::{ApiError, ApiResult};
 
 fn safe_filename(base: &str) -> String {
-    format!("{}-{}", base, chrono::Utc::now().format("%Y%m%d-%H%M%S"))
+    // Milliseconds keep two dumps in the same second from sharing one path
+    // (the scheduler tick and a manual click used to collide).
+    let now = chrono::Utc::now();
+    format!(
+        "{}-{}-{:03}",
+        base,
+        now.format("%Y%m%d-%H%M%S"),
+        now.timestamp_subsec_millis()
+    )
 }
 
 // ---------------------------------------------------------------------------

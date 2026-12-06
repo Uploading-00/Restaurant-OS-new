@@ -5,7 +5,7 @@ use super::env::tls_pair;
 use super::environment::Environment;
 use super::report;
 use super::validation::{
-    parse_origins, resolve_admin_password, validate_origins, validate_transport,
+    parse_origins, resolve_admin_password, validate_origins, validate_secrets, validate_transport,
 };
 
 #[test]
@@ -115,4 +115,52 @@ fn environment_parsing_is_explicit() {
         Environment::Development
     );
     assert!(Environment::parse(Some("staging")).is_err());
+}
+
+#[test]
+fn production_refuses_published_placeholders_even_when_set_explicitly() {
+    let prod = Environment::Production;
+    // The whole point: a copy-pasted placeholder is still the published
+    // value everyone can read, so explicit setting changes nothing.
+    let problems = validate_secrets(prod, false, "dev-only-secret-change-me", "ChangeMe.2024");
+    assert_eq!(problems.len(), 2);
+    assert!(problems.iter().any(|p| p.contains("ROS_JWT_SECRET")));
+    assert!(problems.iter().any(|p| p.contains("ROS_ADMIN_PASSWORD")));
+
+    // A real secret and password pass.
+    assert!(validate_secrets(
+        prod,
+        false,
+        "a'.repeat(32).len-is-fine-secret!!",
+        "MyPrivate.2026"
+    )
+    .is_empty());
+    // Development keeps its freedoms.
+    assert!(validate_secrets(
+        Environment::Development,
+        false,
+        "dev-only-secret-change-me",
+        "ChangeMe.2024"
+    )
+    .is_empty());
+}
+
+#[test]
+fn bootstrap_password_minimum_applies_in_production_and_skips_the_wizard() {
+    let prod = Environment::Production;
+    // Too short, not a published value: still refused with the documented rule.
+    let problems = validate_secrets(prod, false, "x".repeat(32).as_str(), "short");
+    assert_eq!(problems.len(), 1);
+    assert!(problems[0].contains("ROS_ADMIN_PASSWORD"));
+
+    // Wizard mode: no bootstrap password exists, so the password rules are
+    // skipped — but the published JWT secret is still refused (the wizard
+    // never excuses a secret the whole internet can read).
+    assert_eq!(
+        validate_secrets(prod, true, "dev-only-secret-change-me", "").len(),
+        1
+    );
+    assert!(validate_secrets(prod, true, "z".repeat(32).as_str(), "").is_empty());
+    // Exactly at the minimum is accepted.
+    assert!(validate_secrets(prod, false, "y".repeat(32).as_str(), "0123456789").is_empty());
 }

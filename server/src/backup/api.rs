@@ -93,13 +93,17 @@ async fn list_backups(
         r#"
         SELECT b.id, b.filename, b.size_bytes, b.sha256, b.kind, b.status, b.error,
                b.duration_ms, u.username AS created_by_name, b.created_at,
-               (SELECT json_agg(json_build_object(
+               -- json_agg over zero copies is SQL NULL; a bare NULL breaks the
+               -- `#[sqlx(json)] Option` decode ("unexpected null"). Coalescing
+               -- to the JSON literal `null` keeps the wire shape identical
+               -- (the field still serializes as null) while decoding cleanly.
+               COALESCE((SELECT json_agg(json_build_object(
                            'destination_id', c.destination_id,
                            'label', d.label,
                            'status', c.status,
                            'error', c.error))
                 FROM backup_copies c JOIN backup_destinations d ON d.id = c.destination_id
-                WHERE c.backup_id = b.id) AS copies
+                WHERE c.backup_id = b.id), 'null'::json) AS copies
         FROM backups b LEFT JOIN users u ON u.id = b.created_by
         ORDER BY b.created_at DESC LIMIT $1 OFFSET $2
         "#,

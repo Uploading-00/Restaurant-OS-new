@@ -113,3 +113,53 @@ pub(super) fn resolve_admin_password(
         ),
     }
 }
+
+/// Development placeholders published in a public repository. "Guessing the
+/// secret" is not an assumption here — every reader of the repo knows them,
+/// so production refuses them even when an operator copies them into `.env`
+/// explicitly (fail-closed, ROS-SEC-001).
+const PUBLISHED_JWT_SECRET: &str = "dev-only-secret-change-me";
+const PUBLISHED_ADMIN_PASSWORD: &str = "ChangeMe.2024";
+
+/// Minimum bootstrap-password length: the rule the installation wizard
+/// already enforces and `server/.env.example` documents.
+pub(super) const MIN_ADMIN_PASSWORD_LEN: usize = 10;
+
+/// Production may not run on published placeholders or a too-short bootstrap
+/// password. Every problem is reported so the operator fixes the file once.
+pub(super) fn validate_secrets(
+    environment: Environment,
+    setup_wizard: bool,
+    jwt_secret: &str,
+    admin_password: &str,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !environment.is_production() {
+        return problems;
+    }
+    if jwt_secret.trim() == PUBLISHED_JWT_SECRET {
+        problems.push(
+            "ROS_JWT_SECRET لا يجوز أن يبقى على القيمة المنشورة في production — \
+             استخدم 32 بايتاً عشوائياً على الأقل"
+                .to_string(),
+        );
+    }
+    // The wizard owns the first owner account; there is no bootstrap password
+    // to judge (the wizard enforces this minimum itself at /setup).
+    if !setup_wizard {
+        if admin_password.trim() == PUBLISHED_ADMIN_PASSWORD {
+            problems.push(
+                "ROS_ADMIN_PASSWORD لا يجوز أن يبقى على القيمة المنشورة في production — \
+                 استخدم كلمة مرور خاصة، أو فعّل معالج التثبيت (ROS_SETUP_WIZARD=true)"
+                    .to_string(),
+            );
+        }
+        if !admin_password.is_empty() && admin_password.chars().count() < MIN_ADMIN_PASSWORD_LEN {
+            problems.push(format!(
+                "ROS_ADMIN_PASSWORD يجب ألا يقل عن {MIN_ADMIN_PASSWORD_LEN} أحرف \
+                 (الحد الموثق في server/.env.example والمفروض في المعالج)"
+            ));
+        }
+    }
+    problems
+}

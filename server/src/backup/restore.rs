@@ -22,6 +22,19 @@ fn with_database_url(database_url: &str, database: &str) -> ApiResult<String> {
     Ok(url.to_string())
 }
 
+/// The same URL with the password stripped: the credential travels to `psql`
+/// via `PGPASSWORD`, never as part of a command-line argument (argv is
+/// readable to every process on the machine).
+fn passwordless_url(database_url: &str, database: &str) -> ApiResult<String> {
+    let mut url = url::Url::parse(database_url)
+        .map_err(|e| ApiError::Internal(format!("database url: {e}")))?;
+    url.set_path(&format!("/{database}"));
+    url.set_password(None).map_err(|_| {
+        ApiError::Internal("cannot strip the password from a cannot-be-a-base URL".into())
+    })?;
+    Ok(url.to_string())
+}
+
 /// Raw body of `POST /system/backups/{id}/verify-restore`.
 #[derive(Deserialize)]
 pub(super) struct DrillBody {
@@ -90,7 +103,9 @@ pub(super) async fn verify_restore(
             ))
         })?;
 
-    // Restore with psql, exactly as an operator would.
+    // Restore with psql, exactly as an operator would — but the connection
+    // string on argv carries no password; PGPASSWORD delivers it.
+    let scratch_arg = passwordless_url(&state.config.database_url, &scratch)?;
     let mut cmd = tokio::process::Command::new(&state.config.psql_path);
     cmd.arg("--no-psqlrc")
         .arg("--quiet")
@@ -98,7 +113,7 @@ pub(super) async fn verify_restore(
         .arg("ON_ERROR_STOP=1")
         .arg("-f")
         .arg(&dump_path)
-        .arg(&scratch_url)
+        .arg(&scratch_arg)
         .env(
             "PGPASSWORD",
             url::Url::parse(&state.config.database_url)

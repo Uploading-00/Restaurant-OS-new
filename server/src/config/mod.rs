@@ -82,6 +82,10 @@ pub struct Config {
     pub refresh_rate_max: usize,
     pub setup_rate_max: usize,
     pub device_register_rate_max: usize,
+    /// Non-fatal notices collected while parsing (e.g. "falling back to the
+    /// insecure development secret"). Emitted by `main` AFTER the logging
+    /// subscriber is initialised — warnings logged earlier were lost.
+    pub warnings: Vec<String>,
 }
 
 /// One message, every problem: the operator sees the whole list at once.
@@ -119,14 +123,26 @@ impl Config {
         };
 
         let http = HttpSection::load(environment, &mut problems);
-        let auth = AuthSection::load(&mut problems);
+        let mut warnings: Vec<String> = Vec::new();
+        let auth = AuthSection::load(&mut problems, &mut warnings);
         let runtime = RuntimeSection::load();
+
+        // Published placeholders and a too-short bootstrap password are
+        // refused in production even when set explicitly — knowing the
+        // secret is not an assumption when the repo is public.
+        problems.extend(validation::validate_secrets(
+            environment,
+            auth.setup_wizard,
+            &auth.jwt_secret,
+            &auth.admin_password,
+        ));
 
         if !problems.is_empty() {
             return Err(report(&problems));
         }
 
         Ok(Config {
+            warnings,
             database_url: runtime.database_url,
             bind_addr: http.bind_addr,
             public_url: http.public_url,

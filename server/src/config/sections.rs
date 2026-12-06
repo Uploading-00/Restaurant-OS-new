@@ -91,7 +91,10 @@ pub(super) struct AuthSection {
 }
 
 impl AuthSection {
-    pub(super) fn load(errors: &mut Vec<String>) -> Self {
+    /// `warnings` collects non-fatal notices for the caller to emit AFTER the
+    /// logging subscriber exists — warnings logged before `tracing` is
+    /// initialised (config loads first for the log level) used to vanish.
+    pub(super) fn load(errors: &mut Vec<String>, warnings: &mut Vec<String>) -> Self {
         // Development convenience is explicit, not silent: release builds
         // refuse the known default secret (F-34).
         let allow_insecure_defaults = env::var("ROS_ALLOW_INSECURE_DEFAULTS")
@@ -101,7 +104,10 @@ impl AuthSection {
         let jwt_secret = match env::var("ROS_JWT_SECRET") {
             Ok(secret) => secret,
             Err(_) if allow_insecure_defaults => {
-                tracing::warn!("ROS_JWT_SECRET is not set — using the insecure development secret. Never deploy this.");
+                warnings.push(
+                    "ROS_JWT_SECRET غير مضبوط — يُستخدم سرّ التطوير غير الآمن؛ لا تنشر هكذا أبداً"
+                        .to_string(),
+                );
                 "dev-only-secret-change-me".to_string()
             }
             Err(_) => {
@@ -112,7 +118,10 @@ impl AuthSection {
             }
         };
         if !jwt_secret.is_empty() && jwt_secret.len() < 32 {
-            tracing::warn!("ROS_JWT_SECRET is shorter than 32 characters; use at least 32 bytes of entropy in production.");
+            warnings.push(
+                "ROS_JWT_SECRET أقصر من 32 حرفاً — استخدم 32 بايتاً من العشوائية على الأقل"
+                    .to_string(),
+            );
         }
 
         let access_ttl_secs: i64 = env::var("ROS_ACCESS_TTL_SECS")
