@@ -52,7 +52,7 @@ ts-rs = { version = "12", features = ["uuid-impl", "chrono-impl"] }
 
 [dev-dependencies]
 proptest = "1.12.0"
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 
 [profile.release]
 # Product build (C1): one small binary for the All-in-One installer. Fat LTO
