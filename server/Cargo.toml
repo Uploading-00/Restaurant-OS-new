@@ -46,7 +46,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
 # Optional daily-rotated log files (ROS_LOG_DIR) — C1 product logging.
 tracing-appender = "0.2"
 dotenvy = "0.15"
-base64 = "0.22"
+base64 = "0.23"
 url = "2"
 rust_xlsxwriter = "0.105"
 axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-ring"] }
