@@ -17,7 +17,7 @@ path = "src/lib.rs"
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["full"] }
-tower-http = { version = "0.6", features = ["trace", "cors"] }
+tower-http = { version = "0.6", features = ["trace", "cors", "fs"] }
 sqlx = { version = "0.8", default-features = false, features = [
     "runtime-tokio",
     "postgres",
@@ -55,8 +55,13 @@ proptest = "1.12.0"
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 
 [profile.release]
-opt-level = 2
-lto = true
+# Product build (C1): one small binary for the All-in-One installer. Fat LTO
+# + one codegen unit trade build time for runtime size/speed; strip drops
+# the symbol table the installer never needs.
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
 
 # WebSocket integration test client (device/ws first-frame auth coverage).
 [dev-dependencies.tokio-tungstenite]

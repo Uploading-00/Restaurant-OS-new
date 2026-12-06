@@ -1,0 +1,6 @@
+# One pinned toolchain for every contributor and every future installer build
+# (ADR-007/M2): rustup honors this file per-directory, so `cargo` resolves to
+# the same compiler on macOS, Linux, CI and the Windows packaging machine.
+# Bump = update VERSION-tagged release notes and rebuild the Tauri lockfiles.
+[toolchain]
+channel = "1.100.1"
