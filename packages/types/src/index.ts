@@ -92,6 +92,16 @@ export type { PurchaseReportRow } from './generated/PurchaseReportRow';
 export type { PurchasesReportTotals } from './generated/PurchasesReportTotals';
 export type { PurchasesReport } from './generated/PurchasesReport';
 export type { FinancialReport } from './generated/FinancialReport';
+export type { KdsTicketStatus } from './generated/KdsTicketStatus';
+export type { KdsItemStatus } from './generated/KdsItemStatus';
+export type { KdsStation } from './generated/KdsStation';
+export type { KdsTicketItem } from './generated/KdsTicketItem';
+export type { KdsTicket } from './generated/KdsTicket';
+export type { PrintJobKind } from './generated/PrintJobKind';
+export type { PrintJobStatus } from './generated/PrintJobStatus';
+export type { PrintJob } from './generated/PrintJob';
+export type { PrintJobLease } from './generated/PrintJobLease';
+export type { PrintJobClaim } from './generated/PrintJobClaim';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -219,60 +229,8 @@ export interface Health {
 // Phase 4 — Kitchen Display System
 // ---------------------------------------------------------------------------
 
-export interface KdsStation {
-  id: string;
-  name: string;
-  display_order: number;
-  is_active: boolean;
-}
-
-export interface KdsTicketItem {
-  id: string;
-  ticket_id: string;
-  product_name: string;
-  quantity: number;
-  notes: string | null;
-  status: 'pending' | 'cooking' | 'done' | 'void';
-}
-
-export interface KdsTicket {
-  id: string;
-  ticket_number: number;
-  order_id: string;
-  order_number: number;
-  order_type: 'dine_in' | 'takeaway';
-  table_name: string | null;
-  station_id: string;
-  station_name: string;
-  status: 'pending' | 'cooking' | 'ready' | 'void';
-  sent_at: string;
-  ready_at: string | null;
-  items: KdsTicketItem[];
-}
-
-export interface PrintJob {
-  id: string;
-  // The server rejects anything else (printing/mod.rs); keep the union honest.
-  kind: 'receipt' | 'kitchen_ticket' | 'z_report';
-  order_id: string | null;
-  invoice_id: string | null;
-  // Matches migration 0014's print_jobs_status_check exactly: claim/send are
-  // transient lease states a spool row can legitimately carry.
-  status:
-    | 'pending'
-    | 'retrying'
-    | 'claimed'
-    | 'sending'
-    | 'sent'
-    | 'printed'
-    | 'failed'
-    | 'cancelled';
-  attempts: number;
-  error: string | null;
-  printer: string | null;
-  created_at: string;
-  sent_at: string | null;
-}
+// The kitchen board and print spool shapes are generated from the Rust
+// structs that serialize them; see the re-exports above.
 
 // ---------------------------------------------------------------------------
 // Phase 5 — Inventory & purchasing

@@ -12,6 +12,7 @@
 pub mod fire;
 pub mod status;
 pub mod tickets;
+pub mod wire;
 
 pub use fire::fire_items;
 

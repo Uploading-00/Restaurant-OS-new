@@ -7,13 +7,15 @@ use uuid::Uuid;
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 
+use super::wire::PrintJobKind;
+
 /// Lease given to a worker when it claims a job.
 const CLAIM_LEASE_SECS: i64 = 60;
 
 /// A job leased to a worker with its raw ESC/POS payload.
 pub struct ClaimedJob {
     pub id: Uuid,
-    pub kind: String,
+    pub kind: PrintJobKind,
     pub payload: Vec<u8>,
     pub lease_expires_at: chrono::DateTime<chrono::Utc>,
 }
@@ -28,7 +30,14 @@ fn decode_payload(encoded: &str) -> ApiResult<Vec<u8>> {
 /// expired (a crashed worker) becomes claimable again.
 pub async fn claim(pool: &sqlx::PgPool, worker: &str, limit: i64) -> ApiResult<Vec<ClaimedJob>> {
     let mut tx = pool.begin().await.map_err(ApiError::from)?;
-    let rows: Vec<(Uuid, String, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+    #[derive(sqlx::FromRow)]
+    struct ClaimRow {
+        id: Uuid,
+        kind: PrintJobKind,
+        payload: String,
+        lease_expires_at: chrono::DateTime<chrono::Utc>,
+    }
+    let rows: Vec<ClaimRow> = sqlx::query_as(
         r#"
         WITH candidate AS (
             SELECT id FROM print_jobs
@@ -55,12 +64,12 @@ pub async fn claim(pool: &sqlx::PgPool, worker: &str, limit: i64) -> ApiResult<V
     tx.commit().await.map_err(ApiError::from)?;
 
     let mut jobs = Vec::with_capacity(rows.len());
-    for (id, kind, payload, lease_expires_at) in rows {
+    for row in rows {
         jobs.push(ClaimedJob {
-            id,
-            kind,
-            payload: decode_payload(&payload)?,
-            lease_expires_at,
+            id: row.id,
+            kind: row.kind,
+            payload: decode_payload(&row.payload)?,
+            lease_expires_at: row.lease_expires_at,
         });
     }
     Ok(jobs)

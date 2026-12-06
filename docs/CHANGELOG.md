@@ -4,6 +4,26 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة kds/printing من Rust
+
+- **`server/src/kds/wire.rs` جديد:** `KdsStation` · `KdsTicketItem` و`KdsTicket` (الرأس + بنوده)
+  مع `ts_rs::TS`، تُصدَّر إلى `packages/types/src/generated/`. `tickets.rs` يجمع البنود داخل
+  الرؤوس مباشرة بدل تحويل كل تذكرة إلى `serde_json::Value` وإدراج `items` يدوياً.
+- **`server/src/printing/wire.rs` جديد:** `PrintJob` (سبول الـ17 حقلاً) · `PrintJobLease`
+  (الحمولة base64 ومدى الحجز) · `PrintJobClaim` (رد `POST /print/jobs/claim`).
+- **أربعة enums حقيقية بدل نصوص:** `KdsTicketStatus` · `KdsItemStatus` · `PrintJobKind` ·
+  `PrintJobStatus` — `sqlx::Type` مع `type_name = "TEXT"` لأن أعمدة المخطط محمية بـCHECK
+  (و`print_jobs_status_check` في 0014 هو بالضبط المجموعة الثمانية)، مع اختبارين يحرسان نوع الأعمدة.
+  `KdsTicket.order_type` صار `OrderType` المُولَّد مسبقاً بدل نص.
+- **`ClaimedJob.kind` صار `PrintJobKind`** في `printing/spool.rs` (يُفكَّك من `p.kind` في
+  استعلام الحجز بـ`sqlx::FromRow`)، والمُرسِل المباشر/وكيل LAN لا يتعامل مع نص حر.
+- **تصحيحان للعقد اليدوي:** `PrintJob.kind` صار يحتمل `x_report` (يقبله CHECK منذ 0004)،
+  و`PrintJob` يحمل الحقول السبعة التي كان الخادم يرسلها أصلاً (`station_id` · `requested_by` ·
+  `printed_at` · `cancelled_at` · `claimed_by` · `claimed_at` · `lease_expires_at`).
+- **`packages/types/src/index.ts`:** حُذفت أربع واجهات يدوية وأُعيد تصدير المُولّد (الآن 85 توليداً).
+- **التحقق:** توليد 85/85 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 124 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة reports من Rust (`ReportsOverview` · `ReportPayload`)
 
 - **`server/src/reports/wire.rs` جديد:** كل ما ترسله مسارات التقارير كبنى مع `ts_rs::TS`،

@@ -11,43 +11,28 @@ use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
+use super::wire::{KdsStation, KdsTicket, KdsTicketItem};
+
 #[derive(Deserialize)]
 pub(super) struct TicketsQuery {
     #[serde(default)]
     station_id: Option<Uuid>,
 }
 
-#[derive(sqlx::FromRow, serde::Serialize)]
-struct Station {
-    id: Uuid,
-    name: String,
-    display_order: i32,
-    is_active: bool,
-}
-
-#[derive(sqlx::FromRow, serde::Serialize)]
+/// The ticket header columns; [`KdsTicket`] adds the grouped items.
+#[derive(sqlx::FromRow)]
 struct TicketRow {
     id: Uuid,
     ticket_number: i64,
     order_id: Uuid,
     order_number: i64,
-    order_type: String,
+    order_type: crate::orders::wire::OrderType,
     table_name: Option<String>,
     station_id: Uuid,
     station_name: String,
-    status: String,
+    status: super::wire::KdsTicketStatus,
     sent_at: chrono::DateTime<chrono::Utc>,
     ready_at: Option<chrono::DateTime<chrono::Utc>>,
-}
-
-#[derive(sqlx::FromRow, serde::Serialize)]
-struct TicketItemRow {
-    id: Uuid,
-    ticket_id: Uuid,
-    product_name: String,
-    quantity: i32,
-    notes: Option<String>,
-    status: String,
 }
 
 pub(super) async fn list_stations(
@@ -56,7 +41,7 @@ pub(super) async fn list_stations(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("kds.view")?;
-    let stations: Vec<Station> = sqlx::query_as(
+    let stations: Vec<KdsStation> = sqlx::query_as(
         "SELECT id, name, display_order, is_active FROM kds_stations ORDER BY display_order, name",
     )
     .fetch_all(&state.pool)
@@ -73,7 +58,7 @@ pub(super) async fn list_tickets(
 ) -> ApiResult<axum::response::Response> {
     auth.require("kds.view")?;
 
-    let tickets: Vec<TicketRow> = sqlx::query_as(
+    let rows: Vec<TicketRow> = sqlx::query_as(
         r#"
         SELECT t.id, t.ticket_number, t.order_id, o.order_number, o.order_type,
                dt.name AS table_name, t.station_id, s.name AS station_name,
@@ -93,7 +78,7 @@ pub(super) async fn list_tickets(
     .await
     .map_err(ApiError::from)?;
 
-    let items: Vec<TicketItemRow> = sqlx::query_as(
+    let items: Vec<KdsTicketItem> = sqlx::query_as(
         r#"
         SELECT ti.id, ti.ticket_id, ti.product_name, ti.quantity, ti.notes, ti.status
         FROM kds_ticket_items ti
@@ -109,26 +94,36 @@ pub(super) async fn list_tickets(
     .await
     .map_err(ApiError::from)?;
 
-    let mut tickets_json: Vec<serde_json::Value> = Vec::with_capacity(tickets.len());
-    for t in &tickets {
-        let mut ticket = serde_json::to_value(t).unwrap_or(serde_json::Value::Null);
-        if let Some(obj) = ticket.as_object_mut() {
-            obj.insert(
-                "items".into(),
-                serde_json::to_value(
-                    items
-                        .iter()
-                        .filter(|i| i.ticket_id == t.id)
-                        .collect::<Vec<_>>(),
-                )
-                .unwrap_or(json!([])),
-            );
-        }
-        tickets_json.push(ticket);
-    }
+    // Items arrive grouped by their `created_at` order; keep that order per
+    // ticket while attaching them to their header.
+    let tickets: Vec<KdsTicket> = rows
+        .into_iter()
+        .map(|row| KdsTicket {
+            id: row.id,
+            ticket_number: row.ticket_number,
+            order_id: row.order_id,
+            order_number: row.order_number,
+            order_type: row.order_type,
+            table_name: row.table_name,
+            station_id: row.station_id,
+            station_name: row.station_name,
+            status: row.status,
+            sent_at: row.sent_at,
+            ready_at: row.ready_at,
+            items: items
+                .iter()
+                .filter(|i| i.ticket_id == row.id)
+                .map(|i| KdsTicketItem {
+                    id: i.id,
+                    ticket_id: i.ticket_id,
+                    product_name: i.product_name.clone(),
+                    quantity: i.quantity,
+                    notes: i.notes.clone(),
+                    status: i.status,
+                })
+                .collect(),
+        })
+        .collect();
 
-    Ok(ok(
-        &request_id.to_string(),
-        json!({ "items": tickets_json }),
-    ))
+    Ok(ok(&request_id.to_string(), json!({ "items": tickets })))
 }

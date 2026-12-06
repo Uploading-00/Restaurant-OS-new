@@ -18,6 +18,7 @@ use crate::state::{AppState, RequestId};
 use super::enqueue::enqueue;
 use super::payloads::{receipt_payload, ticket_payload};
 use super::spool::claim;
+use super::wire::{PrintJob, PrintJobClaim, PrintJobLease};
 
 #[derive(Deserialize)]
 pub(super) struct PrintBody {
@@ -144,27 +145,7 @@ pub(super) async fn list_jobs(
     .await
     .map_err(ApiError::from)?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Job {
-        id: Uuid,
-        kind: String,
-        order_id: Option<Uuid>,
-        invoice_id: Option<Uuid>,
-        station_id: Option<Uuid>,
-        requested_by: Option<Uuid>,
-        status: String,
-        attempts: i32,
-        error: Option<String>,
-        printer: Option<String>,
-        created_at: chrono::DateTime<chrono::Utc>,
-        sent_at: Option<chrono::DateTime<chrono::Utc>>,
-        printed_at: Option<chrono::DateTime<chrono::Utc>>,
-        cancelled_at: Option<chrono::DateTime<chrono::Utc>>,
-        claimed_by: Option<String>,
-        claimed_at: Option<chrono::DateTime<chrono::Utc>>,
-        lease_expires_at: Option<chrono::DateTime<chrono::Utc>>,
-    }
-    let items: Vec<Job> = sqlx::query_as(
+    let items: Vec<PrintJob> = sqlx::query_as(
         r#"
         SELECT id, kind, order_id, invoice_id, station_id, requested_by, status,
                attempts, error, printer, created_at, sent_at, printed_at, cancelled_at,
@@ -311,15 +292,13 @@ pub(super) async fn claim_jobs(
     }
 
     let jobs = claim(&state.pool, &worker, body.max.unwrap_or(10)).await?;
-    let items: Vec<serde_json::Value> = jobs
+    let items: Vec<PrintJobLease> = jobs
         .iter()
-        .map(|job| {
-            json!({
-                "id": job.id,
-                "kind": job.kind,
-                "payload": B64.encode(&job.payload),
-                "lease_expires_at": job.lease_expires_at,
-            })
+        .map(|job| PrintJobLease {
+            id: job.id,
+            kind: job.kind,
+            payload: B64.encode(&job.payload),
+            lease_expires_at: job.lease_expires_at,
         })
         .collect();
     if !items.is_empty() {
@@ -329,10 +308,7 @@ pub(super) async fn claim_jobs(
             json!({ "claimed": items.len(), "worker": worker }),
         ));
     }
-    Ok(ok(
-        &request_id.to_string(),
-        json!({ "worker": worker, "items": items }),
-    ))
+    Ok(ok(&request_id.to_string(), PrintJobClaim { worker, items }))
 }
 
 #[derive(Deserialize)]

@@ -221,8 +221,9 @@ apps/<app>/src/
   (`PurchaseOrderStatus` · `Supplier` · `PurchaseOrder` · `PurchaseOrderLine` · `PurchaseOrderDetail`)
   وreports (`ReportsOverview` ونواته · `ReportGrouping` · `ReportPeriodTotals` · `SalesReport` ·
   `ProductsReport` · `HoursReport` · `InventoryReport` · `PurchasesReport` · `FinancialReport` مع
-  صفوفها) مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها الخادم فعلاً**، مع `npm run check:types`
-  وخطوة CI للانحراف.
+  صفوفها) وkds/printing (`KdsTicketStatus` · `KdsItemStatus` · `KdsStation` · `KdsTicketItem` ·
+  `KdsTicket` · `PrintJobKind` · `PrintJobStatus` · `PrintJob` · `PrintJobLease` · `PrintJobClaim`)
+  مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها الخادم فعلاً**، مع `npm run check:types` وخطوة CI للانحراف.
   بقية الأنواع يدوية وتُولَّد تباعاً عند تحويل مساراتها
   إلى DTOs مُعرّفة في Rust.
 - الشاشات الضخمة (G10) تُقسَّم بالترتيب: Inventory → Reports → Catalog → Purchasing → Ledger.
@@ -516,7 +517,9 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `WarehouseStockLevel` · `ItemStock`) وpurchasing (`PurchaseOrderStatus` · `Supplier` · `PurchaseOrder` ·
 `PurchaseOrderLine` · `PurchaseOrderDetail`) وreports (`ReportsOverview` · `ReportGrouping` ·
 `ReportPeriodTotals` · `SalesReport` · `ProductsReport` · `HoursReport` · `InventoryReport` ·
-`PurchasesReport` · `FinancialReport`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
+`PurchasesReport` · `FinancialReport`) وkds/printing (`KdsTicketStatus` · `KdsItemStatus` ·
+`KdsStation` · `KdsTicketItem` · `KdsTicket` · `PrintJobKind` · `PrintJobStatus` · `PrintJob` ·
+`PrintJobLease` · `PrintJobClaim`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
 بقية الأنواع تُنقل تدريجياً.
 
 **ما تبقى داخل M1:** بقية `packages/types` (inventory · purchasing · reports · settings · …) كـDTOs

@@ -19,6 +19,7 @@
 //! - `handlers` — the HTTP surface: list/raw/mark/reprint/cancel/retry/claim.
 
 pub mod escpos;
+pub mod wire;
 
 mod enqueue;
 mod handlers;
