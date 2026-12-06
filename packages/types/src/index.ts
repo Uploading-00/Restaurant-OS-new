@@ -30,6 +30,11 @@ export type { ShiftStatus } from './generated/ShiftStatus';
 export type { ShiftTotals } from './generated/ShiftTotals';
 export type { Shift } from './generated/Shift';
 export type { ShiftSummary } from './generated/ShiftSummary';
+export type { InvoiceStatus } from './generated/InvoiceStatus';
+export type { InvoiceItem } from './generated/InvoiceItem';
+export type { InvoiceSummary } from './generated/InvoiceSummary';
+export type { Invoice } from './generated/Invoice';
+export type { InvoiceCancellation } from './generated/InvoiceCancellation';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -211,26 +216,6 @@ export interface PaymentResult {
 }
 
 /** Row returned by GET /invoices (list): no items, no cancellation detail. */
-export interface InvoiceSummary {
-  id: string;
-  invoice_number: string;
-  order_id: string;
-  issue_date: string;
-  subtotal: string;
-  discount_total: string;
-  tax_total: string;
-  total: string;
-  currency: string;
-  status: 'issued' | 'cancelled';
-}
-
-/** Full document returned by GET /invoices/{id}. */
-export interface Invoice extends InvoiceSummary {
-  cancelled_by: string | null;
-  cancel_reason: string | null;
-  items: { name: string; unit_price: string; quantity: number; line_total: string }[];
-}
-
 // ---------------------------------------------------------------------------
 // System
 // ---------------------------------------------------------------------------

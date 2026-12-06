@@ -2,10 +2,11 @@
 //! change is cancellation via the refund flow, which voids the payments and
 //! reopens the order (recorded decision in docs/DECISIONS.md).
 
+pub mod dto;
+
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -16,6 +17,8 @@ use crate::orders::service as order_service;
 use crate::rbac::middleware::AuthContext;
 use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
+
+use self::dto::{Invoice, InvoiceCancellation, InvoiceItem, InvoiceStatus, InvoiceSummary};
 
 #[derive(Deserialize)]
 struct ListQuery {
@@ -37,7 +40,7 @@ async fn list_invoices(
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
 
-    let rows: Vec<(Uuid, String, Uuid, chrono::DateTime<chrono::Utc>, Decimal, Decimal, Decimal, Decimal, String, String)> = sqlx::query_as(
+    let items: Vec<InvoiceSummary> = sqlx::query_as(
         r#"
         SELECT id, invoice_number, order_id, issue_date, subtotal, discount_total, tax_total, total, currency, status
         FROM invoices
@@ -60,16 +63,6 @@ async fn list_invoices(
             .await
             .map_err(ApiError::from)?;
 
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(id, number, order_id, issue_date, subtotal, discount, tax, total_amt, currency, status)| {
-            json!({ "id": id, "invoice_number": number, "order_id": order_id, "issue_date": issue_date,
-                    "subtotal": subtotal.to_string(), "discount_total": discount.to_string(),
-                    "tax_total": tax.to_string(), "total": total_amt.to_string(),
-                    "currency": currency, "status": status })
-        })
-        .collect();
-
     Ok(ok(
         &request_id.to_string(),
         Paged {
@@ -88,41 +81,51 @@ async fn get_invoice(
     Path(invoice_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("payments.view")?;
-    let row: Option<(Uuid, String, Uuid, chrono::DateTime<chrono::Utc>, Decimal, Decimal, Decimal, Decimal, String, String, Option<Uuid>, Option<String>)> =
-        sqlx::query_as(
-            r#"
-            SELECT id, invoice_number, order_id, issue_date, subtotal, discount_total, tax_total, total, currency, status,
-                   cancelled_by, cancel_reason
-            FROM invoices WHERE id = $1
-            "#,
-        )
-        .bind(invoice_id)
-        .fetch_optional(&state.pool)
-        .await
-        .map_err(ApiError::from)?;
+    #[derive(sqlx::FromRow)]
+    struct InvoiceRow {
+        #[sqlx(flatten)]
+        summary: InvoiceSummary,
+        cancelled_by: Option<Uuid>,
+        cancel_reason: Option<String>,
+    }
 
-    let Some((
-        id,
-        number,
-        order_id,
-        issue_date,
-        subtotal,
-        discount,
-        tax,
-        total_amt,
-        currency,
-        status,
+    let row: Option<InvoiceRow> = sqlx::query_as(
+        r#"
+        SELECT id, invoice_number, order_id, issue_date, subtotal, discount_total, tax_total, total, currency, status,
+               cancelled_by, cancel_reason
+        FROM invoices WHERE id = $1
+        "#,
+    )
+    .bind(invoice_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::from)?;
+
+    let Some(InvoiceRow {
+        summary,
         cancelled_by,
         cancel_reason,
-    )) = row
+    }) = row
     else {
         return Err(ApiError::NotFound("invoice not found".into()));
     };
+    let InvoiceSummary {
+        id,
+        invoice_number,
+        order_id,
+        issue_date,
+        subtotal,
+        discount_total,
+        tax_total,
+        total,
+        currency,
+        status,
+    } = summary;
 
     // Line snapshot comes from the order items (source-linked).
-    let items: Vec<(String, Decimal, i32, Decimal)> = sqlx::query_as(
+    let items: Vec<InvoiceItem> = sqlx::query_as(
         r#"
-        SELECT product_name, unit_price, quantity, line_total
+        SELECT product_name AS name, unit_price, quantity, line_total
         FROM order_items WHERE order_id = $1 AND status <> 'void'
         ORDER BY created_at
         "#,
@@ -134,16 +137,21 @@ async fn get_invoice(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "id": id, "invoice_number": number, "order_id": order_id, "issue_date": issue_date,
-            "subtotal": subtotal.to_string(), "discount_total": discount.to_string(),
-            "tax_total": tax.to_string(), "total": total_amt.to_string(),
-            "currency": currency, "status": status,
-            "cancelled_by": cancelled_by, "cancel_reason": cancel_reason,
-            "items": items.into_iter().map(|(name, price, qty, line)| {
-                json!({ "name": name, "unit_price": price.to_string(), "quantity": qty, "line_total": line.to_string() })
-            }).collect::<Vec<_>>(),
-        }),
+        Invoice {
+            id,
+            invoice_number,
+            order_id,
+            issue_date,
+            subtotal,
+            discount_total,
+            tax_total,
+            total,
+            currency,
+            status,
+            cancelled_by,
+            cancel_reason,
+            items,
+        },
     ))
 }
 
@@ -170,7 +178,7 @@ async fn cancel_invoice(
 
     let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
 
-    let invoice: Option<(Uuid, String, String)> =
+    let invoice: Option<(Uuid, String, InvoiceStatus)> =
         sqlx::query_as("SELECT id, invoice_number, status FROM invoices WHERE id = $1 FOR UPDATE")
             .bind(invoice_id)
             .fetch_optional(&mut *tx)
@@ -179,7 +187,7 @@ async fn cancel_invoice(
     let Some((id, number, status)) = invoice else {
         return Err(ApiError::NotFound("invoice not found".into()));
     };
-    if status != "issued" {
+    if status != InvoiceStatus::Issued {
         return Err(ApiError::Conflict("invoice is already cancelled".into()));
     }
 
@@ -337,7 +345,10 @@ async fn cancel_invoice(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({ "cancelled": true, "invoice_number": number }),
+        InvoiceCancellation {
+            cancelled: true,
+            invoice_number: number,
+        },
     ))
 }
 

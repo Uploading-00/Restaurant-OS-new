@@ -4,6 +4,24 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة invoices من Rust (`InvoiceStatus` · `InvoiceItem` · `InvoiceSummary` · `Invoice` · `InvoiceCancellation`)
+
+- **`server/src/invoices/dto.rs` جديد:** البنى التي تُرسل فعلاً في المسارات الثلاثة مع `ts_rs::TS`،
+  تُصدَّر إلى `packages/types/src/generated/`. `InvoiceSummary` (صف السجل) يُقرأ الآن مباشرة من الاستعلام
+  بـ`sqlx::FromRow` بدل tuple من عشرة حقول، و`Invoice` (المستند الكامل مع بنود الإلغاء) و`InvoiceItem`
+  (لقطة بند) يُبنيان كبنى مُنمَّطة بدل `json!` + `.to_string()`.
+- **`InvoiceStatus` enum حقيقي:** `sqlx::Type` مع `type_name = "TEXT"` يُفكّك من `invoices.status`
+  (الـCHECK يحصر `issued`/`cancelled`)، ويُسصدّر `"issued" | "cancelled"`؛ فحص الإلغاء صار
+  `InvoiceStatus::Issued`. اختبار وحدة `invoice_status_reads_as_text` يحرس نوع العمود.
+- **رد الإلغاء مُنمَّط أيضاً:** `InvoiceCancellation { cancelled, invoice_number }` بدل `json!`.
+- **لا تغيير سلوك على الشبكة:** المال يبقى نصاً (`decimal_string` = `Decimal::to_string`، أي نفس
+  منزلتين لعمود `NUMERIC(12,2)`)؛ بنود المستند تُقرأ بـ`SELECT product_name AS name` داخل
+  `InvoiceItem` بـ`FromRow` — نفس الحقول ونفس الترتيب.
+- **`packages/types/src/index.ts`:** حُذفت `InvoiceSummary`/`Invoice` اليدويتان وأُعيد تصدير المُولّد
+  (الآن 25 توليداً)؛ `Invoice` لم يبق مركّباً من `InvoiceSummary` في TS لكن شكله متطابق.
+- **التحقق:** توليد 25/25 · `typecheck` · `build` · `lint` · `vitest 14/14` · وحدة 59 · تكامل 25 ·
+  خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة shifts من Rust (`ShiftStatus` · `ShiftTotals` · `Shift` · `ShiftSummary`)
 
 - **`server/src/shifts/dto.rs` جديد:** البنى التي تُرسل فعلاً في المسارات الخمسة مع `ts_rs::TS`،

@@ -212,7 +212,8 @@ apps/<app>/src/
   **منفّذ جزئياً:** المغلّف (`ApiMeta` · `ApiSuccess` · `ApiFailure` · `ApiErrorBody` · `Paged`) وشرائح
   auth (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`) وcatalog (`Category` · `Product` · `Modifier` ·
   `ProductDetail`) وtables (`TableStatus` · `TableRow` · `TableSection`) وshifts (`ShiftStatus` ·
-  `ShiftTotals` · `Shift` · `ShiftSummary`) مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها الخادم فعلاً**،
+  `ShiftTotals` · `Shift` · `ShiftSummary`) وinvoices (`InvoiceStatus` · `InvoiceItem` · `InvoiceSummary` ·
+  `Invoice` · `InvoiceCancellation`) مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها الخادم فعلاً**،
   مع `npm run check:types` وخطوة CI للانحراف. بقية الأنواع يدوية وتُولَّد تباعاً عند تحويل مساراتها
   إلى DTOs مُعرّفة في Rust.
 - الشاشات الضخمة (G10) تُقسَّم بالترتيب: Inventory → Reports → Catalog → Purchasing → Ledger.
@@ -498,9 +499,10 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 وشرائح auth (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`) وcatalog
 (`Category` · `Product` · `Modifier` · `ProductDetail`) وtables
 (`TableStatus` · `TableRow` · `TableSection`) وshifts (`ShiftStatus` · `ShiftTotals` · `Shift` ·
-`ShiftSummary`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛ بقية الأنواع تُنقل تدريجياً.
+`ShiftSummary`) وinvoices (`InvoiceStatus` · `InvoiceItem` · `InvoiceSummary` · `Invoice` ·
+`InvoiceCancellation`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛ بقية الأنواع تُنقل تدريجياً.
 
-**ما تبقى داخل M1:** بقية `packages/types` (orders · invoices · inventory · …) كـDTOs مُولّدة ·
+**ما تبقى داخل M1:** بقية `packages/types` (orders · inventory · …) كـDTOs مُولّدة ·
 Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
 
 ---
