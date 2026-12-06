@@ -26,6 +26,21 @@ pub enum OrderStatus {
     Cancelled,
 }
 
+impl OrderStatus {
+    /// The CHECK-backed value, or `None` for a status the database should
+    /// never hold. One list shared by every decoder that starts from a string.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Some(match code {
+            "draft" => Self::Draft,
+            "held" => Self::Held,
+            "submitted" => Self::Submitted,
+            "completed" => Self::Completed,
+            "cancelled" => Self::Cancelled,
+            _ => return None,
+        })
+    }
+}
+
 /// Service mode. Mirrors the `orders.order_type` CHECK constraint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, TS)]
 #[serde(rename_all = "snake_case")]

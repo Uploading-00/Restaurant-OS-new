@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::error::{ApiError, ApiResult};
 use crate::money::outstanding;
 use crate::orders::service as order_service;
+use crate::orders::wire::OrderStatus;
 use crate::rbac::middleware::AuthContext;
 
 pub struct PaymentResult {
@@ -17,7 +18,7 @@ pub struct PaymentResult {
     pub amount: Decimal,
     pub paid_total: Decimal,
     pub due_total: Decimal,
-    pub order_status: String,
+    pub order_status: OrderStatus,
     pub invoice_id: Option<Uuid>,
     pub invoice_number: Option<String>,
     /// Inventory items that fell low when the settlement consumed them.
@@ -78,6 +79,8 @@ pub async fn record_payment(
         .fetch_one(&mut *tx)
         .await
         .map_err(ApiError::from)?;
+        let order_status = OrderStatus::from_code(&order_status)
+            .ok_or_else(|| ApiError::internal("order has an unknown status"))?;
 
         tx.commit().await.map_err(ApiError::from)?;
         return Ok((
@@ -181,7 +184,8 @@ pub async fn record_payment(
     let now_paid = header.paid_total + if replayed { Decimal::ZERO } else { amount };
     let mut invoice_id: Option<Uuid> = None;
     let mut invoice_number: Option<String> = None;
-    let mut order_status = header.status.clone();
+    let mut order_status = OrderStatus::from_code(&header.status)
+        .ok_or_else(|| ApiError::internal("order has an unknown status"))?;
 
     if !replayed {
         sqlx::query("UPDATE orders SET paid_total = $2, version = version + 1, updated_at = now() WHERE id = $1")
@@ -212,7 +216,7 @@ pub async fn record_payment(
         )
         .await?;
         order_service::release_table(&mut tx, order_id, Some(auth.user_id)).await?;
-        order_status = "completed".to_string();
+        order_status = OrderStatus::Completed;
 
         // Phase 5 (D-11): deduct linked ingredients with the settlement,
         // same transaction — shortfall never blocks service (low-stock event

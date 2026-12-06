@@ -14,7 +14,7 @@ use crate::audit::{record, AuditActor};
 use crate::auth::service;
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::rbac::wire::Device;
+use crate::rbac::wire::{Device, DeviceAppType};
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
@@ -34,20 +34,9 @@ async fn register(
     RequestId(request_id): RequestId,
     Json(body): Json<RegisterDeviceBody>,
 ) -> ApiResult<axum::response::Response> {
-    if ![
-        "pos",
-        "kds",
-        "waiter",
-        "admin",
-        "reports",
-        "customer_display",
-        // Customer-facing order channels (Product Scope v1.1): order
-        // creation only — payment stays at the cashier lane.
-        "qr",
-        "kiosk",
-    ]
-    .contains(&body.app_type.as_str())
-    {
+    // The enum mirrors the CHECK constraint, so registration can never offer
+    // a kind the insert would reject.
+    if DeviceAppType::from_code(&body.app_type).is_none() {
         return Err(ApiError::Validation(
             "app_type must be pos|kds|waiter|admin|reports|customer_display|qr|kiosk".into(),
         ));

@@ -1,14 +1,14 @@
 //! Payment wire types, exported to `packages/types/src/generated/` by ts-rs.
 //!
 //! Money travels as the decimal string the handler sends (`Decimal::to_string`
-//! on NUMERIC(12, 2) columns). `order_status` mirrors the `orders.status`
-//! CHECK constraint but stays a `String` at runtime for the same reason as
-//! the auth device fields: an unexpected stored value must not fail
-//! serialization of an already-committed payment.
+//! on NUMERIC(12, 2) columns). `order_status` is the generated `OrderStatus`
+//! enum, so the settlement response cannot drift from the order lifecycle.
 
 use serde::Serialize;
 use ts_rs::TS;
 use uuid::Uuid;
+
+use crate::orders::wire::OrderStatus;
 
 /// An enabled tender as `GET /payment-methods` lists it.
 #[derive(Debug, sqlx::FromRow, Serialize, TS)]
@@ -28,8 +28,7 @@ pub struct PaymentResult {
     pub amount: String,
     pub paid_total: String,
     pub due_total: String,
-    #[ts(type = "\"draft\" | \"held\" | \"submitted\" | \"completed\" | \"cancelled\"")]
-    pub order_status: String,
+    pub order_status: OrderStatus,
     pub invoice_id: Option<Uuid>,
     pub invoice_number: Option<String>,
     /// True when the idempotency key replayed an existing payment.

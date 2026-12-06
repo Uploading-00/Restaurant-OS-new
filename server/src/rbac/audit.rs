@@ -92,12 +92,10 @@ pub(super) async fn list_audit_logs(
     .await
     .map_err(ApiError::from)?;
 
-    let items = rows;
-
     Ok(ok(
         &request_id.to_string(),
         Paged {
-            items,
+            items: rows,
             page,
             page_size,
             total,
