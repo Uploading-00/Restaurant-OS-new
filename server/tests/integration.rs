@@ -90,6 +90,8 @@ fn test_config(db_name: &str) -> Config {
         admin_username: "owner".into(),
         admin_password: "OwnerPass.2024".into(),
         log_level: "warn".into(),
+        // Tests log to the captured test writer, not files.
+        log_dir: None,
         printer_host: None,
         printer_port: 9100,
         backup_dir: format!("/tmp/ros-test-backups-{db_name}"),

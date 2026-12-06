@@ -8,6 +8,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
+use tracing_subscriber::prelude::*; // Layered::with for registry().with(layer)
 use tracing_subscriber::EnvFilter;
 
 use ros_server::{auth, config::Config, events::EventHub, state::AppState};
@@ -25,15 +26,44 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // Structured console logging (spec 14.2: system/application logs here;
-    // audit & security events go to the audit_logs table).
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_new(&config.log_level).unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_target(false)
-        .compact()
-        .init();
+    // Structured logging (spec 14.2: system/application logs here; audit &
+    // security events go to the audit_logs table). ROS_LOG_DIR adds a
+    // daily-rotated file alongside the console — the installer sets it so
+    // operators can read yesterday's lines without a terminal. The guard
+    // stays alive for the whole run and flushes on shutdown.
+    let log_filter =
+        EnvFilter::try_new(&config.log_level).unwrap_or_else(|_| EnvFilter::new("info"));
+    let _log_guard = match config.log_dir.as_deref() {
+        Some(dir) => {
+            let (file_writer, guard) = tracing_appender::non_blocking(
+                tracing_appender::rolling::daily(dir, "ros-server.log"),
+            );
+            // Console AND rotated file, sharing one EnvFilter layer placed
+            // outermost so it filters both sinks.
+            tracing_subscriber::registry()
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_target(false)
+                        .compact(),
+                )
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_writer(file_writer)
+                        .with_ansi(false),
+                )
+                .with(log_filter)
+                .init();
+            Some(guard)
+        }
+        None => {
+            tracing_subscriber::fmt()
+                .with_env_filter(log_filter)
+                .with_target(false)
+                .compact()
+                .init();
+            None
+        }
+    };
 
     // Config-time notices were collected before the subscriber existed —
     // logging them any earlier meant they never reached the console.

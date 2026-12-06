@@ -86,6 +86,10 @@ pub struct Config {
     /// insecure development secret"). Emitted by `main` AFTER the logging
     /// subscriber is initialised — warnings logged earlier were lost.
     pub warnings: Vec<String>,
+    /// Optional directory for daily-rotated server logs (`ROS_LOG_DIR`).
+    /// Unset keeps the stdout-only behavior; the All-in-One installer sets it
+    /// so operators can read yesterday's lines without a terminal.
+    pub log_dir: Option<String>,
     /// Directory holding the built web bundles (`admin/`, `pos/`, `kds/`,
     /// `qr/`, `kiosk/` subdirectories with a Vite build each, `base: './'`).
     /// When set, the server serves them under their path prefixes so LAN
@@ -159,6 +163,7 @@ impl Config {
             admin_username: auth.admin_username,
             admin_password: auth.admin_password,
             log_level: runtime.log_level,
+            log_dir: runtime.log_dir,
             printer_host: runtime.printer_host,
             printer_port: runtime.printer_port,
             backup_dir: runtime.backup_dir,

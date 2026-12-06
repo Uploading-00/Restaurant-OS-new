@@ -174,6 +174,10 @@ impl AuthSection {
 pub(super) struct RuntimeSection {
     pub database_url: String,
     pub log_level: String,
+    /// Optional directory for daily-rotated log files (ROS_LOG_DIR). Unset
+    /// keeps stdout-only logging; set by the installer so an operator can
+    /// read yesterday's lines without a terminal.
+    pub log_dir: Option<String>,
     pub alert_webhook: Option<String>,
     pub printer_host: Option<String>,
     pub printer_port: u16,
@@ -191,6 +195,10 @@ impl RuntimeSection {
                 "postgres://restaurant_os:restaurant_os@localhost:5432/restaurant_os",
             ),
             log_level: var_or("ROS_LOG_LEVEL", "info"),
+            log_dir: env::var("ROS_LOG_DIR")
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty()),
             alert_webhook: env::var("ROS_ALERT_WEBHOOK")
                 .ok()
                 .map(|v| v.trim().to_string())
