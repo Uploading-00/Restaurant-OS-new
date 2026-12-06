@@ -15,6 +15,10 @@ import type { ApiSuccess } from './generated/ApiSuccess';
 import type { ApiFailure } from './generated/ApiFailure';
 
 export type { ApiMeta } from './generated/ApiMeta';
+export type { RoleRef } from './generated/RoleRef';
+export type { User } from './generated/User';
+export type { LoginResponse } from './generated/LoginResponse';
+export type { SessionInfo } from './generated/SessionInfo';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -63,41 +67,6 @@ export type EventName =
 // ---------------------------------------------------------------------------
 // Auth & users
 // ---------------------------------------------------------------------------
-
-export interface RoleRef {
-  id: string;
-  name: string;
-}
-
-export interface User {
-  id: string;
-  username: string;
-  full_name: string | null;
-  email: string | null;
-  locale: 'ar' | 'en' | 'fr';
-  must_change_password: boolean;
-  roles: RoleRef[];
-  /** Present on users-list rows; the session profile omits it. */
-  is_active?: boolean;
-}
-
-export interface LoginResponse {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-  session_id: string;
-  user: User;
-  device_id: string | null;
-  device_token?: string;
-  /** Kind of device the session is bound to (server-side access boundary). */
-  device_app_type?: 'pos' | 'kds' | 'waiter' | 'admin' | 'reports' | 'customer_display';
-}
-
-export interface SessionInfo {
-  user: User;
-  permissions: string[];
-  session_id: string;
-}
 
 export interface Device {
   id: string;

@@ -1,12 +1,13 @@
 //! Shared user profile shape returned by login/session responses.
 
-use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
 
+use super::dto::{RoleRef, User};
+
 /// Shared user profile shape used by login/session responses.
-pub async fn rbac_user_profile(pool: &sqlx::PgPool, user_id: Uuid) -> ApiResult<serde_json::Value> {
+pub async fn rbac_user_profile(pool: &sqlx::PgPool, user_id: Uuid) -> ApiResult<User> {
     let row: Option<(Uuid, String, Option<String>, Option<String>, String, bool)> = sqlx::query_as(
         r#"
         SELECT id, username, full_name, email, locale, must_change_password
@@ -35,18 +36,18 @@ pub async fn rbac_user_profile(pool: &sqlx::PgPool, user_id: Uuid) -> ApiResult<
     .await
     .map_err(ApiError::from)?;
 
-    let roles_json: Vec<serde_json::Value> = roles
-        .into_iter()
-        .map(|(id, name)| json!({ "id": id, "name": name }))
-        .collect();
-
-    Ok(json!({
-        "id": id,
-        "username": username,
-        "full_name": full_name,
-        "email": email,
-        "locale": locale,
-        "must_change_password": must_change,
-        "roles": roles_json,
-    }))
+    Ok(User {
+        id,
+        username,
+        full_name,
+        email,
+        locale,
+        must_change_password: must_change,
+        roles: roles
+            .into_iter()
+            .map(|(id, name)| RoleRef { id, name })
+            .collect(),
+        // The session profile never carries the admin-only active flag.
+        is_active: None,
+    })
 }

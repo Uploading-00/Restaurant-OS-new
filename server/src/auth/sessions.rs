@@ -13,6 +13,7 @@ use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::bodies::ChangePasswordBody;
+use super::dto::SessionInfo;
 use super::profile::rbac_user_profile;
 use super::service;
 
@@ -54,11 +55,11 @@ pub(super) async fn session_info(
     let user = rbac_user_profile(&state.pool, auth.user_id).await?;
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "user": user,
-            "permissions": auth.permissions,
-            "session_id": auth.session_id,
-        }),
+        SessionInfo {
+            user,
+            permissions: auth.permissions.into_iter().collect(),
+            session_id: auth.session_id,
+        },
     ))
 }
 

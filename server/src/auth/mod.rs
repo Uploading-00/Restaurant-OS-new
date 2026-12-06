@@ -5,6 +5,7 @@
 pub mod service;
 
 mod bodies;
+mod dto;
 mod login;
 mod profile;
 mod rate_limit;
@@ -16,6 +17,7 @@ use axum::Router;
 use crate::state::AppState;
 
 pub use bodies::{ChangePasswordBody, DeviceGate, LoginBody, PinLoginBody, RefreshBody};
+pub use dto::{LoginResponse, RoleRef, SessionInfo, User};
 pub use profile::rbac_user_profile;
 pub use rate_limit::{auth_rate_limit_mw, AuthBucket, RateLimits};
 

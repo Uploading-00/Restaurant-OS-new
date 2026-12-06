@@ -209,8 +209,9 @@ apps/<app>/src/
 - `packages/api-client` يبقى طبقة النقل (auth/refresh/WS — اختُبرت حديثاً بـ 11 اختباراً ممتازاً، لا تُمس).
 - فوقه TanStack Query لإدارة حالة الخادم؛ لا حالة خادم في useState يدوية بعد اليوم.
 - `packages/types` **يُولَّد** من الخادم (utoipa/ts-rs) ويُفحص التطابق في CI؛ يُحذف التحرير اليدوي.
-  **بدأ التنفيذ:** المغلّف (`ApiMeta` · `ApiSuccess` · `ApiFailure` · `ApiErrorBody` · `Paged`) مُولَّد بـ`ts-rs`
-  من البنى التي **يسلسلها الخادم فعلاً**، مع `npm run check:types` وخطوة CI للانحراف. بقية الأنواع يدوية
+  **منفّذ جزئياً:** المغلّف (`ApiMeta` · `ApiSuccess` · `ApiFailure` · `ApiErrorBody` · `Paged`) وشريحة
+  auth (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`) مُولَّدة بـ`ts-rs` من البنى التي
+  **يسلسلها الخادم فعلاً**، مع `npm run check:types` وخطوة CI للانحراف. بقية الأنواع يدوية
   وتُولَّد تباعاً عند تحويل مساراتها إلى DTOs مُعرّفة في Rust.
 - الشاشات الضخمة (G10) تُقسَّم بالترتيب: Inventory → Reports → Catalog → Purchasing → Ledger.
 
@@ -491,10 +492,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 **بوابة `proptest` للمال منفّذة:** `server/tests/money_properties.rs` تختبر `round2` · `tax_breakdown` ·
 `line_total` · `outstanding` بخصائص عشوائية (تقريب half-up، استرداد ≤ مدفوع، تقسيم/دمج)، وخطوة مسماة في CI.
 
-**توليد الأنواع بدأ:** مغلّف الـAPI وحده (`ApiMeta` · `ApiSuccess` · `ApiFailure` · `ApiErrorBody` · `Paged`)
-مُولَّد بـ`ts-rs` ومفحوص ضد الانحراف في CI؛ بقية الأنواع تُنقل تدريجياً.
+**توليد الأنواع بدأ:** مغلّف الـAPI (`ApiMeta` · `ApiSuccess` · `ApiFailure` · `ApiErrorBody` · `Paged`)
+وشريحة auth (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
+بقية الأنواع تُنقل تدريجياً.
 
-**ما تبقى داخل M1:** بقية `packages/types` كـDTOs مُولَّدة · Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
+**ما تبقى داخل M1:** بقية `packages/types` (catalog · orders · invoices · …) كـDTOs مُولَّدة ·
+Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
 
 ---
 

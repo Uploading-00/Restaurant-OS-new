@@ -11,6 +11,7 @@ use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
 use super::bodies::{LoginBody, PinLoginBody, RefreshBody};
+use super::dto::LoginResponse;
 use super::profile::rbac_user_profile;
 use super::rate_limit::throttle_account;
 use super::service;
@@ -175,18 +176,16 @@ async fn issue_pair(
     )
     .await?;
 
-    let mut data = json!({
-        "access_token": access_token,
-        "refresh_token": session.refresh_token,
-        "expires_in": state.config.access_ttl_secs,
-        "session_id": session.session_id,
-        "user": user,
-        "device_id": device_id,
-        "device_app_type": device_app_type,
-    });
-    if let Some(token) = issued_device_token {
-        data["device_token"] = serde_json::Value::String(token);
-    }
+    let data = LoginResponse {
+        access_token,
+        refresh_token: session.refresh_token,
+        expires_in: state.config.access_ttl_secs,
+        session_id: session.session_id,
+        user,
+        device_id,
+        device_token: issued_device_token,
+        device_app_type,
+    };
 
     Ok(ok(&request_id.to_string(), data))
 }

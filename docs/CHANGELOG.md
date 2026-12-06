@@ -4,6 +4,22 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة auth من Rust (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`)
+
+- **`server/src/auth/dto.rs` جديد:** البنى الأربع التي تُرسل فعلاً فيlogin/session مُعرّفة في Rust مع `ts_rs::TS`،
+  وتُصدّر إلى `packages/types/src/generated/`؛ `rbac_user_profile` يعيد `User` بدل `serde_json::Value`،
+  و`LoginResponse` و`SessionInfo` يُبنيان كبنى مُنمّطة بدل `json!` — نفس الحقول ونفس الترتيب ونفس القيم
+  (`device_token` يُحذف عند غيابه، `is_active` يبقى غائباً في ملف الجلسة).
+- **مجموعات القيم المغلقة تبقى `String` وقت التشغيل:** `locale` و`device_app_type` يُثبتان الاتحاد في TS بـ
+  `#[ts(type = ...)]`، فلا يتحول قيمة غير متوقعة في القاعدة إلى فشل تسلسل — نفس سلوك اليوم.
+- **`expires_in: i64` مع `#[ts(type = "number")]`:** يمنع خروج `bigint` في TS كما في `Paged`.
+- **`packages/types/src/index.ts`:** حُذفت النسخ اليدوية الأربع وأُعيد تصدير المُولّد؛ `device_app_type`
+  صار حقلاً مطلوباً في TS لأن الخادم يرسله دائماً (كان موسوماً اختيارياً خطأً).
+- **البوابة:** خطوة `Generated types match the server (ts-rs)` نفسها تغطي الأنواع الخمسة الجديدة
+  (`npm run check:types` يكتشف أي انحراف).
+- **التحقق:** توليد 9/9 · `typecheck` (الخمس تطبيقات) · `build` · `lint` · `vitest 14/14` ·
+  `cargo test --all` · `fmt` · `clippy -D warnings` · `cargo machete`.
+
 ### 2026-12-06 — توليد TypeScript من Rust لمغلّف الـAPI (ts-rs) + فحص انحراف في CI
 
 - **المغلّف صار له مصدر واحد:** `response.rs` يعرّف `ApiMeta` · `ApiSuccess<T>` · `Paged<T>`، و`error.rs` يعرّف
