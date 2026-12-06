@@ -6,7 +6,6 @@
 use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, SaltString};
 use argon2::{Argon2, PasswordVerifier};
 use chrono::{Duration, Utc};
-use rand::RngCore;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -59,8 +58,10 @@ pub fn sha256_hex(value: &str) -> String {
 
 /// Opaque 256-bit refresh/device token, hex encoded.
 pub fn random_token() -> String {
+    // rand 0.10: byte filling is RngExt::fill on the RNG, not the slice.
+    use rand::RngExt;
     let mut bytes = [0u8; 32];
-    rand::rng().fill_bytes(&mut bytes);
+    rand::rng().fill(&mut bytes);
     hex::encode(bytes)
 }
 
