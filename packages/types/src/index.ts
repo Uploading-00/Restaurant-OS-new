@@ -102,6 +102,8 @@ export type { PrintJobStatus } from './generated/PrintJobStatus';
 export type { PrintJob } from './generated/PrintJob';
 export type { PrintJobLease } from './generated/PrintJobLease';
 export type { PrintJobClaim } from './generated/PrintJobClaim';
+export type { Employee } from './generated/Employee';
+export type { Customer } from './generated/Customer';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -296,31 +298,8 @@ export type ReportPayload =
 // Phase 7 — Employees, customers & shifts
 // ---------------------------------------------------------------------------
 
-export interface Employee {
-  id: string;
-  employee_number: number;
-  full_name: string;
-  phone: string | null;
-  email: string | null;
-  position: string | null;
-  hire_date: string | null;
-  user_id: string | null;
-  username: string | null;
-  notes: string | null;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface Customer {
-  id: string;
-  full_name: string;
-  phone: string | null;
-  email: string | null;
-  notes: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
+// `Employee` and `Customer` are generated from the Rust structs that
+// serialize them; see the re-exports above.
 
 export interface BackupCopy {
   destination_id: string;

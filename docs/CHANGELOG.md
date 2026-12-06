@@ -4,6 +4,19 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة hr/customers من Rust
+
+- **`server/src/hr/wire.rs` جديد:** `Employee` (مع `username` من الحساب المرتبط و`hire_date` تاريخاً)
+  و`Customer`، تُصدَّر إلى `packages/types/src/generated/`. `employees.rs` و`customers.rs` تقرأ
+  صفوف القوائم وردود الإنشاء/التحديث في هاتين البنتين بدل `EmployeeRow`/`CustomerRow` المحليتين
+  (نفس الحقول ونفس الترتيب، فلا تغيير على JSON).
+- **لا enums هنا بقصد:** أعمدة `employees`/`customers` بلا مجموعات قيم مغلقة في المخطط، فلا قيمة
+  تفرض enum؛ الحقول النصية تبقى `String`/`Option<String>` كما هي.
+- **`packages/types/src/index.ts`:** حُذفت `Employee` و`Customer` اليدويتان وأُعيد تصدير المُولّد
+  (الآن 87 توليداً).
+- **التحقق:** توليد 87/87 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 126 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة kds/printing من Rust
 
 - **`server/src/kds/wire.rs` جديد:** `KdsStation` · `KdsTicketItem` و`KdsTicket` (الرأس + بنوده)

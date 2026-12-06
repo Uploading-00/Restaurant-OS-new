@@ -15,22 +15,7 @@ use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::common::{audit_actor, clean_optional, require_name};
-
-#[derive(sqlx::FromRow, serde::Serialize)]
-struct EmployeeRow {
-    id: Uuid,
-    employee_number: i64,
-    full_name: String,
-    phone: Option<String>,
-    email: Option<String>,
-    position: Option<String>,
-    hire_date: Option<chrono::NaiveDate>,
-    user_id: Option<Uuid>,
-    username: Option<String>,
-    notes: Option<String>,
-    is_active: bool,
-    created_at: chrono::DateTime<chrono::Utc>,
-}
+use super::wire::Employee;
 
 const EMPLOYEE_SELECT: &str = r#"
     SELECT e.id, e.employee_number, e.full_name, e.phone, e.email, e.position,
@@ -39,7 +24,7 @@ const EMPLOYEE_SELECT: &str = r#"
     LEFT JOIN users u ON u.id = e.user_id
 "#;
 
-async fn load_employee(pool: &sqlx::PgPool, id: Uuid) -> ApiResult<EmployeeRow> {
+async fn load_employee(pool: &sqlx::PgPool, id: Uuid) -> ApiResult<Employee> {
     let sql = format!("{EMPLOYEE_SELECT} WHERE e.id = $1 AND e.deleted_at IS NULL");
     sqlx::query_as(&sql)
         .bind(id)
@@ -77,7 +62,7 @@ pub(super) async fn list_employees(
          ORDER BY e.employee_number DESC
          LIMIT $2 OFFSET $3"
     );
-    let items: Vec<EmployeeRow> = sqlx::query_as(&sql)
+    let items: Vec<Employee> = sqlx::query_as(&sql)
         .bind(pattern.clone())
         .bind(page_size)
         .bind((page - 1) * page_size)

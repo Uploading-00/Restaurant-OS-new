@@ -11,6 +11,7 @@
 pub mod common;
 pub mod customers;
 pub mod employees;
+pub mod wire;
 
 use axum::routing::{get, patch};
 use axum::Router;

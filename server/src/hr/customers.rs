@@ -15,25 +15,14 @@ use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::common::{audit_actor, clean_optional, require_name};
-
-#[derive(sqlx::FromRow, serde::Serialize)]
-struct CustomerRow {
-    id: Uuid,
-    full_name: String,
-    phone: Option<String>,
-    email: Option<String>,
-    notes: Option<String>,
-    is_active: bool,
-    created_at: chrono::DateTime<chrono::Utc>,
-    updated_at: chrono::DateTime<chrono::Utc>,
-}
+use super::wire::Customer;
 
 const CUSTOMER_SELECT: &str = r#"
     SELECT id, full_name, phone, email, notes, is_active, created_at, updated_at
     FROM customers
 "#;
 
-async fn load_customer(pool: &sqlx::PgPool, id: Uuid) -> ApiResult<CustomerRow> {
+async fn load_customer(pool: &sqlx::PgPool, id: Uuid) -> ApiResult<Customer> {
     let sql = format!("{CUSTOMER_SELECT} WHERE id = $1 AND deleted_at IS NULL");
     sqlx::query_as(&sql)
         .bind(id)
@@ -71,7 +60,7 @@ pub(super) async fn list_customers(
          ORDER BY created_at DESC
          LIMIT $2 OFFSET $3"
     );
-    let items: Vec<CustomerRow> = sqlx::query_as(&sql)
+    let items: Vec<Customer> = sqlx::query_as(&sql)
         .bind(pattern.clone())
         .bind(page_size)
         .bind((page - 1) * page_size)
