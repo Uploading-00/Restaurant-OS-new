@@ -6,7 +6,7 @@
  * The menu/receipt shapes are generated from the server structs; the local
  * names below keep the screens reading naturally.
  */
-import type { DeviceMenu, DeviceMenuItem, DeviceOrderStatus } from '@ros/types';
+import type { DeviceMenu, DeviceMenuItem, DeviceOrderStatus, Order } from '@ros/types';
 
 const LS = {
   server: 'rosqr.server',
@@ -101,15 +101,6 @@ export function loadMenu(): Promise<MenuBundle> {
   return deviceFetch<MenuBundle>('/device/menu');
 }
 
-export interface DeviceOrderResult {
-  id: string;
-  order_number: number;
-  order_source: string;
-  status: string;
-  total: string;
-  currency: string;
-}
-
 export function orderStatus(id: string): Promise<DeviceOrderStatus> {
   return deviceFetch<DeviceOrderStatus>(`/device/orders/${id}/status`);
 }
@@ -125,8 +116,8 @@ export function createDeviceOrder(payload: {
     notes?: string;
   }[];
   notes?: string;
-}): Promise<DeviceOrderResult> {
-  return deviceFetch<DeviceOrderResult>('/device/orders', {
+}): Promise<Order> {
+  return deviceFetch<Order>('/device/orders', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

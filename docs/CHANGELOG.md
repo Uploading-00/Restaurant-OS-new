@@ -4,6 +4,21 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — تنظيف تكرار ما بعد التوليد + حقول الجهة في الإعدادات
+
+- **`settings.rs`: بنية واحدة للقراءة والكتابة.** حُذفت `UpdateSettingsBody` العشرة حقول وأصبح
+  `PUT /system/settings` يستقبل `Settings` نفسها (`Deserialize` على نفس البنية)، فلم يبقَ نسختان
+  من العقد تتباعدان؛ و`tax_rate` يُفكَّك كنص عشري مباشرة بدل `String` ثم `parse`.
+- **حُذف `screens/settings/types.ts`:** كان ملفاً بسطر واحد يعيد التصدير؛ الشاشتان تستوردان من
+  `@ros/types` مباشرة.
+- **`DeviceOrderResult` اليدوية حُذفت** من عميلَي qr/kiosk: `/device/orders` يعيد `Order` المولّدة
+  كاملة أصلاً (`CreateOrderResult.payload: Order`).
+- **شاشة الإعدادات تعرض حقول الجهة:** الاسم القانوني · العنوان · الهاتف · البريد، بمفاتيح جديدة
+  في ar/en/fr، وكل حقل فارغ يُرسل `null`. وحُدّثت العبارة السفلية التي كانت تصف المرحلة ٣.
+- **التحقق:** وحدة 176 · تكامل 25 (يشمل حفظ الإعدادات) · خصائص 6 · ترقية 1 · `fmt` ·
+  `clippy -D warnings` · `check:types` · `typecheck` (5) · `build` (5) · `lint` · `knip` ·
+  `vitest 14/14` · **e2e 63/63**.
+
 ### 2026-12-06 — بوابة `knip` للكود الميت والاعتماديات
 
 - **`knip` 6.52.0** مع `npm run knip` وخطوة CI بعد `lint`، و`knip.json` يعرّف

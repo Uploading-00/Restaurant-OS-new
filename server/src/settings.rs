@@ -16,16 +16,21 @@ use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
-/// The settings singleton as `GET /system/settings` returns it (and as
-/// `PUT /system/settings` accepts it; `tax_rate` is a decimal string both
-/// ways). Exported to `packages/types/src/generated/` by ts-rs.
-#[derive(Debug, sqlx::FromRow, Serialize, TS)]
+/// The settings singleton as `GET /system/settings` returns it and as
+/// `PUT /system/settings` accepts it (one struct, one shape; `tax_rate` is a
+/// decimal string both ways). Exported to `packages/types/src/generated/` by
+/// ts-rs.
+#[derive(Debug, sqlx::FromRow, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../packages/types/src/generated/")]
 pub struct Settings {
     pub restaurant_name: String,
+    #[serde(default)]
     pub legal_name: Option<String>,
+    #[serde(default)]
     pub address: Option<String>,
+    #[serde(default)]
     pub phone: Option<String>,
+    #[serde(default)]
     pub email: Option<String>,
     pub timezone: String,
     pub base_currency_code: String,
@@ -57,29 +62,11 @@ async fn get_settings(
     Ok(ok(&request_id.to_string(), row))
 }
 
-#[derive(Deserialize)]
-struct UpdateSettingsBody {
-    restaurant_name: String,
-    #[serde(default)]
-    legal_name: Option<String>,
-    #[serde(default)]
-    address: Option<String>,
-    #[serde(default)]
-    phone: Option<String>,
-    #[serde(default)]
-    email: Option<String>,
-    timezone: String,
-    base_currency_code: String,
-    tax_rate: String,
-    tax_inclusive: bool,
-    locale: String,
-}
-
 async fn update_settings(
     State(state): State<AppState>,
     RequestId(request_id): RequestId,
     auth: AuthContext,
-    Json(body): Json<UpdateSettingsBody>,
+    Json(body): Json<Settings>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("system.configuration")?;
 
@@ -93,11 +80,7 @@ async fn update_settings(
     // Reject an unknown zone at save time instead of accepting free text and
     // later reading it as UTC (ROS-LOC-002).
     crate::time::parse(&body.timezone).map_err(ApiError::Validation)?;
-    let tax_rate: Decimal = body
-        .tax_rate
-        .trim()
-        .parse()
-        .map_err(|_| ApiError::Validation("tax_rate must be a decimal".into()))?;
+    let tax_rate = body.tax_rate;
     if tax_rate < Decimal::ZERO || tax_rate > Decimal::ONE {
         return Err(ApiError::Unprocessable(
             "tax_rate must be between 0 and 1".into(),
@@ -187,10 +170,10 @@ async fn update_settings(
             "after": {
                 "restaurant_name": name,
                 "timezone": body.timezone.trim(),
-                "base_currency_code": body.base_currency_code,
+                "base_currency_code": &body.base_currency_code,
                 "tax_rate": tax_rate.to_string(),
                 "tax_inclusive": body.tax_inclusive,
-                "locale": body.locale,
+                "locale": &body.locale,
             },
         }),
     )

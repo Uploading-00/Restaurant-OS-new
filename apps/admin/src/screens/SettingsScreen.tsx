@@ -24,7 +24,7 @@ import { BackupCard } from './settings/backup/BackupCard';
 import { PrintQueueCard } from './settings/PrintQueueCard';
 import { SystemStatusCard } from './settings/SystemStatusCard';
 import { WarehouseCard } from './settings/WarehouseCard';
-import type { Settings } from './settings/types';
+import type { Settings } from '@ros/types';
 
 export function SettingsScreen({ onChanged }: { onChanged: () => void }) {
   const { t, i18n } = useTranslation();
@@ -90,6 +90,32 @@ export function SettingsScreen({ onChanged }: { onChanged: () => void }) {
           <Input
             value={form.restaurant_name}
             onChange={(e) => setForm({ ...form, restaurant_name: e.target.value })}
+          />
+        </Field>
+        <Field label={t('settings.legalName')}>
+          <Input
+            value={form.legal_name ?? ''}
+            onChange={(e) => setForm({ ...form, legal_name: e.target.value || null })}
+          />
+        </Field>
+        <Field label={t('settings.address')}>
+          <Input
+            value={form.address ?? ''}
+            onChange={(e) => setForm({ ...form, address: e.target.value || null })}
+          />
+        </Field>
+        <Field label={t('settings.phone')}>
+          <Input
+            type="tel"
+            value={form.phone ?? ''}
+            onChange={(e) => setForm({ ...form, phone: e.target.value || null })}
+          />
+        </Field>
+        <Field label={t('settings.email')}>
+          <Input
+            type="email"
+            value={form.email ?? ''}
+            onChange={(e) => setForm({ ...form, email: e.target.value || null })}
           />
         </Field>
         <Field label={t('settings.baseCurrency')}>

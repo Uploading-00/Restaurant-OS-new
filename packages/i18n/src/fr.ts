@@ -231,6 +231,10 @@ export const fr = {
   },
   settings: {
     restaurantName: 'Nom du restaurant',
+    legalName: 'Raison sociale',
+    address: 'Adresse',
+    phone: 'Téléphone',
+    email: 'E-mail',
     baseCurrency: 'Devise de base',
     timezone: 'Fuseau horaire',
     taxRate: 'Taux de TVA (0-1)',
@@ -238,7 +242,7 @@ export const fr = {
     exclusive: 'Non (ajoutée à la facturation)',
     inclusive: 'Oui (inclusive)',
     language: 'Langue de l’interface',
-    phaseNote: 'Base de la phase 3 : devise et TVA appliquées via la configuration serveur ; le PATCH des paramètres arrive avec le durcissement du module de configuration.',
+    phaseNote: 'La devise et la TVA s’appliquent depuis les paramètres serveur, et chaque enregistrement est audité.',
   },
   errors: {
     forbidden: "Vous n'avez pas la permission pour cette action",

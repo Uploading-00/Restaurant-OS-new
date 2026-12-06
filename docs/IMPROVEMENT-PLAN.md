@@ -548,6 +548,10 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 **M1 مكتمل:** كل شرائح `packages/types` مولّدة (134) ومفحوصة ضد الانحراف، وVite 8 مدموج،
 والبوابات (deny/offline/proptest/upgrade/clippy/knip/ts-rs) في CI.
 
+**تنظيف ما بعد التوليد:** `Settings` صارت بنية واحدة للقراءة والكتابة (لا `UpdateSettingsBody`
+مكرّرة)، وحُذفت `DeviceOrderResult` اليدوية لصالح `Order` المولّدة، وملفات إعادة التصدير الوسيطة
+(`settings/types.ts`) أُزيلت، وشاشة الإعدادات تعرض الاسم القانوني/العنوان/الهاتف/البريد.
+
 ---
 
 ## 9. سجل المخاطر

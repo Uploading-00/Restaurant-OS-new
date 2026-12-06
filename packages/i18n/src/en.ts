@@ -231,6 +231,10 @@ export const en = {
   },
   settings: {
     restaurantName: 'Restaurant name',
+    legalName: 'Legal name',
+    address: 'Address',
+    phone: 'Phone',
+    email: 'Email',
     baseCurrency: 'Base currency',
     timezone: 'Timezone',
     taxRate: 'Tax rate (0-1)',
@@ -238,7 +242,7 @@ export const en = {
     exclusive: 'No (added at invoicing)',
     inclusive: 'Yes (inclusive)',
     language: 'Interface language',
-    phaseNote: 'Phase 3 baseline: currency & tax apply through server configuration; the settings PATCH endpoint ships with the configuration module hardening.',
+    phaseNote: 'Currency and tax apply from the server settings, and every save is recorded in the audit log.',
   },
   errors: {
     forbidden: 'You do not have permission for this action',

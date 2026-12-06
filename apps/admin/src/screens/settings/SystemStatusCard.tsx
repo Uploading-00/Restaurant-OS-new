@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@ros/api-client';
+import type { Metrics } from '@ros/types';
 import { Card } from '@ros/ui';
 import { formatBytes } from './format';
-import type { Metrics } from './types';
 
 export function SystemStatusCard() {
   const { t } = useTranslation();
