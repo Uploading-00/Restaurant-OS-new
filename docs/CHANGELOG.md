@@ -4,6 +4,17 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — ترقية Vite 8 (فرع `chore/vite-8`)
+
+- **`vite` 6.0.3 → 8.4.1** في التطبيقات الخمسة (admin · pos · kds · qr · kiosk)، مع
+  **`@vitejs/plugin-react` 4.3.4 → 6.3.1** (النسخة التي تدعم Vite 8).
+- **بلا تغيير إعدادات:** `build.target = 'es2022'` والمنافذ الثابتة وبقية خيارات
+  `vite.config.ts` كما هي؛ الفرق في `package-lock.json` فقط.
+- **vitest بقي على 2.1.9:** يعمل على Vite الداخلي الخاص به ولا يتأثر بترقية التطبيقات،
+  فلا داعي لترقية رئيسية ثانية في نفس الفرع.
+- **التحقق:** `typecheck` (5) · `build` (5) · `lint` · `vitest 14/14` · **e2e 63/63**
+  (قاعدة `restaurant_os_e2e` أُعيد إنشاؤها، وكروم المثبّت كقناة للمتصفح).
+
 ### 2026-12-06 — توليد فيض جهاز QR/Kiosk من Rust
 
 - **`server/src/orders/device_wire.rs` جديد:** `DeviceMenu` مع `DeviceMenuCategory` ·

@@ -533,8 +533,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `DeviceMenuModifier` · `DeviceMenuLink` · `DeviceOrderStatus`) مُولَّدة بـ`ts-rs` ومفحوصة ضد
 الانحراف في CI — **123 توليداً**؛ بقية الأنواع تُنقل تدريجياً.
 
+**Vite 8 تمّت في فرع `chore/vite-8`:** `vite` 8.4.1 و`@vitejs/plugin-react` 6.3.1 في التطبيقات الخمسة،
+بلا تغيير إعدادات (نفس `target es2022` والمنافذ) وبلا ترقية vitest (يعمل على Vite الداخلي الخاص به)،
+والحاجز **e2e 63/63** أخضر مع كروم المثبّت.
+
 **ما تبقى داخل M1:** بقية `packages/types` (settings · …) كـDTOs
-مُولّدة · Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
+مُولّدة · `knip` للواجهة (اختياري).
 
 ---
 
