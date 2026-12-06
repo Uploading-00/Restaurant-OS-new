@@ -2,7 +2,7 @@
 
 **نظام إدارة المطاعم المتكامل — خادم محلي، بنية Modular Monolith**
 
-Version 1.4.0 · Phases 1–9 implemented (Foundation · Security & Administration · POS Core · Kitchen & Printing · Inventory & Purchasing · Financial Close & Backups · Employees, Customers & Shifts · Reports Center & Export · General Ledger · Scheduled Backups & Verified Restore + Install Wizard · Warehouse-level inventory)
+Version 1.4.0 · Phases 1–9 implemented (Foundation · Security & Administration · POS Core · Kitchen & Printing · Inventory & Purchasing · Financial Close & Backups · Employees, Customers & Shifts · Reports Center & Export · General Ledger · Scheduled Backups & Verified Restore + Install Wizard · Warehouse-level inventory) · Scope v1.1: QR Menu + Self-Service Kiosk order channels (payment stays at the POS)
 
 Restaurant OS is a professional restaurant management system built per the
 *Master Development Specification v1.0* (Approved Requirements Baseline).
@@ -40,7 +40,9 @@ LAN through a versioned REST API and authorized WebSocket notifications.
   (`INV-YYYY-NNNNNN`), invoice cancellation = payment-void refund flow,
   WebSocket events for orders/tables/payments/devices.
 
-**Verified**: 29 unit tests + 25 integration tests (real PostgreSQL)
+**Verified**: 42 hand-written unit tests (+134 generated ts-rs type-export
+tests) + 26 integration tests (real PostgreSQL) + 6 money property tests + 1
+schema-upgrade test
 covering the spec 18.2 critical cases plus the Phase 4–8 flows (KDS bump/recall,
 ingredient consumption, PO receiving, X/Z close, backup lifecycle, shift
 reconciliation, employee/customer CRUD, report aggregation + CSV/XLSX export
@@ -130,6 +132,9 @@ npm install
 # Web development (Vite dev servers)
 npm run dev:pos               # http://localhost:5173
 npm run dev:admin             # http://localhost:5174
+npm run dev:kds               # http://localhost:5175
+npm run dev:qr                # http://localhost:5176
+npm run dev:kiosk             # http://localhost:5177
 
 # Production builds (Vite + TypeScript checks)
 npm run build
@@ -159,29 +164,39 @@ wizard create the owner so no default password exists (D-18/D-24).
 ```
 restaurant-os/
 ├── server/                 # Rust central server (axum + SQLx + migrations)
-│   ├── migrations/         # 0001–0010 (foundation → security → POS → KDS/printing
+│   ├── migrations/         # 0001–0018 (foundation → security → POS → KDS/printing
 │   │                       #   → inventory/purchasing → finance/backup → HR/shifts
-│   │                       #   → ledger → maintenance → financial integrity)
-│   ├── src/                # config, error, events, auth, rbac, products, tables,
-│   │                       # orders, payments, invoices, kds, printing, inventory,
-│   │                       # purchasing, reports, reports_center, finreports, ledger,
-│   │                       # hr, shifts, backup, settings, install, system
-│   └── tests/              # end-to-end integration tests (real PostgreSQL)
+│   │                       #   → ledger → maintenance → financial integrity →
+│   │                       #   app_type → order sources → device channels → warehouses)
+│   ├── src/                # auth, rbac, catalog/{products, tables, inventory,
+│   │                       #   purchasing}, orders (+ device_channel), payments,
+│   │                       #   invoices, kds, printing, reports/{sales, center,
+│   │                       #   financial}, ledger, hr, shifts, backup, settings,
+│   │                       #   system/{health, metrics, ws, install}, config,
+│   │                       #   error, events, money, time, host, audit
+│   └── tests/              # integration (real PostgreSQL) + upgrade + money properties
 ├── apps/
 │   ├── pos/                # POS Tauri 2 app (React + Vite + src-tauri)
 │   ├── admin/              # Administration Tauri 2 app
-│   └── kds/                # Kitchen Display app (React + Vite)
+│   ├── kds/                # Kitchen Display Tauri 2 app
+│   ├── qr/                 # QR Menu (web, per-table order channel)
+│   └── kiosk/              # Self-Service Kiosk (web, self-order)
 ├── packages/
-│   ├── types/              # shared API contract types
+│   ├── types/              # API contract types — generated from Rust (ts-rs) + CI drift gate
 │   ├── api-client/         # REST/WS client (refresh, device, reconnect)
 │   ├── ui/                 # "Showake" design system: light/dark, RTL-aware (spec 15.3 + docs/UI-DESIGN.md)
 │   └── i18n/               # ar/en/fr resources + formatters
+├── e2e/                    # Playwright browser suite (19 spec files)
+├── scripts/                # package.sh · version gate · supply-chain gate · icons
+├── tools/                  # print-agent (LAN) · loadtest
 ├── docs/                   # INDEX (فهرس) · SPECIFICATION · STATUS · REMAINING-WORK
 │                           # OPERATIONS · TESTING · CHANGELOG · API · WEBSOCKET
 │                           # ARCHITECTURE · ERD · UI-DESIGN · DECISIONS · adr/
+│                           # IMPROVEMENT-PLAN · SCOPE-UPDATE-v1.1 · PROPOSALS-W4
 ├── .github/
 │   ├── skills/             # project skills package (unchanged, authoritative)
-│   └── workflows/          # CI: Rust fmt/test + web typecheck/build
+│   └── workflows/          # CI: 7 jobs — server · sqlx-offline · supply-chain · web
+│                           #   · e2e (Playwright) · security-audit · coverage
 └── docker-compose.yml      # local PostgreSQL
 ```
 
@@ -193,7 +208,7 @@ restaurant-os/
 - [docs/REMAINING-WORK.md](docs/REMAINING-WORK.md) — ما تبقّى: تغليف منصات المرحلة 10، PITR التشغيلي، القرارات المعلّقة، فجوات المواصفة
 - [docs/IMPROVEMENT-PLAN.md](docs/IMPROVEMENT-PLAN.md) — خطة التحسين والجاهزية المنتجية (M0–M3، المثبّت المتكامل، القرارات P1–P6)
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — دليل التشغيل: المتغيرات، العمليات اليومية، الاستعادة، استكشاف الأخطاء
-- [docs/TESTING.md](docs/TESTING.md) — الاختبارات والتحقق (7 وحدة + 16 تكامل + E2E موثق)
+- [docs/TESTING.md](docs/TESTING.md) — الاختبارات والتحقق (42 وحدة + 26 تكامل + 64 E2E)
 - [docs/RELEASE.md](docs/RELEASE.md) — تغليف المرحلة 10، التوقيع، وقائمة QA قبل الإطلاق
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — سجل الإصدارات
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system, modules, boundaries

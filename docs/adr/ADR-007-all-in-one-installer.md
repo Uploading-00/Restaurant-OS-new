@@ -1,7 +1,7 @@
 # ADR-007 — All-in-One installer as the default deployment mode (Windows first)
 
-- **Status**: Proposed — needs the owner's approval of decisions P1 + P2
-  (see `docs/IMPROVEMENT-PLAN.md` §2)
+- **Status**: Accepted (2026-12-06 — the owner approved P1 + P2; recorded in
+  `docs/DECISIONS.md` P-series)
 - **Date**: 2026-12-04 · **Milestone**: M2 (not before M0/M1 close)
 - **Supersedes**: nothing · **Related**: D-24 (fail-closed production),
   D-18/D-24 (setup wizard is the only owner-creation path), ADR-005 (printing)

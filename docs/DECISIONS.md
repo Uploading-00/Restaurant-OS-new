@@ -1,4 +1,4 @@
-# Recorded workflow decisions — D-1…D-20
+# Recorded workflow decisions — D-1…D-27
 
 The specification lists operations but does not fully define every transition
 and financial policy (order-workflows skill: "request an owner decision rather
@@ -256,24 +256,6 @@ presented as delivered:
 7. **Device-bound app-type authorization.** *Addressed by D-21*: `kds` and
    `customer_display` sessions are now limited to their own route families.
 
-## D-22 Print-job lifecycle (D-20/6)
-
-`print_jobs.status` gained `retrying` and `cancelled` (migration 0011). Rules:
-
-- A direct LAN send that fails sets `retrying` for the first two attempts and
-  `failed` on the third; a print agent (or the admin console) can retry either.
-- `POST /print/jobs/{id}/cancel` is allowed from `pending/retrying/failed` and
-  makes the job terminal: `mark` refuses to move a cancelled job.
-- `POST /print/jobs/{id}/retry` accepts `failed/retrying/cancelled`, clears the
-  error and re-queues (`pending`), then attempts the direct send again.
-- Each job records `station_id` (kitchen tickets), `requested_by`, `sent_at`,
-  `printed_at` and `cancelled_at/by`.
-
-Routing is recorded, not enforced per physical printer: the deployment still
-has one `ROS_PRINTER_HOST` (or one agent) and one spool, both documented in
-ADR-005. Per-station printers would need a printer registry, which is not part
-of this decision.
-
 ## D-21 Device `app_type` bounds API access (F-29)
 
 The session records which device opened it, so the auth middleware now loads
@@ -292,6 +274,24 @@ client can explain a 403. Login accepts an optional `app_type` used only for
 first-run bootstrap and rejects unknown values with 422. A device's type is
 fixed at registration: to change it, revoke the device and register it again
 (the admin console already offers revoke).
+
+## D-22 Print-job lifecycle (D-20/6)
+
+`print_jobs.status` gained `retrying` and `cancelled` (migration 0011). Rules:
+
+- A direct LAN send that fails sets `retrying` for the first two attempts and
+  `failed` on the third; a print agent (or the admin console) can retry either.
+- `POST /print/jobs/{id}/cancel` is allowed from `pending/retrying/failed` and
+  makes the job terminal: `mark` refuses to move a cancelled job.
+- `POST /print/jobs/{id}/retry` accepts `failed/retrying/cancelled`, clears the
+  error and re-queues (`pending`), then attempts the direct send again.
+- Each job records `station_id` (kitchen tickets), `requested_by`, `sent_at`,
+  `printed_at` and `cancelled_at/by`.
+
+Routing is recorded, not enforced per physical printer: the deployment still
+has one `ROS_PRINTER_HOST` (or one agent) and one spool, both documented in
+ADR-005. Per-station printers would need a printer registry, which is not part
+of this decision.
 
 ## D-23 Warehouse-scoped stock (H-6 / SPEC §10)
 
@@ -366,3 +366,25 @@ ambiguous resolves to the first occurrence), and grouping in SQL uses
 installation defaults to `MAD` and `Africa/Casablanca`; migration 0013 only
 re-seeds the untouched default row of a database with no users and no
 payments, so an existing installation's currency is never rewritten.
+
+## Product decisions (P-series) — adopted by the owner, 2026-12-06
+
+These mirror `docs/IMPROVEMENT-PLAN.md` §2 and gate the M2/M3 product
+milestones. P1–P2 were required before any installer work; P7–P9 close the
+gaps the 2026-12-06 productization audit surfaced.
+
+| # | Decision | Status |
+|---|---|---|
+| **P1** | The **All-in-One installer** is the default deployment mode (embedded PostgreSQL 17 + `ros-server` as a service + POS/Admin/KDS in one `RestaurantOS-Setup.exe`); separate-server and Docker/Linux stay documented advanced modes | ✅ Adopted 2026-12-06 — unblocks ADR-007/M2 |
+| **P2** | **TLS on the LAN stays fail-closed with an automated path**: the installer generates a local CA (rcgen) + server certificate, adds the CA to the machine trust store, exports a `.cer` per station; plain-HTTP production remains refused | ✅ Adopted 2026-12-06 |
+| **P7** | **Device-gate lockout recovery** (new — audit finding: zero authorized devices refuses every login with no API recovery): the installer prints a one-time recovery code stored with install records; `POST /setup/recover` accepts it once, re-authorizes a device, and writes a full audit trail | ✅ Adopted — implement in M2/C2 |
+| **P8** | **LICENSE stays proprietary** ("all rights reserved") — consistent with D-1 (internal, non-commercial, no third-party distribution); revisited only if the owner ever chooses to distribute | ✅ Adopted — no file change needed |
+| **P9** | **Backup encryption (age) is optional-but-recommended** for USB/NAS destinations, with an explicit warning that losing the passphrase loses the archive and a mandatory restore test right after enabling | ✅ Adopted — implement in M2/C1 |
+| P3 | Platform priority Windows → Linux → macOS | ⏳ pending owner sign-off |
+| P4 | Rewrite `tools/print-agent` in Rust and bundle it | ⏳ pending owner sign-off |
+| P5 | Operational policies (30-day rotating logs · daily backup, 14 retained · RPO 24h) | ⏳ pending owner sign-off |
+| P6 | Batch adoption of D-1…D-19 workflow decisions | ⏳ pending owner sign-off |
+
+Repo protections enabled the same day (public repository): secret scanning,
+secret-scanning push protection, Dependabot security updates, and required
+status checks on the `protect-main` ruleset (the 7 CI jobs).

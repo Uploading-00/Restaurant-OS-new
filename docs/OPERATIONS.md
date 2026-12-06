@@ -12,6 +12,8 @@
 | POS (تطوير) | 5173 | `npm run dev:pos` |
 | Administration (تطوير) | 5174 | `npm run dev:admin` |
 | KDS (تطوير) | 5175 | `npm run dev:kds` |
+| QR Menu (تطوير) | 5176 | `npm run dev:qr` |
+| Kiosk (تطوير) | 5177 | `npm run dev:kiosk` |
 | طابعة حرارية | **9100** | TCP ESC/POS مباشر (اختياري — `ROS_PRINTER_HOST`) |
 
 فحص الجهوزية من أي جهاز على الشبكة: `GET http://<server>:8080/api/v1/system/health`
