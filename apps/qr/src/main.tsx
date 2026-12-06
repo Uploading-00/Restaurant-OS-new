@@ -14,9 +14,12 @@
 import { StrictMode, useEffect, useMemo, useState, type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
+// The screens style themselves with the shared "Showake" classes (ros-card,
+// ros-btn, …) — the stylesheet itself must be imported explicitly or the
+// built bundle ships unstyled HTML.
+import '@ros/ui/styles.css';
 import { createI18n, detectLanguage, formatMoney, setLanguage, type Language } from '@ros/i18n';
 import {
-  clearDevice,
   createDeviceOrder,
   devicePending,
   ensureDevice,
@@ -90,6 +93,15 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Escape closes the product detail overlay (keyboard + screen-reader users).
+  // Declared before any early return — hooks must run unconditionally.
+  useEffect(() => {
+    if (!detail) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDetail(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [detail]);
+
   const addToCart = (product: MenuItem, modifiers: string[], notes?: string) => {
     const mods = (bundle?.modifiers ?? [])
       .filter((m) => modifiers.includes(m.id))
@@ -119,7 +131,8 @@ function App() {
   };
 
   const total = cart.reduce((sum, line) => sum + lineTotal(line), 0);
-  const money = (v: string | number) => formatMoney(v, 'SAR', i18n.language);
+  // Server truth: format prices with the restaurant's base currency.
+  const money = (v: string | number) => formatMoney(v, bundle?.currency ?? 'SAR', i18n.language);
 
   const submit = async () => {
     if (submitting || cart.length === 0) return;
@@ -161,13 +174,7 @@ function App() {
         <div className="ros-card" style={{ textAlign: 'center', maxWidth: 420 }}>
           <h2>⏳ {t('qr.pendingTitle')}</h2>
           <p className="ros-muted">{t('qr.pendingNote')}</p>
-          <button
-            className="ros-btn"
-            onClick={() => {
-              clearDevice();
-              location.reload();
-            }}
-          >
+          <button className="ros-btn" onClick={() => location.reload()}>
             {t('app.retry')}
           </button>
         </div>
@@ -228,6 +235,12 @@ function App() {
         <p className="ros-muted" style={{ fontSize: 12 }}>
           {t('qr.tableBound')}
         </p>
+      )}
+
+      {error && (
+        <div className="ros-card" role="alert" style={{ borderColor: 'var(--ros-danger)', padding: 10, margin: '8px 0' }}>
+          {error}
+        </div>
       )}
 
       <div className="ros-row" style={{ flexWrap: 'wrap', gap: 6, margin: '10px 0' }}>
@@ -304,6 +317,9 @@ function App() {
         <div
           className="ros-overlay"
           style={{ position: 'fixed', inset: 0, zIndex: 20 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={detail.name}
           onMouseDown={(e) => e.target === e.currentTarget && setDetail(null)}
         >
           <div className="ros-card" style={{ margin: '60px auto', maxWidth: 420 }}>

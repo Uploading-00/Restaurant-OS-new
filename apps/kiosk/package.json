@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@ros/i18n": "*",
+    "@ros/types": "*",
+    "@ros/ui": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^15.1.0"

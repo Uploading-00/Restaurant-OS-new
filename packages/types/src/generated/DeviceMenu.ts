@@ -7,4 +7,9 @@ import type { DeviceMenuModifier } from "./DeviceMenuModifier";
 /**
  * `GET /device/menu`: the whole menu in one round trip.
  */
-export type DeviceMenu = { categories: Array<DeviceMenuCategory>, products: Array<DeviceMenuItem>, modifiers: Array<DeviceMenuModifier>, product_modifiers: Array<DeviceMenuLink>, };
+export type DeviceMenu = { categories: Array<DeviceMenuCategory>, products: Array<DeviceMenuItem>, modifiers: Array<DeviceMenuModifier>, product_modifiers: Array<DeviceMenuLink>, 
+/**
+ * The restaurant's base currency — channels must format prices with the
+ * server's currency, never a client-side default.
+ */
+currency: string, };

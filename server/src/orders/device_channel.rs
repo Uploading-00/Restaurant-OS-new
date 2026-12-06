@@ -131,6 +131,12 @@ async fn menu(
     .await
     .map_err(ApiError::from)?;
 
+    let currency: Option<String> =
+        sqlx::query_scalar("SELECT base_currency_code FROM restaurant_settings LIMIT 1")
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(ApiError::from)?;
+
     Ok(ok(
         &request_id.to_string(),
         DeviceMenu {
@@ -138,6 +144,7 @@ async fn menu(
             products,
             modifiers,
             product_modifiers: links,
+            currency: currency.unwrap_or_else(|| "SAR".to_string()),
         },
     ))
 }

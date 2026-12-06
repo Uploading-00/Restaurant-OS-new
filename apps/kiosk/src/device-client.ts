@@ -61,12 +61,6 @@ export function devicePending(): boolean {
   return localStorage.getItem('rosk.pending') === '1';
 }
 
-export function clearDevice(): void {
-  localStorage.removeItem(LS.deviceId);
-  localStorage.removeItem(LS.deviceToken);
-  localStorage.removeItem('rosk.pending');
-}
-
 async function deviceFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const id = localStorage.getItem(LS.deviceId);
   const token = localStorage.getItem(LS.deviceToken);

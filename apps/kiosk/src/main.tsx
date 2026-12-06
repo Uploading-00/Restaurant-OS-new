@@ -13,9 +13,11 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
+// Shared "Showake" classes (ros-card, ros-btn, …) style these screens — the
+// stylesheet must be imported explicitly or the build ships unstyled HTML.
+import '@ros/ui/styles.css';
 import { createI18n, detectLanguage, formatMoney, setLanguage, type Language } from '@ros/i18n';
 import {
-  clearDevice,
   createDeviceOrder,
   devicePending,
   ensureDevice,
@@ -115,6 +117,15 @@ function KioskApp() {
     return () => resetTimers.current.forEach(clearTimeout);
   }, [stage, cart, scheduleReset]);
 
+  // Escape closes the product detail overlay (keyboard + screen-reader users).
+  // Declared before any early return — hooks must run unconditionally.
+  useEffect(() => {
+    if (!detail) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDetail(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [detail]);
+
   // Reset after the confirmation screen dwell.
   useEffect(() => {
     if (stage !== STAGE.done) return;
@@ -122,7 +133,8 @@ function KioskApp() {
     return () => resetTimers.current.forEach(clearTimeout);
   }, [stage, scheduleReset, resetAll]);
 
-  const money = (v: string | number) => formatMoney(v, 'SAR', i18n.language);
+  // Server truth: format prices with the restaurant's base currency.
+  const money = (v: string | number) => formatMoney(v, bundle?.currency ?? 'SAR', i18n.language);
 
   const addToCart = (product: MenuItem, modifiers: string[], notes?: string) => {
     const mods = (bundle?.modifiers ?? [])
@@ -188,13 +200,7 @@ function KioskApp() {
         <div className="ros-card" style={{ textAlign: 'center', padding: 24, maxWidth: 480 }}>
           <h2>⏳ {t('qr.pendingTitle')}</h2>
           <p className="ros-muted">{t('qr.pendingNote')}</p>
-          <button
-            className="ros-btn ros-btn--primary"
-            onClick={() => {
-              clearDevice();
-              location.reload();
-            }}
-          >
+          <button className="ros-btn ros-btn--primary" onClick={() => location.reload()}>
             {t('app.retry')}
           </button>
         </div>
@@ -304,6 +310,12 @@ function KioskApp() {
           ))}
         </div>
 
+        {error && (
+          <div className="ros-card" role="alert" style={{ borderColor: 'var(--ros-danger)', padding: 12, margin: '8px 0' }}>
+            {error}
+          </div>
+        )}
+
         <div
           style={{
             flex: 1,
@@ -369,6 +381,9 @@ function KioskApp() {
         <div
           className="ros-overlay"
           style={{ position: 'fixed', inset: 0, zIndex: 20 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={detail.name}
           onMouseDown={(e) => e.target === e.currentTarget && setDetail(null)}
         >
           <div className="ros-card" style={{ margin: '60px auto', maxWidth: 480, padding: 20 }}>

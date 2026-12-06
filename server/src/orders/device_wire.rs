@@ -65,6 +65,9 @@ pub struct DeviceMenu {
     pub products: Vec<DeviceMenuItem>,
     pub modifiers: Vec<DeviceMenuModifier>,
     pub product_modifiers: Vec<DeviceMenuLink>,
+    /// The restaurant's base currency — channels must format prices with the
+    /// server's currency, never a client-side default.
+    pub currency: String,
 }
 
 /// `GET /device/orders/{id}/status` (scoped to the device's own order).
