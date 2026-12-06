@@ -257,7 +257,7 @@ apps/<app>/src/
 | Branch protection | غائب | required: fmt · clippy · unit+integration · e2e · audit · typecheck |
 | sqlx | استعلامات وقت التشغيل (`sqlx::query`) بلا قاعدة عند البناء | **منفّذ:** job ‏`sqlx-offline` بلا خدمة PostgreSQL يبني كل الأهداف بـ`SQLX_OFFLINE=true`، ويُفشل البناء إن ظهر ماكرو `query!` بلا `server/.sqlx` |
 | اختبارات الترقية | **منفّذ:** `server/tests/upgrade.rs` يبني قاعدة بمخطط N-1، يزرع طلباً مدفوعاً وسجل تدقيق، يُقلع ثنائي `ros-server` الحقيقي حتى `/system/health`، ثم يقارن بصمة البيانات ويعيد فحص القيود؛ يُشغَّل بـ`npm run test:upgrade` وخطوة مسماة في CI | يبقى مع كل ترحيل جديد |
-| اختبارات المال | تكامل ممتاز | + `proptest`: تقريب half-up · استرداد > مدفوع · تقسيم/دمج بخصائص عشوائية |
+| اختبارات المال | تكامل ممتاز | **منفّذ:** `server/tests/money_properties.rs` — ست خصائص `proptest` على الدوال التي تستدعيها المسارات (`round2` · `tax_breakdown` · `line_total` · `outstanding`): تقريب half-up مقابل أوراكل صحيح · استرداد لا يتجاوز المدفوع · تقسيم/دمج يحفظان الوحدات والمبالغ؛ `npm run test:money` وخطوة `Money properties` في CI |
 | التزامن | idempotency مختبر | + سباق دفعين متزامنين بنفس المفتاح · سباق claim lease للطباعة · سباق Z متزامن |
 | e2e | chromium / Linux | + تشغيل على `windows-latest` (منصة المنتج الأولى!) |
 | التوقيع / SBOM | موثق كخطوة مالك | updater موقّع minisign · SBOM ‏(cargo-cyclonedx) · بيان SHA-256 مع كل مثبّت |
@@ -485,8 +485,10 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 مع إعادة تصدير `auth::{router, protected_router, auth_rate_limit_mw, rbac_user_profile}` وكل
 الـDTO كي تبقى مواضع الاستدعاء في `lib.rs` و`rbac` و`main.rs` و`tests/integration.rs` كما هي.
 
-**ما تبقى داخل M1:** بوابة §6 المتبقية (`proptest` للمال) ·
-توليد `packages/types` من Rust · Vite 8 في فرع منفصل.
+**بوابة `proptest` للمال منفّذة:** `server/tests/money_properties.rs` تختبر `round2` · `tax_breakdown` ·
+`line_total` · `outstanding` بخصائص عشوائية (تقريب half-up، استرداد ≤ مدفوع، تقسيم/دمج)، وخطوة مسماة في CI.
+
+**ما تبقى داخل M1:** توليد `packages/types` من Rust · Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
 
 ---
 

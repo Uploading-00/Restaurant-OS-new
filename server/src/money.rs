@@ -66,6 +66,50 @@ pub fn round2(d: Decimal) -> Decimal {
     d.round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
 }
 
+/// Total of one order line: `(unit price + modifiers) × quantity`, rounded
+/// half-up to two decimals. Splitting a line and shrinking the source line go
+/// through the same helper so a moved quantity keeps the same unit economics.
+pub fn line_total(unit_price: Decimal, modifiers_sum: Decimal, quantity: i32) -> Decimal {
+    round2((unit_price + modifiers_sum) * Decimal::from(quantity))
+}
+
+/// How an order's taxable base breaks down into tax and total.
+///
+/// `tax_inclusive` means `net` is the customer-facing price and the tax is
+/// carved out of it; otherwise the tax is added on top. Both models keep the
+/// database constraint `total = net_total + tax_total`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TaxBreakdown {
+    pub tax_total: Decimal,
+    pub net_total: Decimal,
+    pub total: Decimal,
+}
+
+pub fn tax_breakdown(net: Decimal, tax_rate: Decimal, tax_inclusive: bool) -> TaxBreakdown {
+    if tax_inclusive {
+        let tax_total = round2(net * tax_rate / (Decimal::ONE + tax_rate));
+        TaxBreakdown {
+            tax_total,
+            net_total: net - tax_total,
+            total: net,
+        }
+    } else {
+        let tax_total = round2(net * tax_rate);
+        TaxBreakdown {
+            tax_total,
+            net_total: net,
+            total: net + tax_total,
+        }
+    }
+}
+
+/// Outstanding balance on an order: what a payment may still cover, and what a
+/// full refund returns. Negative means the figures are inconsistent (a refund
+/// larger than what was actually paid).
+pub fn outstanding(total: Decimal, paid: Decimal) -> Decimal {
+    total - paid
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,6 +151,26 @@ mod tests {
         assert!(serde_json::from_str::<M>(r#"{"amount":123.45}"#).is_err());
         let ok: M = serde_json::from_str(r#"{"amount":"123.45"}"#).unwrap();
         assert_eq!(ok.amount.to_string(), "123.45");
+    }
+
+    #[test]
+    fn breakdown_and_line_totals() {
+        let t = tax_breakdown(Decimal::new(10000, 2), Decimal::new(15, 2), false);
+        assert_eq!(t.tax_total, Decimal::new(1500, 2));
+        assert_eq!(t.total, Decimal::new(11500, 2));
+
+        let inc = tax_breakdown(Decimal::new(11500, 2), Decimal::new(15, 2), true);
+        assert_eq!(inc.total, Decimal::new(11500, 2));
+        assert_eq!(inc.total, inc.net_total + inc.tax_total);
+
+        assert_eq!(
+            line_total(Decimal::new(250, 2), Decimal::new(50, 2), 3),
+            Decimal::new(900, 2)
+        );
+        assert_eq!(
+            outstanding(Decimal::new(100, 2), Decimal::new(30, 2)),
+            Decimal::new(70, 2)
+        );
     }
 
     #[test]

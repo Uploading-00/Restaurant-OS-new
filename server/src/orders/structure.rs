@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::audit::record;
 use crate::error::{ApiError, ApiResult};
-use crate::money::round2;
+use crate::money::line_total as line_total_for;
 use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
@@ -180,7 +180,7 @@ pub(super) async fn split_order(
         .map_err(ApiError::from)?;
 
         let mods_sum: Decimal = modifiers.iter().map(|(_, _, p)| *p).sum();
-        let line_total = round2((unit_price + mods_sum) * Decimal::from(item.quantity));
+        let line_total = line_total_for(unit_price, mods_sum, item.quantity);
 
         let (new_item_id,): (Uuid,) = sqlx::query_as(
             r#"
@@ -222,7 +222,7 @@ pub(super) async fn split_order(
                 .map_err(ApiError::from)?;
         } else {
             let remaining = available - item.quantity;
-            let remaining_total = round2((unit_price + mods_sum) * Decimal::from(remaining));
+            let remaining_total = line_total_for(unit_price, mods_sum, remaining);
             sqlx::query("UPDATE order_items SET quantity = $2, line_total = $3, updated_at = now() WHERE id = $1")
                 .bind(item.order_item_id)
                 .bind(remaining)

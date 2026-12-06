@@ -14,7 +14,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
-use crate::money::round2;
+use crate::money::tax_breakdown;
 
 pub const VALID_TRANSITIONS: &[(&str, &str)] = &[
     ("draft", "held"),
@@ -109,14 +109,10 @@ pub async fn recompute_totals(
 
     // net_total is the taxable base; `total = net_total + tax` holds for both
     // models, which is exactly what `orders_totals_check` enforces now.
-    let (tax_total, net_total, total) = if settings.tax_inclusive {
-        let total = net;
-        let tax = round2(total * settings.tax_rate / (Decimal::ONE + settings.tax_rate));
-        (tax, total - tax, total)
-    } else {
-        let tax = round2(net * settings.tax_rate);
-        (tax, net, net + tax)
-    };
+    let breakdown = tax_breakdown(net, settings.tax_rate, settings.tax_inclusive);
+    let tax_total = breakdown.tax_total;
+    let net_total = breakdown.net_total;
+    let total = breakdown.total;
 
     sqlx::query(
         r#"

@@ -18,6 +18,7 @@
     "version:check": "node scripts/check-versions.mjs",
     "check:deny": "bash scripts/check-supply-chain.sh",
     "test:upgrade": "cargo test --manifest-path server/Cargo.toml --test upgrade --locked -- --nocapture",
+    "test:money": "cargo test --manifest-path server/Cargo.toml --test money_properties --locked",
     "dev:kds": "npm run dev -w @ros/app-kds",
     "dev:qr": "npm run dev -w @ros/app-qr",
     "dev:kiosk": "npm run dev -w @ros/app-kiosk"

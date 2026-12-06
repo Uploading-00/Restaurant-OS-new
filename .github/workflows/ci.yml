@@ -61,6 +61,10 @@ jobs:
       # seeded rows and constraints (see tests/upgrade.rs).
       - name: Upgrade path gate (schema N-1 → boot → migrations → data)
         run: cargo test --test upgrade --locked
+      # Property gate on the money arithmetic the real paths call (§6.1):
+      # half-up rounding, refunds never exceeding payments, split/merge totals.
+      - name: Money properties (proptest · rounding · refunds · split/merge)
+        run: cargo test --test money_properties --locked
   sqlx-offline:
     name: Rust build without a database (sqlx offline)
     runs-on: ubuntu-latest

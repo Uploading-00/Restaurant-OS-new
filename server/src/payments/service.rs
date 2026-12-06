@@ -8,6 +8,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
+use crate::money::outstanding;
 use crate::orders::service as order_service;
 use crate::rbac::middleware::AuthContext;
 
@@ -122,7 +123,7 @@ pub async fn record_payment(
         None => return Err(ApiError::Validation("unknown payment method".into())),
     }
 
-    let due = header.total - header.paid_total;
+    let due = outstanding(header.total, header.paid_total);
     if amount > due {
         return Err(ApiError::Validation(format!(
             "payment {amount} exceeds outstanding {due}",
