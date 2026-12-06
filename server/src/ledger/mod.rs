@@ -29,6 +29,7 @@ pub mod journal;
 pub mod periods;
 pub mod posting;
 pub mod trial_balance;
+pub mod wire;
 
 pub use coa::*;
 pub use posting::*;

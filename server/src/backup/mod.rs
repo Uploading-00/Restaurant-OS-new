@@ -25,6 +25,7 @@ pub mod create;
 pub mod pitr;
 pub mod restore;
 pub mod retention;
+pub mod wire;
 
 /// Route table lives with its handlers; re-exported so `lib.rs` keeps calling
 /// `backup::router()` exactly as before.

@@ -12,6 +12,7 @@ use crate::response::{created, ok};
 use crate::state::{AppState, RequestId};
 
 use super::actor;
+use super::wire::{RestoreDrillStatus, RestoreDrillVerification};
 
 /// Replace the database name in the connection URL.
 fn with_database_url(database_url: &str, database: &str) -> ApiResult<String> {
@@ -252,18 +253,23 @@ pub(super) async fn verify_restore(
     )
     .await?;
 
-    let payload = json!({
-        "id": drill_id,
-        "backup_id": backup_id,
-        "status": if passed { "passed" } else { "failed" },
-        "schema_version": schema_version,
-        "tables_checked": tables,
-        "rows_checked": rows,
-        "duration_ms": duration_ms,
-        "problems": problems,
-        "restored_into": scratch,
-        "note": "the scratch database was dropped after verification; the live database was never touched",
-    });
+    let payload = RestoreDrillVerification {
+        id: drill_id,
+        backup_id,
+        status: if passed {
+            RestoreDrillStatus::Passed
+        } else {
+            RestoreDrillStatus::Failed
+        },
+        schema_version,
+        tables_checked: tables,
+        rows_checked: rows,
+        duration_ms,
+        problems,
+        restored_into: scratch,
+        note: "the scratch database was dropped after verification; the live database was never touched"
+            .into(),
+    };
 
     if passed {
         Ok(created(&request_id.to_string(), payload))

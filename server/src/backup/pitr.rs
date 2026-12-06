@@ -1,11 +1,12 @@
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use serde_json::json;
 
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
+
+use super::wire::{PitrArchiver, PitrDrills, PitrStatus};
 
 pub(super) async fn pitr_status(
     State(state): State<AppState>,
@@ -60,22 +61,27 @@ pub(super) async fn pitr_status(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "pitr_ready": pitr_ready,
-            "wal_archiving": wal_archiving,
-            "archive_mode": archive_mode,
-            "wal_level": wal_level,
-            "archive_command": archive_command,
-            "archiver": archiver.map(|a| json!({
-                "archived_count": a.archived_count,
-                "failed_count": a.failed_count,
-                "last_archived_time": a.last_archived_time,
-                "last_failed_time": a.last_failed_time,
-            })),
-            "restore_drills": { "passed": drills.0, "total": drills.1, "last_passed_at": last_drill },
-            "note": "PITR requires archive_mode=on on PostgreSQL plus a passed restore drill. \
-                     Restoring into the live database is always a manual, offline step.",
-        }),
+        PitrStatus {
+            pitr_ready,
+            wal_archiving,
+            archive_mode,
+            wal_level,
+            archive_command,
+            archiver: archiver.map(|a| PitrArchiver {
+                archived_count: a.archived_count,
+                failed_count: a.failed_count,
+                last_archived_time: a.last_archived_time,
+                last_failed_time: a.last_failed_time,
+            }),
+            restore_drills: PitrDrills {
+                passed: drills.0,
+                total: drills.1,
+                last_passed_at: last_drill,
+            },
+            note: "PITR requires archive_mode=on on PostgreSQL plus a passed restore drill. \
+                   Restoring into the live database is always a manual, offline step."
+                .into(),
+        },
     ))
 }
 

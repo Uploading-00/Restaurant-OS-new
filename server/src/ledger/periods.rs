@@ -5,7 +5,7 @@ use axum::extract::{Path, State};
 use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
@@ -13,15 +13,24 @@ use crate::rbac::middleware::AuthContext;
 use crate::response::{created, ok};
 use crate::state::{AppState, RequestId};
 
+use super::wire::LedgerPeriod;
+
 pub(super) async fn list_periods(
     State(state): State<AppState>,
     RequestId(request_id): RequestId,
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("ledger.view")?;
-    let rows: Vec<(String, DateTime<Utc>, String, Option<String>)> = sqlx::query_as(
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        period: String,
+        locked_at: DateTime<Utc>,
+        locked_by_name: Option<String>,
+        notes: Option<String>,
+    }
+    let rows: Vec<Row> = sqlx::query_as(
         r#"
-        SELECT p.period, p.locked_at, u.username, p.notes
+        SELECT p.period, p.locked_at, u.username AS locked_by_name, p.notes
         FROM ledger_periods p LEFT JOIN users u ON u.id = p.locked_by
         ORDER BY p.period DESC
         "#,
@@ -30,10 +39,13 @@ pub(super) async fn list_periods(
     .await
     .map_err(ApiError::from)?;
 
-    let items: Vec<Value> = rows
+    let items: Vec<LedgerPeriod> = rows
         .into_iter()
-        .map(|(period, locked_at, username, notes)| {
-            json!({ "period": period, "locked_at": locked_at, "locked_by_name": username, "notes": notes })
+        .map(|row| LedgerPeriod {
+            period: row.period,
+            locked_at: row.locked_at,
+            locked_by_name: row.locked_by_name,
+            notes: row.notes,
         })
         .collect();
     Ok(ok(&request_id.to_string(), json!({ "items": items })))

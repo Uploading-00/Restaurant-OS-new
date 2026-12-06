@@ -104,6 +104,29 @@ export type { PrintJobLease } from './generated/PrintJobLease';
 export type { PrintJobClaim } from './generated/PrintJobClaim';
 export type { Employee } from './generated/Employee';
 export type { Customer } from './generated/Customer';
+export type { LedgerAccountType } from './generated/LedgerAccountType';
+export type { LedgerEntrySourceType } from './generated/LedgerEntrySourceType';
+export type { LedgerAccount } from './generated/LedgerAccount';
+export type { JournalLine } from './generated/JournalLine';
+export type { JournalEntry } from './generated/JournalEntry';
+export type { TrialBalanceRow } from './generated/TrialBalanceRow';
+export type { TrialBalance } from './generated/TrialBalance';
+export type { LedgerPeriod } from './generated/LedgerPeriod';
+export type { BackupKind } from './generated/BackupKind';
+export type { BackupStatus } from './generated/BackupStatus';
+export type { BackupCopyStatus } from './generated/BackupCopyStatus';
+export type { RestoreDrillStatus } from './generated/RestoreDrillStatus';
+export type { BackupCopy } from './generated/BackupCopy';
+export type { BackupRecord } from './generated/BackupRecord';
+export type { BackupCreated } from './generated/BackupCreated';
+export type { BackupSchedule } from './generated/BackupSchedule';
+export type { BackupDestination } from './generated/BackupDestination';
+export type { RestoreDrillDetails } from './generated/RestoreDrillDetails';
+export type { RestoreDrill } from './generated/RestoreDrill';
+export type { RestoreDrillVerification } from './generated/RestoreDrillVerification';
+export type { PitrArchiver } from './generated/PitrArchiver';
+export type { PitrDrills } from './generated/PitrDrills';
+export type { PitrStatus } from './generated/PitrStatus';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -301,133 +324,6 @@ export type ReportPayload =
 // `Employee` and `Customer` are generated from the Rust structs that
 // serialize them; see the re-exports above.
 
-export interface BackupCopy {
-  destination_id: string;
-  label: string;
-  status: 'copied' | 'failed';
-  error: string | null;
-}
-
-export interface BackupRecord {
-  id: string;
-  filename: string;
-  size_bytes: number;
-  sha256: string;
-  kind: 'manual' | 'scheduled';
-  status: 'completed' | 'failed';
-  error: string | null;
-  duration_ms: number;
-  created_by_name: string | null;
-  created_at: string;
-  copies?: BackupCopy[] | null;
-}
-
-/** Phase 9 — schedule, retention and extra destinations. */
-export interface BackupSchedule {
-  schedule_enabled: boolean;
-  interval_hours: number;
-  retention_count: number;
-  retention_days: number;
-  last_run_at: string | null;
-  last_run_status: 'completed' | 'failed' | null;
-  next_run_at: string | null;
-}
-
-export interface BackupDestination {
-  id: string;
-  label: string;
-  path: string;
-  enabled: boolean;
-  last_copy_at: string | null;
-  last_error: string | null;
-}
-
-export interface RestoreDrill {
-  id: string;
-  backup_id: string | null;
-  status: 'passed' | 'failed';
-  target_database: string;
-  schema_version: number | null;
-  tables_checked: number;
-  rows_checked: number;
-  duration_ms: number;
-  details: { problems?: string[] };
-  error: string | null;
-  notes: string | null;
-  performed_by_name: string | null;
-  created_at: string;
-}
-
-export interface PitrStatus {
-  pitr_ready: boolean;
-  wal_archiving: boolean;
-  archive_mode: string;
-  wal_level: string;
-  restore_drills: { passed: number; total: number; last_passed_at: string | null };
-  note: string;
-}
-
-// ---------------------------------------------------------------------------
-// Phase 9 — General ledger (double-entry journal)
-// ---------------------------------------------------------------------------
-
-export type LedgerAccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
-
-export interface LedgerAccount {
-  id: string;
-  code: string;
-  name_ar: string;
-  name_en: string;
-  type: LedgerAccountType;
-  is_system: boolean;
-  is_active: boolean;
-  total_debit: string;
-  total_credit: string;
-  balance: string;
-}
-
-export interface TrialBalanceRow {
-  code: string;
-  name_ar: string;
-  name_en: string;
-  type: LedgerAccountType;
-  debit: string;
-  credit: string;
-  balance: string;
-}
-
-export interface TrialBalance {
-  from: string;
-  to: string;
-  currency: string;
-  items: TrialBalanceRow[];
-  debit_total: string;
-  credit_total: string;
-  balanced: boolean;
-}
-
-export interface JournalLine {
-  account_code: string;
-  account_name: string;
-  debit: string;
-  credit: string;
-}
-
-export interface JournalEntry {
-  id: string;
-  entry_number: number;
-  entry_date: string;
-  memo: string;
-  source_type: 'payment' | 'invoice' | 'purchase_receipt' | 'manual' | 'reversal';
-  source_id: string | null;
-  posted_by: string | null;
-  posted_by_name: string | null;
-  lines: JournalLine[];
-}
-
-export interface LedgerPeriod {
-  period: string;
-  locked_at: string;
-  locked_by_name: string | null;
-  notes: string | null;
-}
+// The backup archive/schedule/destination/drill/PITR shapes and the general
+// ledger (accounts, journal, trial balance, locked periods) are generated from
+// the Rust structs that serialize them; see the re-exports above.

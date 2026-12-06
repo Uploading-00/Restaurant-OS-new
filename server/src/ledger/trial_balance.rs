@@ -2,7 +2,6 @@
 
 use axum::extract::{Query, State};
 use rust_decimal::Decimal;
-use serde_json::json;
 
 use crate::error::{ApiError, ApiResult};
 use crate::money::round2;
@@ -12,13 +11,14 @@ use crate::state::{AppState, RequestId};
 
 use super::journal::{resolve_range, RangeQuery};
 use super::posting::money;
+use super::wire::{LedgerAccountType, TrialBalance, TrialBalanceRow};
 
 #[derive(sqlx::FromRow)]
 struct TrialRow {
     code: String,
     name_ar: String,
     name_en: String,
-    kind: String,
+    kind: LedgerAccountType,
     debit: Decimal,
     credit: Decimal,
 }
@@ -52,22 +52,25 @@ pub(super) async fn trial_balance(
 
     let mut debit_total = Decimal::ZERO;
     let mut credit_total = Decimal::ZERO;
-    let mut items = Vec::with_capacity(rows.len());
+    let mut items: Vec<TrialBalanceRow> = Vec::with_capacity(rows.len());
     for row in rows {
         let debit = round2(row.debit);
         let credit = round2(row.credit);
         debit_total += debit;
         credit_total += credit;
-        let natural = match row.kind.as_str() {
-            "asset" | "expense" => debit - credit,
+        let natural = match row.kind {
+            LedgerAccountType::Asset | LedgerAccountType::Expense => debit - credit,
             _ => credit - debit,
         };
-        items.push(json!({
-            "code": row.code, "name_ar": row.name_ar, "name_en": row.name_en,
-            "type": row.kind,
-            "debit": money(debit), "credit": money(credit),
-            "balance": money(natural),
-        }));
+        items.push(TrialBalanceRow {
+            code: row.code,
+            name_ar: row.name_ar,
+            name_en: row.name_en,
+            account_type: row.kind,
+            debit: money(debit),
+            credit: money(credit),
+            balance: money(natural),
+        });
     }
 
     let currency: String =
@@ -79,14 +82,14 @@ pub(super) async fn trial_balance(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "from": range.from.to_string(),
-            "to": range.to.to_string(),
-            "currency": currency,
-            "items": items,
-            "debit_total": money(debit_total),
-            "credit_total": money(credit_total),
-            "balanced": round2(debit_total) == round2(credit_total),
-        }),
+        TrialBalance {
+            from: range.from.to_string(),
+            to: range.to.to_string(),
+            currency,
+            items,
+            debit_total: money(debit_total),
+            credit_total: money(credit_total),
+            balanced: round2(debit_total) == round2(credit_total),
+        },
     ))
 }

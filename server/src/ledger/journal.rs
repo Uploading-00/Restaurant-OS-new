@@ -6,7 +6,7 @@ use axum::Json;
 use chrono::{Datelike, Duration, NaiveDate};
 use rust_decimal::Decimal;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -17,6 +17,7 @@ use crate::response::{created, ok, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::posting::{business_date, money, post_entry, reverse_entry, Line};
+use super::wire::{JournalEntry, JournalLine, LedgerEntrySourceType};
 
 pub(super) fn parse_date(value: &str) -> ApiResult<NaiveDate> {
     NaiveDate::parse_from_str(value, "%Y-%m-%d")
@@ -97,7 +98,7 @@ pub(super) async fn list_entries(
         i64,
         NaiveDate,
         String,
-        String,
+        LedgerEntrySourceType,
         Option<Uuid>,
         Option<Uuid>,
         Option<String>,
@@ -140,25 +141,30 @@ pub(super) async fn list_entries(
     .await
     .map_err(ApiError::from)?;
 
-    let mut by_entry: std::collections::HashMap<Uuid, Vec<Value>> =
+    let mut by_entry: std::collections::HashMap<Uuid, Vec<JournalLine>> =
         std::collections::HashMap::new();
     for (entry_id, code, name, debit, credit) in line_rows {
-        by_entry.entry(entry_id).or_default().push(json!({
-            "account_code": code, "account_name": name,
-            "debit": money(debit), "credit": money(credit),
-        }));
+        by_entry.entry(entry_id).or_default().push(JournalLine {
+            account_code: code,
+            account_name: name,
+            debit: money(debit),
+            credit: money(credit),
+        });
     }
 
-    let items: Vec<Value> = rows
+    let items: Vec<JournalEntry> = rows
         .into_iter()
         .map(
-            |(id, number, date, memo, source_type, source_id, posted_by, username)| {
-                json!({
-                "id": id, "entry_number": number, "entry_date": date.to_string(),
-                "memo": memo, "source_type": source_type, "source_id": source_id,
-                "posted_by": posted_by, "posted_by_name": username,
-                    "lines": by_entry.remove(&id).unwrap_or_default(),
-                })
+            |(id, number, date, memo, source_type, source_id, posted_by, username)| JournalEntry {
+                id,
+                entry_number: number,
+                entry_date: date,
+                memo,
+                source_type,
+                source_id,
+                posted_by,
+                posted_by_name: username,
+                lines: by_entry.remove(&id).unwrap_or_default(),
             },
         )
         .collect();

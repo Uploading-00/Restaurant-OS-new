@@ -6,7 +6,7 @@ use axum::extract::State;
 use axum::Json;
 use rust_decimal::Decimal;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
@@ -15,6 +15,7 @@ use crate::response::{created, ok};
 use crate::state::{AppState, RequestId};
 
 use super::posting::money;
+use super::wire::{LedgerAccount, LedgerAccountType};
 
 // ---------------------------------------------------------------------------
 // Chart-of-accounts codes used by the generated postings (D-16)
@@ -45,7 +46,7 @@ pub(super) async fn list_accounts(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("ledger.view")?;
-    let rows: Vec<(Uuid, String, String, String, String, bool, bool)> = sqlx::query_as(
+    let rows: Vec<(Uuid, String, String, String, LedgerAccountType, bool, bool)> = sqlx::query_as(
         r#"
         SELECT id, code, name_ar, name_en, type, is_system, is_active
         FROM ledger_accounts ORDER BY code
@@ -70,17 +71,25 @@ pub(super) async fn list_accounts(
         by_account.insert(id, (debit, credit));
     }
 
-    let items: Vec<Value> = rows
+    let items: Vec<LedgerAccount> = rows
         .into_iter()
-        .map(|(id, code, name_ar, name_en, kind, is_system, is_active)| {
-            let (debit, credit) = by_account.get(&id).copied().unwrap_or_default();
-            json!({
-                "id": id, "code": code, "name_ar": name_ar, "name_en": name_en,
-                "type": kind, "is_system": is_system, "is_active": is_active,
-                "total_debit": money(debit), "total_credit": money(credit),
-                "balance": money(debit - credit),
-            })
-        })
+        .map(
+            |(id, code, name_ar, name_en, account_type, is_system, is_active)| {
+                let (debit, credit) = by_account.get(&id).copied().unwrap_or_default();
+                LedgerAccount {
+                    id,
+                    code,
+                    name_ar,
+                    name_en,
+                    account_type,
+                    is_system,
+                    is_active,
+                    total_debit: money(debit),
+                    total_credit: money(credit),
+                    balance: money(debit - credit),
+                }
+            },
+        )
         .collect();
 
     Ok(ok(&request_id.to_string(), json!({ "items": items })))

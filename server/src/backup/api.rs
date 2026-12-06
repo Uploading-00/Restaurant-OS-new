@@ -4,7 +4,7 @@ use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::audit::record;
@@ -18,6 +18,9 @@ use super::create::create_dump;
 use super::pitr::pitr_status;
 use super::restore::verify_restore;
 use super::retention::prune_backups;
+use super::wire::{
+    BackupCreated, BackupDestination, BackupRecord, BackupSchedule, BackupStatus, RestoreDrill,
+};
 
 #[derive(Deserialize)]
 struct BackupBody {
@@ -53,10 +56,13 @@ async fn run_backup(
 
     Ok(created(
         &request_id.to_string(),
-        json!({
-            "id": dump.id, "filename": dump.filename, "size_bytes": dump.size_bytes,
-            "sha256": dump.sha256, "duration_ms": dump.duration_ms,
-        }),
+        BackupCreated {
+            id: dump.id,
+            filename: dump.filename,
+            size_bytes: dump.size_bytes,
+            sha256: dump.sha256,
+            duration_ms: dump.duration_ms,
+        },
     ))
 }
 
@@ -83,21 +89,7 @@ async fn list_backups(
         .await
         .map_err(ApiError::from)?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        filename: String,
-        size_bytes: i64,
-        sha256: String,
-        kind: String,
-        status: String,
-        error: Option<String>,
-        duration_ms: i32,
-        created_by_name: Option<String>,
-        created_at: DateTime<Utc>,
-        copies: Option<Value>,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<BackupRecord> = sqlx::query_as(
         r#"
         SELECT b.id, b.filename, b.size_bytes, b.sha256, b.kind, b.status, b.error,
                b.duration_ms, u.username AS created_by_name, b.created_at,
@@ -220,17 +212,6 @@ async fn delete_backup(
 // HTTP — schedule & retention settings
 // ---------------------------------------------------------------------------
 
-#[derive(serde::Serialize)]
-struct ScheduleView {
-    schedule_enabled: bool,
-    interval_hours: i32,
-    retention_count: i32,
-    retention_days: i32,
-    last_run_at: Option<DateTime<Utc>>,
-    last_run_status: Option<String>,
-    next_run_at: Option<DateTime<Utc>>,
-}
-
 async fn get_schedule(
     State(state): State<AppState>,
     RequestId(request_id): RequestId,
@@ -243,7 +224,7 @@ async fn get_schedule(
         i32,
         i32,
         Option<DateTime<Utc>>,
-        Option<String>,
+        Option<BackupStatus>,
     ) = sqlx::query_as(
         "SELECT schedule_enabled, interval_hours, retention_count, retention_days, last_run_at, last_run_status FROM backup_settings WHERE id",
     )
@@ -264,7 +245,7 @@ async fn get_schedule(
 
     Ok(ok(
         &request_id.to_string(),
-        json!(ScheduleView {
+        BackupSchedule {
             schedule_enabled: enabled,
             interval_hours,
             retention_count,
@@ -272,7 +253,7 @@ async fn get_schedule(
             last_run_at,
             last_run_status,
             next_run_at,
-        }),
+        },
     ))
 }
 
@@ -373,16 +354,7 @@ async fn list_destinations(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("system.backup")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        label: String,
-        path: String,
-        enabled: bool,
-        last_copy_at: Option<DateTime<Utc>>,
-        last_error: Option<String>,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<BackupDestination> = sqlx::query_as(
         "SELECT id, label, path, enabled, last_copy_at, last_error FROM backup_destinations ORDER BY label",
     )
     .fetch_all(&state.pool)
@@ -490,23 +462,7 @@ async fn list_drills(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("system.backup")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        backup_id: Option<Uuid>,
-        status: String,
-        target_database: String,
-        schema_version: Option<i64>,
-        tables_checked: i32,
-        rows_checked: i64,
-        duration_ms: i32,
-        details: Value,
-        error: Option<String>,
-        notes: Option<String>,
-        performed_by_name: Option<String>,
-        created_at: DateTime<Utc>,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<RestoreDrill> = sqlx::query_as(
         r#"
         SELECT d.id, d.backup_id, d.status, d.target_database, d.schema_version,
                d.tables_checked, d.rows_checked, d.duration_ms, d.details, d.error,

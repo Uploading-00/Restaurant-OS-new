@@ -223,8 +223,13 @@ apps/<app>/src/
   `ProductsReport` · `HoursReport` · `InventoryReport` · `PurchasesReport` · `FinancialReport` مع
   صفوفها) وkds/printing (`KdsTicketStatus` · `KdsItemStatus` · `KdsStation` · `KdsTicketItem` ·
   `KdsTicket` · `PrintJobKind` · `PrintJobStatus` · `PrintJob` · `PrintJobLease` · `PrintJobClaim`)
-  وhr (`Employee` · `Customer`) مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها الخادم فعلاً**، مع
-  `npm run check:types` وخطوة CI للانحراف.
+  وhr (`Employee` · `Customer`) وledger (`LedgerAccountType` · `LedgerEntrySourceType` ·
+  `LedgerAccount` · `JournalLine` · `JournalEntry` · `TrialBalanceRow` · `TrialBalance` ·
+  `LedgerPeriod`) وbackup (`BackupKind` · `BackupStatus` · `BackupCopyStatus` ·
+  `RestoreDrillStatus` · `BackupCopy` · `BackupRecord` · `BackupCreated` · `BackupSchedule` ·
+  `BackupDestination` · `RestoreDrillDetails` · `RestoreDrill` · `RestoreDrillVerification` ·
+  `PitrArchiver` · `PitrDrills` · `PitrStatus`) مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها
+  الخادم فعلاً**، مع `npm run check:types` وخطوة CI للانحراف.
   بقية الأنواع يدوية وتُولَّد تباعاً عند تحويل مساراتها
   إلى DTOs مُعرّفة في Rust.
 - الشاشات الضخمة (G10) تُقسَّم بالترتيب: Inventory → Reports → Catalog → Purchasing → Ledger.
@@ -520,8 +525,9 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `ReportPeriodTotals` · `SalesReport` · `ProductsReport` · `HoursReport` · `InventoryReport` ·
 `PurchasesReport` · `FinancialReport`) وkds/printing (`KdsTicketStatus` · `KdsItemStatus` ·
 `KdsStation` · `KdsTicketItem` · `KdsTicket` · `PrintJobKind` · `PrintJobStatus` · `PrintJob` ·
-`PrintJobLease` · `PrintJobClaim`) وhr (`Employee` · `Customer`) مُولَّدة بـ`ts-rs` ومفحوصة ضد
-الانحراف في CI؛
+`PrintJobLease` · `PrintJobClaim`) وhr (`Employee` · `Customer`) وledger/backup (`LedgerAccount` ·
+`JournalEntry` · `TrialBalance` · `LedgerPeriod` · `BackupRecord` · `BackupSchedule` ·
+`BackupDestination` · `RestoreDrill` · `PitrStatus` …) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
 بقية الأنواع تُنقل تدريجياً.
 
 **ما تبقى داخل M1:** بقية `packages/types` (inventory · purchasing · reports · settings · …) كـDTOs

@@ -4,6 +4,25 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة ledger/backup من Rust
+
+- **`server/src/ledger/wire.rs` جديد:** `LedgerAccount` · `JournalLine` · `JournalEntry` ·
+  `TrialBalanceRow` · `TrialBalance` · `LedgerPeriod`، تُصدَّر إلى `packages/types/src/generated/`.
+  `coa`/`journal`/`trial_balance`/`periods` تبني هذه البنى بدل `json!` (المال ما زال `money()`).
+- **`server/src/backup/wire.rs` جديد:** `BackupRecord` · `BackupCopy` · `BackupCreated` ·
+  `BackupSchedule` · `BackupDestination` · `RestoreDrill` · `RestoreDrillDetails` ·
+  `RestoreDrillVerification` (رد فحص الاستعادة) · `PitrStatus` مع `PitrArchiver`/`PitrDrills`.
+  `copies` و`details` يُفكَّكان مباشرةً من أعمدة JSON بـ`#[sqlx(json)]` بدل `serde_json::Value`.
+- **ستة enums حقيقية:** `LedgerAccountType` · `LedgerEntrySourceType` · `BackupKind` ·
+  `BackupStatus` · `BackupCopyStatus` · `RestoreDrillStatus` — كلها `sqlx::Type` مع
+  `type_name = "TEXT"` ومطابقة لـCHECK في المخطط، مع اختبارين يحرسان نوع الأعمدة.
+- **تصحيحان للعقد اليدوي:** `PitrStatus` صار يحمل `archive_command` و`archiver` اللذين كان
+  الخادم يرسلهما دائماً، و`RestoreDrill.details` صار `{ problems, verified_schema_version }`
+  بدل `{ problems? }` التخميني.
+- **`packages/types/src/index.ts`:** حُذفت 14 تعريفاً يدوياً وأُعيد تصدير المُولّد (الآن 110 توليداً).
+- **التحقق:** توليد 110/110 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 151 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة hr/customers من Rust
 
 - **`server/src/hr/wire.rs` جديد:** `Employee` (مع `username` من الحساب المرتبط و`hire_date` تاريخاً)
