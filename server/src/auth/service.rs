@@ -250,22 +250,19 @@ pub fn issue_access_token(config: &Config, user_id: Uuid, session_id: Uuid) -> A
         iat: now,
         exp: now + config.access_ttl_secs,
     };
-    jsonwebtoken::encode(
-        &jsonwebtoken::Header::default(),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_secret(config.jwt_secret.as_bytes()),
-    )
-    .map_err(|e| ApiError::internal(format!("jwt encode failed: {e}")))
+    // jsonwebtoken 12: key constructors are fallible.
+    let key = jsonwebtoken::EncodingKey::from_secret(config.jwt_secret.as_bytes())
+        .map_err(|e| ApiError::internal(format!("jwt key build failed: {e}")))?;
+    jsonwebtoken::encode(&jsonwebtoken::Header::default(), &claims, &key)
+        .map_err(|e| ApiError::internal(format!("jwt encode failed: {e}")))
 }
 
 pub fn decode_access_token(config: &Config, token: &str) -> ApiResult<AccessClaims> {
-    jsonwebtoken::decode::<AccessClaims>(
-        token,
-        &jsonwebtoken::DecodingKey::from_secret(config.jwt_secret.as_bytes()),
-        &jsonwebtoken::Validation::default(),
-    )
-    .map(|d| d.claims)
-    .map_err(|_| ApiError::Unauthorized)
+    let key = jsonwebtoken::DecodingKey::from_secret(config.jwt_secret.as_bytes())
+        .map_err(|_| ApiError::Unauthorized)?;
+    jsonwebtoken::decode::<AccessClaims>(token, &key, &jsonwebtoken::Validation::default())
+        .map(|d| d.claims)
+        .map_err(|_| ApiError::Unauthorized)
 }
 
 // ---------------------------------------------------------------------------
