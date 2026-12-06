@@ -4,6 +4,22 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة X/Z والنظام والأجهزة والمدفوعات من Rust
+
+- **`server/src/reports/wire.rs`:** أُضيف `FinWindowReport` (تقرير X وإيصال Z) و`ZReport`
+  (سجل الإقفال)؛ `financial.rs` يبني البنتين بدل `json!`، و`payments_by_method` صار
+  `BTreeMap<String, String>` كما في تقارير المركز. قائمة Z صارت تُعيد `invoice_from`/`invoice_to`
+  اللذين وعد بهما العقد اليدوي وكان الاستعلام لا يجلبهما.
+- **`server/src/system/wire.rs` جديد:** `Health` — `status` اتحاد `ok|degraded` و`uptime_secs` رقماً.
+- **`server/src/rbac/wire.rs` جديد:** `Device` و`AuditLogEntry`؛ قائمتا `/devices` و`/audit-logs`
+  تقرآن البنتين مباشرة بـ`sqlx::FromRow` بدل بناء `serde_json::Value` لكل صف.
+- **`server/src/payments/wire.rs` جديد:** `PaymentMethod` و`PaymentResult` (برد `replayed`).
+- **تصحيح للعقد اليدوي:** `Device.app_type` صار يشمل `qr` و`kiosk` (وهما يُقبلان في
+  `/devices/register` ويُخزنان فعلاً) بدل الست قيم الناقصة.
+- **`packages/types/src/index.ts`:** حُذفت سبع واجهات يدوية وأُعيد تصدير المُولّد (الآن 117 توليداً).
+- **التحقق:** توليد 117/117 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 158 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة ledger/backup من Rust
 
 - **`server/src/ledger/wire.rs` جديد:** `LedgerAccount` · `JournalLine` · `JournalEntry` ·

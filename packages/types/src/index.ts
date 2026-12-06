@@ -13,7 +13,6 @@
 
 import type { ApiSuccess } from './generated/ApiSuccess';
 import type { ApiFailure } from './generated/ApiFailure';
-import type { OrderStatus } from './generated/OrderStatus';
 import type { SalesReport } from './generated/SalesReport';
 import type { ProductsReport } from './generated/ProductsReport';
 import type { HoursReport } from './generated/HoursReport';
@@ -131,6 +130,13 @@ export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
 export type { Paged } from './generated/Paged';
+export type { Device } from './generated/Device';
+export type { AuditLogEntry } from './generated/AuditLogEntry';
+export type { PaymentMethod } from './generated/PaymentMethod';
+export type { PaymentResult } from './generated/PaymentResult';
+export type { Health } from './generated/Health';
+export type { FinWindowReport } from './generated/FinWindowReport';
+export type { ZReport } from './generated/ZReport';
 
 export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure;
 
@@ -176,25 +182,8 @@ export type EventName =
 // Auth & users
 // ---------------------------------------------------------------------------
 
-export interface Device {
-  id: string;
-  name: string;
-  app_type: 'pos' | 'kds' | 'waiter' | 'admin' | 'reports' | 'customer_display';
-  status: 'pending' | 'authorized' | 'revoked';
-  authorized_at: string | null;
-  last_seen_at: string | null;
-}
-
-export interface AuditLogEntry {
-  id: string;
-  occurred_at: string;
-  user_id: string | null;
-  username: string | null;
-  action: string;
-  entity_type: string | null;
-  entity_id: string | null;
-  details: Record<string, unknown> | null;
-}
+// `Device` and `AuditLogEntry` are generated from the Rust structs that
+// serialize them; see the re-exports above.
 
 // ---------------------------------------------------------------------------
 // Catalog
@@ -212,36 +201,16 @@ export interface AuditLogEntry {
 // Payments & invoices
 // ---------------------------------------------------------------------------
 
-export interface PaymentMethod {
-  id: string;
-  code: string;
-  name: string;
-  is_active: boolean;
-}
-
-export interface PaymentResult {
-  payment_id: string;
-  amount: string;
-  paid_total: string;
-  due_total: string;
-  order_status: OrderStatus;
-  invoice_id: string | null;
-  invoice_number: string | null;
-  replayed: boolean;
-}
+// `PaymentMethod` and `PaymentResult` are generated from the Rust structs
+// that serialize them; see the re-exports above.
 
 /** Row returned by GET /invoices (list): no items, no cancellation detail. */
 // ---------------------------------------------------------------------------
 // System
 // ---------------------------------------------------------------------------
 
-export interface Health {
-  status: 'ok' | 'degraded';
-  database: boolean;
-  uptime_secs: number;
-  version: string;
-  public_url: string;
-}
+// `Health` is generated from the Rust struct that serializes it; see the
+// re-exports above.
 
 // ---------------------------------------------------------------------------
 // Reports (analytics dashboard feed — GET /reports/overview)
@@ -268,29 +237,9 @@ export interface Health {
 // Phase 6 — Financial close (X/Z) & backups
 // ---------------------------------------------------------------------------
 
-export interface FinWindowReport {
-  z_number: number | null;
-  currency: string;
-  window_started_at: string;
-  gross_sales: string;
-  discount_total: string;
-  tax_total: string;
-  net_sales: string;
-  refunds_total: string;
-  cash_expected: string;
-  orders_count: number;
-  invoices_count: number;
-  invoice_from: number | null;
-  invoice_to: number | null;
-  payments_by_method: Record<string, string>;
-}
-
-export interface ZReport extends FinWindowReport {
-  id: string;
-  business_date: string;
-  window_closed_at: string;
-  generated_by_name: string;
-}
+// `FinWindowReport` (X report and Z receipt) and `ZReport` (the close log)
+// are generated from the Rust structs that serialize them; see the
+// re-exports above.
 
 // ---------------------------------------------------------------------------
 // Phase 8 — Reports center & export

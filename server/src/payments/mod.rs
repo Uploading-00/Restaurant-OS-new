@@ -4,6 +4,7 @@
 //! - Full settlement completes the order and issues the invoice atomically.
 
 pub mod service;
+pub mod wire;
 
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
@@ -17,6 +18,8 @@ use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
+
+use wire::{PaymentMethod, PaymentResult};
 
 #[derive(Deserialize)]
 struct ListPaymentsQuery {
@@ -112,16 +115,12 @@ async fn list_payment_methods(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require_any(&["payments.view", "orders.view"])?;
-    let rows: Vec<(Uuid, String, String, bool)> = sqlx::query_as(
+    let items: Vec<PaymentMethod> = sqlx::query_as(
         "SELECT id, code, name, is_active FROM payment_methods WHERE is_active = TRUE ORDER BY id",
     )
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(id, code, name, is_active)| json!({ "id": id, "code": code, "name": name, "is_active": is_active }))
-        .collect();
     Ok(ok(&request_id.to_string(), json!({ "items": items })))
 }
 
@@ -210,16 +209,16 @@ async fn create_payment(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({
-            "payment_id": result.payment_id,
-            "amount": result.amount.to_string(),
-            "paid_total": result.paid_total.to_string(),
-            "due_total": result.due_total.to_string(),
-            "order_status": result.order_status,
-            "invoice_id": result.invoice_id,
-            "invoice_number": result.invoice_number,
-            "replayed": replayed,
-        }),
+        PaymentResult {
+            payment_id: result.payment_id,
+            amount: result.amount.to_string(),
+            paid_total: result.paid_total.to_string(),
+            due_total: result.due_total.to_string(),
+            order_status: result.order_status,
+            invoice_id: result.invoice_id,
+            invoice_number: result.invoice_number,
+            replayed,
+        },
     ))
 }
 

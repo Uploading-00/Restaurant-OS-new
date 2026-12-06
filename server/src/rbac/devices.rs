@@ -14,6 +14,7 @@ use crate::audit::{record, AuditActor};
 use crate::auth::service;
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
+use crate::rbac::wire::Device;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
@@ -88,14 +89,7 @@ async fn list(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("devices.view")?;
-    let rows: Vec<(
-        Uuid,
-        String,
-        String,
-        String,
-        Option<chrono::DateTime<chrono::Utc>>,
-        Option<chrono::DateTime<chrono::Utc>>,
-    )> = sqlx::query_as(
+    let items: Vec<Device> = sqlx::query_as(
         r#"
             SELECT id, name, app_type, status, authorized_at, last_seen_at
             FROM devices ORDER BY created_at DESC
@@ -105,15 +99,6 @@ async fn list(
     .await
     .map_err(ApiError::from)?;
 
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(
-            |(id, name, app_type, status, authorized_at, last_seen_at)| {
-                json!({ "id": id, "name": name, "app_type": app_type, "status": status,
-                    "authorized_at": authorized_at, "last_seen_at": last_seen_at })
-            },
-        )
-        .collect();
     Ok(ok(&request_id.to_string(), json!({ "items": items })))
 }
 

@@ -2,10 +2,10 @@
 
 use axum::extract::{Query, State};
 use serde::Deserialize;
-use serde_json::json;
 use uuid::Uuid;
 
 use super::middleware::AuthContext;
+use super::wire::AuditLogEntry;
 use crate::error::{ApiError, ApiResult};
 use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
@@ -37,16 +37,7 @@ pub(super) async fn list_audit_logs(
     let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
     let action_pattern = q.action.as_deref().map(|s| format!("{s}%"));
 
-    let rows: Vec<(
-        Uuid,
-        Option<chrono::DateTime<chrono::Utc>>,
-        Option<Uuid>,
-        Option<String>,
-        String,
-        Option<String>,
-        Option<Uuid>,
-        Option<serde_json::Value>,
-    )> = sqlx::query_as(
+    let rows: Vec<AuditLogEntry> = sqlx::query_as(
         r#"
             SELECT id, occurred_at, user_id, username, action, entity_type, entity_id, details
             FROM audit_logs
@@ -101,13 +92,7 @@ pub(super) async fn list_audit_logs(
     .await
     .map_err(ApiError::from)?;
 
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(id, occurred_at, user_id, username, action, entity_type, entity_id, details)| {
-            json!({ "id": id, "occurred_at": occurred_at, "user_id": user_id, "username": username,
-                    "action": action, "entity_type": entity_type, "entity_id": entity_id, "details": details })
-        })
-        .collect();
+    let items = rows;
 
     Ok(ok(
         &request_id.to_string(),

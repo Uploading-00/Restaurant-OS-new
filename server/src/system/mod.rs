@@ -9,6 +9,7 @@
 pub mod health;
 pub mod install;
 pub mod metrics;
+pub mod wire;
 pub mod ws;
 
 use axum::routing::get;

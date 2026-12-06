@@ -6,12 +6,14 @@
 //! (D-13). Refunds are voided payments: excluded from sales, summed into
 //! `refunds_total` by voided_at. Aggregation is always server-computed.
 
+use std::collections::BTreeMap;
+
 use axum::extract::{Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use rust_decimal::Decimal;
 use serde::Deserialize;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::audit::{record, AuditActor};
@@ -19,6 +21,8 @@ use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::ok;
 use crate::state::{AppState, RequestId};
+
+use super::wire::{FinWindowReport, ZReport};
 
 /// Aggregated window totals.
 #[derive(Debug, Default)]
@@ -33,7 +37,7 @@ struct Totals {
     invoices_count: i64,
     invoice_from: Option<i64>,
     invoice_to: Option<i64>,
-    by_method: Map<String, Value>,
+    by_method: BTreeMap<String, String>,
 }
 
 /// Money display: exactly 2 decimals regardless of the aggregate's scale.
@@ -154,9 +158,9 @@ async fn compute_window(
 
     let cash_expected = cash_received - cash_refunded;
 
-    let by_method: Map<String, Value> = methods
+    let by_method: BTreeMap<String, String> = methods
         .into_iter()
-        .map(|m| (m.method, json!(f2(m.total))))
+        .map(|m| (m.method, f2(m.total)))
         .collect();
 
     Ok(Totals {
@@ -184,28 +188,28 @@ async fn window_start(pool: &sqlx::PgPool) -> ApiResult<chrono::DateTime<chrono:
     Ok(last_closed.unwrap_or(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH))
 }
 
-fn to_json(
+fn window_report(
     t: &Totals,
     currency: &str,
     started_at: chrono::DateTime<chrono::Utc>,
     z_number: Option<i64>,
-) -> Value {
-    json!({
-        "z_number": z_number,
-        "currency": currency,
-        "window_started_at": started_at.to_rfc3339(),
-        "gross_sales": f2(t.gross_sales),
-        "discount_total": f2(t.discount_total),
-        "tax_total": f2(t.tax_total),
-        "net_sales": f2(t.net_sales),
-        "refunds_total": f2(t.refunds_total),
-        "cash_expected": f2(t.cash_expected),
-        "orders_count": t.orders_count,
-        "invoices_count": t.invoices_count,
-        "invoice_from": t.invoice_from,
-        "invoice_to": t.invoice_to,
-        "payments_by_method": t.by_method,
-    })
+) -> FinWindowReport {
+    FinWindowReport {
+        z_number,
+        currency: currency.to_string(),
+        window_started_at: started_at.to_rfc3339(),
+        gross_sales: f2(t.gross_sales),
+        discount_total: f2(t.discount_total),
+        tax_total: f2(t.tax_total),
+        net_sales: f2(t.net_sales),
+        refunds_total: f2(t.refunds_total),
+        cash_expected: f2(t.cash_expected),
+        orders_count: t.orders_count,
+        invoices_count: t.invoices_count,
+        invoice_from: t.invoice_from,
+        invoice_to: t.invoice_to,
+        payments_by_method: t.by_method.clone(),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +232,7 @@ async fn x_report(
     let totals = compute_window(&state.pool, since).await?;
     Ok(ok(
         &request_id.to_string(),
-        to_json(&totals, &currency, since, None),
+        window_report(&totals, &currency, since, None),
     ))
 }
 
@@ -361,7 +365,7 @@ async fn generate_z(
 
     Ok(crate::response::created(
         &request_id.to_string(),
-        to_json(&totals, &currency, since, Some(z_number)),
+        window_report(&totals, &currency, since, Some(z_number)),
     ))
 }
 
@@ -388,7 +392,7 @@ async fn list_z(
         .await
         .map_err(ApiError::from)?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
+    #[derive(sqlx::FromRow)]
     struct Row {
         id: Uuid,
         z_number: i64,
@@ -404,14 +408,17 @@ async fn list_z(
         cash_expected: Decimal,
         orders_count: i32,
         invoices_count: i32,
+        invoice_from: Option<i64>,
+        invoice_to: Option<i64>,
         payments_by_method: Value,
         generated_by_name: String,
     }
-    let items: Vec<Row> = sqlx::query_as(
+    let rows: Vec<Row> = sqlx::query_as(
         r#"
         SELECT z.id, z.z_number, z.business_date, z.window_started_at, z.window_closed_at,
                z.currency, z.gross_sales, z.discount_total, z.tax_total, z.net_sales,
                z.refunds_total, z.cash_expected, z.orders_count, z.invoices_count,
+               z.invoice_from, z.invoice_to,
                z.payments_by_method, u.username AS generated_by_name
         FROM z_reports z JOIN users u ON u.id = z.generated_by
         ORDER BY z.z_number DESC LIMIT $1 OFFSET $2
@@ -422,6 +429,30 @@ async fn list_z(
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
+
+    let items: Vec<ZReport> = rows
+        .into_iter()
+        .map(|r| ZReport {
+            id: r.id,
+            z_number: r.z_number,
+            business_date: r.business_date.to_string(),
+            window_started_at: r.window_started_at.to_rfc3339(),
+            window_closed_at: r.window_closed_at,
+            currency: r.currency,
+            gross_sales: r.gross_sales.to_string(),
+            discount_total: r.discount_total.to_string(),
+            tax_total: r.tax_total.to_string(),
+            net_sales: r.net_sales.to_string(),
+            refunds_total: r.refunds_total.to_string(),
+            cash_expected: r.cash_expected.to_string(),
+            orders_count: i64::from(r.orders_count),
+            invoices_count: i64::from(r.invoices_count),
+            invoice_from: r.invoice_from,
+            invoice_to: r.invoice_to,
+            payments_by_method: serde_json::from_value(r.payments_by_method).unwrap_or_default(),
+            generated_by_name: r.generated_by_name,
+        })
+        .collect();
 
     Ok(ok(
         &request_id.to_string(),

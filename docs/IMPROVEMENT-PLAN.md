@@ -527,10 +527,12 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `KdsStation` · `KdsTicketItem` · `KdsTicket` · `PrintJobKind` · `PrintJobStatus` · `PrintJob` ·
 `PrintJobLease` · `PrintJobClaim`) وhr (`Employee` · `Customer`) وledger/backup (`LedgerAccount` ·
 `JournalEntry` · `TrialBalance` · `LedgerPeriod` · `BackupRecord` · `BackupSchedule` ·
-`BackupDestination` · `RestoreDrill` · `PitrStatus` …) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
+`BackupDestination` · `RestoreDrill` · `PitrStatus` …) وX/Z (`FinWindowReport` · `ZReport`)
+وsystem (`Health`) وأجهزة/تدقيق (`Device` · `AuditLogEntry`) ومدفوعات (`PaymentMethod` ·
+`PaymentResult`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI — **117 توليداً**؛
 بقية الأنواع تُنقل تدريجياً.
 
-**ما تبقى داخل M1:** بقية `packages/types` (inventory · purchasing · reports · settings · …) كـDTOs
+**ما تبقى داخل M1:** بقية `packages/types` (settings · …) كـDTOs
 مُولّدة · فيض جهاز QR/Kiosk (`/device/menu`) كـDTOs مُولّدة ·
 Vite 8 في فرع منفصل · `knip` للواجهة (اختياري).
 

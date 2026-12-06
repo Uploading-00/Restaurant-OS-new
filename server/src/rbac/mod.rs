@@ -5,6 +5,7 @@
 pub mod app_type;
 pub mod devices;
 pub mod middleware;
+pub mod wire;
 
 mod audit;
 mod guards;

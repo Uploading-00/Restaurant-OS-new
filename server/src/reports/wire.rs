@@ -11,8 +11,10 @@
 
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use ts_rs::TS;
+use uuid::Uuid;
 
 use crate::catalog::inventory::wire::InventoryUnit;
 
@@ -287,6 +289,67 @@ pub struct PurchasesReport {
     pub to: String,
     pub totals: PurchasesReportTotals,
     pub rows: Vec<PurchaseReportRow>,
+}
+
+// ---------------------------------------------------------------------------
+// Financial close — X / Z
+// ---------------------------------------------------------------------------
+
+/// `GET /reports/x` and the `POST /reports/z` receipt: totals of the open
+/// business-day window (money preformatted by `f2`, D-13).
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct FinWindowReport {
+    /// Sequential close number; `null` while the window is still open.
+    #[ts(type = "number | null")]
+    pub z_number: Option<i64>,
+    pub currency: String,
+    pub window_started_at: String,
+    pub gross_sales: String,
+    pub discount_total: String,
+    pub tax_total: String,
+    pub net_sales: String,
+    pub refunds_total: String,
+    pub cash_expected: String,
+    #[ts(type = "number")]
+    pub orders_count: i64,
+    #[ts(type = "number")]
+    pub invoices_count: i64,
+    #[ts(type = "number | null")]
+    pub invoice_from: Option<i64>,
+    #[ts(type = "number | null")]
+    pub invoice_to: Option<i64>,
+    pub payments_by_method: BTreeMap<String, String>,
+}
+
+/// One closed business day as `GET /reports/z` lists it: the persisted window
+/// totals plus the close metadata.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct ZReport {
+    pub id: Uuid,
+    #[ts(type = "number")]
+    pub z_number: i64,
+    pub business_date: String,
+    pub window_started_at: String,
+    pub window_closed_at: DateTime<Utc>,
+    pub currency: String,
+    pub gross_sales: String,
+    pub discount_total: String,
+    pub tax_total: String,
+    pub net_sales: String,
+    pub refunds_total: String,
+    pub cash_expected: String,
+    #[ts(type = "number")]
+    pub orders_count: i64,
+    #[ts(type = "number")]
+    pub invoices_count: i64,
+    #[ts(type = "number | null")]
+    pub invoice_from: Option<i64>,
+    #[ts(type = "number | null")]
+    pub invoice_to: Option<i64>,
+    pub payments_by_method: BTreeMap<String, String>,
+    pub generated_by_name: String,
 }
 
 /// `GET /reports/financial`: the X/Z totals over an arbitrary period.
