@@ -58,8 +58,9 @@ pub async fn prune_backups(pool: &PgPool, config: &Config) -> ApiResult<Vec<Stri
 
     let mut removed = Vec::new();
     for (id, filename) in doomed {
-        let path = std::path::Path::new(&config.backup_dir).join(&filename);
-        let _ = std::fs::remove_file(&path);
+        // Destination copies go with the archive, or extra destinations grow
+        // without bound (the rows cascade; the files never did).
+        super::remove_backup_files(pool, config, id, &filename).await;
         if sqlx::query("DELETE FROM backups WHERE id = $1")
             .bind(id)
             .execute(pool)

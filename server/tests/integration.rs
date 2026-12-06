@@ -1734,6 +1734,18 @@ async fn backup_lifecycle() {
         return;
     }
 
+    // An extra destination: the archive must fan out to it, and deleting the
+    // backup must take the copy with it (rows cascade, files used not to).
+    let dest_dir = std::env::temp_dir().join(format!("ros-test-dest-{}", std::process::id()));
+    let (status, _) = srv
+        .post(
+            "/system/backups/destinations",
+            Some(&owner),
+            json!({ "label": "usb", "path": dest_dir.to_string_lossy() }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "destination");
+
     // Create a backup.
     let (status, b) = srv
         .post("/system/backups", Some(&owner), json!({ "kind": "manual" }))
@@ -1746,6 +1758,12 @@ async fn backup_lifecycle() {
         "non-empty dump"
     );
     assert_eq!(b["data"]["sha256"].as_str().unwrap().len(), 64);
+
+    // The copy landed in the destination.
+    assert!(
+        dest_dir.join(&filename).exists(),
+        "destination copy must exist after fan-out"
+    );
 
     // Registered in the list.
     let (status, list) = srv.get("/system/backups", Some(&owner)).await;
@@ -1777,6 +1795,12 @@ async fn backup_lifecycle() {
     let (_, list) = srv.get("/system/backups", Some(&owner)).await;
     assert_eq!(list["data"]["total"], 0);
     assert!(!std::path::Path::new(&format!("/tmp/ros-test-backups-backup/{filename}")).exists());
+
+    // The destination copy went away with the archive.
+    assert!(
+        !dest_dir.join(&filename).exists(),
+        "destination copy must be removed with the backup"
+    );
 
     // RBAC: unauthenticated backup access → 401.
     let (status, _) = srv.get("/system/backups", None).await;

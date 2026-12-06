@@ -193,6 +193,9 @@ async fn delete_backup(
         std::fs::remove_file(&path)
             .map_err(|e| ApiError::Internal(format!("backup delete: {e}")))?;
     }
+    // Destination copies must go with the archive, or extra destinations
+    // grow without bound (the rows cascade, the files never did).
+    super::remove_backup_files(&state.pool, &state.config, backup_id, &filename).await;
     sqlx::query("DELETE FROM backups WHERE id = $1")
         .bind(backup_id)
         .execute(&state.pool)
