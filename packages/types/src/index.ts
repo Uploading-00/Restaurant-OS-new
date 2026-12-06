@@ -26,6 +26,10 @@ export type { ProductDetail } from './generated/ProductDetail';
 export type { TableStatus } from './generated/TableStatus';
 export type { TableRow } from './generated/TableRow';
 export type { TableSection } from './generated/TableSection';
+export type { ShiftStatus } from './generated/ShiftStatus';
+export type { ShiftTotals } from './generated/ShiftTotals';
+export type { Shift } from './generated/Shift';
+export type { ShiftSummary } from './generated/ShiftSummary';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -544,40 +548,6 @@ export interface Customer {
   is_active: boolean;
   created_at: string;
   updated_at: string;
-}
-
-export interface ShiftTotals {
-  gross_sales: string;
-  discount_total: string;
-  tax_total: string;
-  net_sales: string;
-  refunds_total: string;
-  cash_expected: string;
-  orders_count: number;
-  invoices_count: number;
-  payments_by_method: Record<string, string>;
-}
-
-export interface Shift {
-  id: string;
-  shift_number: number;
-  status: 'open' | 'closed';
-  opened_by?: string;
-  opened_by_name: string;
-  closed_by?: string | null;
-  closed_by_name: string | null;
-  opened_at: string;
-  closed_at: string | null;
-  opening_float: string;
-  expected_cash: string | null;
-  counted_cash: string | null;
-  variance: string | null;
-  notes: string | null;
-  closing_notes: string | null;
-  /** Present on current/detail payloads — live server-computed totals. */
-  totals?: ShiftTotals | null;
-  /** Present on history rows — completed payments collected under the shift. */
-  collected_total?: string;
 }
 
 export interface BackupCopy {

@@ -15,10 +15,12 @@
 //! just of the day's takings.
 //! Sales aggregates cover completed payments attributed to the shift.
 //!
-//! Split by responsibility: `totals` (the aggregation), `record` (loading and
-//! the JSON payload) and `api` (the endpoints). Routes are unchanged.
+//! Split by responsibility: `dto` (the wire types, exported to
+//! `packages/types`), `totals` (the aggregation), `record` (loading and the
+//! payload) and `api` (the endpoints). Routes are unchanged.
 
 pub mod api;
+pub mod dto;
 pub mod record;
 pub mod totals;
 

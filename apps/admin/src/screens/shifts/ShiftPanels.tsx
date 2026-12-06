@@ -4,7 +4,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import { Clock, UnlockKeyhole } from 'lucide-react';
-import type { Shift } from '@ros/types';
+import type { Shift, ShiftSummary } from '@ros/types';
 import { Badge, Button, Card, DataTable, EmptyState, Field, Input } from '@ros/ui';
 import { amount } from './format';
 
@@ -90,7 +90,7 @@ export function OpenShiftCard({
 }
 
 /** Closed shifts with their counted cash and variance. */
-export function ShiftHistoryCard({ shifts }: { shifts: Shift[] }) {
+export function ShiftHistoryCard({ shifts }: { shifts: ShiftSummary[] }) {
   const { t } = useTranslation();
 
   return (
@@ -98,7 +98,7 @@ export function ShiftHistoryCard({ shifts }: { shifts: Shift[] }) {
       {shifts.length === 0 ? (
         <EmptyState message={t('shifts.empty')} />
       ) : (
-        <DataTable<Shift>
+        <DataTable<ShiftSummary>
           rows={shifts}
           rowKey={(shift) => shift.id}
           columns={[
@@ -133,9 +133,7 @@ export function ShiftHistoryCard({ shifts }: { shifts: Shift[] }) {
               key: 'collected',
               header: t('shifts.collected'),
               render: (shift) => (
-                <span className="ros-num">
-                  {amount(shift.collected_total ?? shift.totals?.net_sales)}
-                </span>
+                <span className="ros-num">{amount(shift.collected_total)}</span>
               ),
             },
             {

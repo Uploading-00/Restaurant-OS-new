@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LockKeyhole } from 'lucide-react';
 import { api, ApiClientError } from '@ros/api-client';
-import type { Paged, Shift } from '@ros/types';
+import type { Paged, Shift, ShiftSummary } from '@ros/types';
 import { Button, ErrorState, Spinner, useToast } from '@ros/ui';
 import { CloseShiftDialog } from './shifts/CloseShiftDialog';
 import { CurrentShiftCard, OpenShiftCard, ShiftHistoryCard } from './shifts/ShiftPanels';
@@ -19,7 +19,7 @@ export function ShiftsScreen() {
   const { t } = useTranslation();
   const toast = useToast();
   const [current, setCurrent] = useState<Shift | null>(null);
-  const [history, setHistory] = useState<Shift[]>([]);
+  const [history, setHistory] = useState<ShiftSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openingFloat, setOpeningFloat] = useState('0');
@@ -33,7 +33,7 @@ export function ShiftsScreen() {
     try {
       const [currentData, historyData] = await Promise.all([
         api.get<{ shift: Shift | null }>('/shifts/current'),
-        api.get<Paged<Shift>>('/shifts?page_size=25'),
+        api.get<Paged<ShiftSummary>>('/shifts?page_size=25'),
       ]);
       setCurrent(currentData.shift);
       setHistory(historyData.items);

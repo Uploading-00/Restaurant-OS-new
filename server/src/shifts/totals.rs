@@ -1,21 +1,21 @@
 //! Shift aggregation: sales, refunds and the drawer's expected cash. Split out
 //! of `shifts`.
 
+use std::collections::BTreeMap;
+
 use rust_decimal::Decimal;
-use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
+
+use super::dto;
 
 pub(super) fn f2(d: Decimal) -> String {
     format!("{:.2}", d)
 }
 
-pub(super) fn opt_f2(d: Option<Decimal>) -> Value {
-    match d {
-        Some(v) => json!(f2(v)),
-        None => Value::Null,
-    }
+pub(super) fn opt_f2(d: Option<Decimal>) -> Option<String> {
+    d.map(f2)
 }
 
 #[derive(Debug, Default)]
@@ -28,22 +28,22 @@ pub(super) struct ShiftTotals {
     pub(super) cash_expected: Decimal,
     orders_count: i64,
     invoices_count: i64,
-    by_method: Map<String, Value>,
+    by_method: BTreeMap<String, String>,
 }
 
 impl ShiftTotals {
-    pub(super) fn to_json(&self) -> Value {
-        json!({
-            "gross_sales": f2(self.gross_sales),
-            "discount_total": f2(self.discount_total),
-            "tax_total": f2(self.tax_total),
-            "net_sales": f2(self.net_sales),
-            "refunds_total": f2(self.refunds_total),
-            "cash_expected": f2(self.cash_expected),
-            "orders_count": self.orders_count,
-            "invoices_count": self.invoices_count,
-            "payments_by_method": self.by_method,
-        })
+    pub(super) fn to_dto(&self) -> dto::ShiftTotals {
+        dto::ShiftTotals {
+            gross_sales: f2(self.gross_sales),
+            discount_total: f2(self.discount_total),
+            tax_total: f2(self.tax_total),
+            net_sales: f2(self.net_sales),
+            refunds_total: f2(self.refunds_total),
+            cash_expected: f2(self.cash_expected),
+            orders_count: self.orders_count,
+            invoices_count: self.invoices_count,
+            payments_by_method: self.by_method.clone(),
+        }
     }
 }
 
@@ -162,9 +162,9 @@ pub(super) async fn compute_totals(
     .await
     .map_err(ApiError::from)?;
 
-    let by_method: Map<String, Value> = methods
+    let by_method: BTreeMap<String, String> = methods
         .into_iter()
-        .map(|m| (m.method, json!(f2(m.total))))
+        .map(|m| (m.method, f2(m.total)))
         .collect();
 
     Ok(ShiftTotals {

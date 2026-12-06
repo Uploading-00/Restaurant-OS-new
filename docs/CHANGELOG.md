@@ -4,6 +4,25 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة shifts من Rust (`ShiftStatus` · `ShiftTotals` · `Shift` · `ShiftSummary`)
+
+- **`server/src/shifts/dto.rs` جديد:** البنى التي تُرسل فعلاً في المسارات الخمسة مع `ts_rs::TS`،
+  تصدّر إلى `packages/types/src/generated/`. `Shift` (الحالة الأمامية + الإجماليات الحيّة) يُستعمل في
+  `current`/`get`/`open`/`close`، و`ShiftSummary` (بلا ملاحظات/إجماليات، مع `collected_total`) في
+  قائمة السجل — بدل واجهة واحدة بحقول اختيارية تخمينية.
+- **`ShiftStatus` enum حقيقي:** `sqlx::Type` مع `type_name = "TEXT"` يُفكّك من `shifts.status`
+  (الـCHECK يحصر `open`/`closed`)، ويُسلسل `snake_case` ويُصدّر `"open" | "closed"` في TS؛
+  تغيّر فحص الإغلاق إلى `ShiftStatus::Closed` بدل مقارنة نصية. اختبار وحدة `shift_status_reads_as_text`
+  يحرس نوع العمود.
+- **لا تغيير سلوك على الشبكة:** المال يبقى نصاً منسّقاً بمنزلتين (`f2`)؛ `payments_by_method` صار
+  `BTreeMap<String, String>` (مفاتيح مرتّبة كما كان `ORDER BY pm.code`) و`to_json` استُبدل بـ`to_dto`.
+- **`ts-rs` feature `chrono-impl`:** `opened_at`/`closed_at` تُصدَّر `string` (‏Cargo.lock: سطر واحد).
+  `shift_number`/`orders_count`/`invoices_count` لها `#[ts(type = "number")]` كي لا يخرج `bigint`.
+- **`packages/types/src/index.ts`:** حُذفت `Shift` و`ShiftTotals` اليدويتان وأُعيد تصدير المُولّد
+  (الآن 20 توليداً)؛ `ShiftsScreen`/`ShiftPanels` يستعملان `Paged<ShiftSummary>` للسجل.
+- **التحقق:** توليد 20/20 · `typecheck` · `build` · `lint` · `vitest 14/14` · وحدة 53 · تكامل 25 ·
+  خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `machete` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة tables من Rust (`TableStatus` · `TableRow` · `TableSection`)
 
 - **`TableStatus` enum حقيقي في `server/src/catalog/dto.rs`:** `sqlx::Type` مع `type_name = "TEXT"`

@@ -14,7 +14,10 @@ use crate::rbac::middleware::AuthContext;
 use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
 
-use super::record::{build_shift_json, load_shift_conn, shift_to_json, ShiftRow, SHIFT_SELECT};
+use super::dto::{ShiftStatus, ShiftSummary};
+use super::record::{
+    build_shift, load_shift_conn, shift_to_dto, ShiftRow, ShiftSummaryRow, SHIFT_SELECT,
+};
 use super::totals::compute_totals;
 
 fn audit_actor(auth: &AuthContext) -> AuditActor {
@@ -49,7 +52,7 @@ pub(super) async fn current_shift(
                 shift.closed_at,
             )
             .await?;
-            json!({ "shift": shift_to_json(&shift, Some(&totals)) })
+            json!({ "shift": shift_to_dto(&shift, Some(&totals)) })
         }
         None => json!({ "shift": null }),
     };
@@ -74,23 +77,7 @@ pub(super) async fn list_shifts(
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(25).clamp(1, 100);
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        shift_number: i64,
-        status: String,
-        opened_at: chrono::DateTime<chrono::Utc>,
-        closed_at: Option<chrono::DateTime<chrono::Utc>>,
-        opening_float: Decimal,
-        expected_cash: Option<Decimal>,
-        counted_cash: Option<Decimal>,
-        variance: Option<Decimal>,
-        opened_by_name: String,
-        closed_by_name: Option<String>,
-        collected_total: Decimal,
-    }
-
-    let items: Vec<Row> = sqlx::query_as(
+    let rows: Vec<ShiftSummaryRow> = sqlx::query_as(
         r#"
         SELECT s.id, s.shift_number, s.status, s.opened_at, s.closed_at,
                s.opening_float, s.expected_cash, s.counted_cash, s.variance,
@@ -111,6 +98,8 @@ pub(super) async fn list_shifts(
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
+
+    let items: Vec<ShiftSummary> = rows.into_iter().map(ShiftSummary::from).collect();
 
     let (total,): (i64,) = sqlx::query_as("SELECT count(*) FROM shifts")
         .fetch_one(&state.pool)
@@ -135,7 +124,7 @@ pub(super) async fn get_shift(
     Path(id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("shifts.view")?;
-    let body = build_shift_json(&state.pool, id)
+    let body = build_shift(&state.pool, id)
         .await?
         .ok_or_else(|| ApiError::NotFound("shift not found".into()))?;
     Ok(ok(&request_id.to_string(), body))
@@ -213,7 +202,7 @@ pub(super) async fn open_shift(
         json!({ "shift_id": id, "opened_by": auth.user_id }),
     ));
 
-    let body = build_shift_json(&state.pool, id)
+    let body = build_shift(&state.pool, id)
         .await?
         .ok_or_else(|| ApiError::internal("shift disappeared after open"))?;
     Ok(crate::response::created(&request_id.to_string(), body))
@@ -248,7 +237,7 @@ pub(super) async fn close_shift(
     let mut tx = state.pool.begin().await.map_err(ApiError::from)?;
 
     // Lock the shift so two closes cannot both pass the status check.
-    let status: Option<(String,)> =
+    let status: Option<(ShiftStatus,)> =
         sqlx::query_as("SELECT status FROM shifts WHERE id = $1 FOR UPDATE")
             .bind(id)
             .fetch_optional(&mut *tx)
@@ -257,7 +246,7 @@ pub(super) async fn close_shift(
     let Some((status,)) = status else {
         return Err(ApiError::NotFound("shift not found".into()));
     };
-    if status == "closed" {
+    if status == ShiftStatus::Closed {
         return Err(ApiError::Conflict("shift is already closed".into()));
     }
 
@@ -327,7 +316,7 @@ pub(super) async fn close_shift(
         }),
     ));
 
-    let body = build_shift_json(&state.pool, id)
+    let body = build_shift(&state.pool, id)
         .await?
         .ok_or_else(|| ApiError::internal("shift disappeared after close"))?;
     Ok(ok(&request_id.to_string(), body))
