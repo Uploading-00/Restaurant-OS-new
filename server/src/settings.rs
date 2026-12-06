@@ -128,13 +128,18 @@ async fn update_settings(
         }
     }
 
-    sqlx::query(
+    // RETURNING hands back the row exactly as stored, inside the transaction:
+    // it is both the response and the audit "after", so no second read can
+    // fail (or race) between the commit and the audit entry.
+    let row: Settings = sqlx::query_as(
         r#"
         UPDATE restaurant_settings SET
             restaurant_name = $1, legal_name = $2, address = $3, phone = $4, email = $5,
             timezone = $6, base_currency_code = $7, tax_rate = $8, tax_inclusive = $9,
             locale = $10, updated_at = now(), updated_by = $11
         WHERE TRUE
+        RETURNING restaurant_name, legal_name, address, phone, email, timezone,
+                  base_currency_code, tax_rate, tax_inclusive, locale
         "#,
     )
     .bind(name)
@@ -148,24 +153,11 @@ async fn update_settings(
     .bind(body.tax_inclusive)
     .bind(&body.locale)
     .bind(auth.user_id)
-    .execute(&mut *tx)
+    .fetch_one(&mut *tx)
     .await
     .map_err(ApiError::from)?;
 
     tx.commit().await.map_err(ApiError::from)?;
-
-    // The persisted row is both the response and the audit "after", so the
-    // log carries every field the save touched (the legal identity included).
-    let row: Settings = sqlx::query_as(
-        r#"
-        SELECT restaurant_name, legal_name, address, phone, email, timezone,
-               base_currency_code, tax_rate, tax_inclusive, locale
-        FROM restaurant_settings LIMIT 1
-        "#,
-    )
-    .fetch_one(&state.pool)
-    .await
-    .map_err(ApiError::from)?;
 
     record(
         &state.pool,

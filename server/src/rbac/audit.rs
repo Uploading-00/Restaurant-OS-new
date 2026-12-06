@@ -45,7 +45,10 @@ pub(super) async fn list_audit_logs(
               AND ($2::TEXT IS NULL OR action ILIKE $2)
               AND ($3::TIMESTAMPTZ IS NULL OR occurred_at >= $3)
               AND ($4::TIMESTAMPTZ IS NULL OR occurred_at <= $4)
-            ORDER BY occurred_at DESC
+            -- id breaks ties so equal timestamps (same microsecond, or a
+            -- clock that does not advance) page in one stable order instead
+            -- of whatever the planner happens to return.
+            ORDER BY occurred_at DESC, id DESC
             LIMIT $5 OFFSET $6
             "#,
     )

@@ -451,6 +451,60 @@ async fn auth_flow_and_rbac_guards() {
     srv.cleanup(&admin).await;
 }
 
+/// Rows written in the same microsecond have no inherent order: without the id
+/// tiebreak PostgreSQL is free to return them differently for each page, which
+/// duplicates some rows and loses others across a paged read.
+#[tokio::test]
+async fn audit_pages_are_stable_when_timestamps_tie() {
+    let srv = spawn_server("audittie").await;
+    let admin = admin_pool().await;
+    let owner = srv.login_owner().await;
+
+    let pool = sqlx::PgPool::connect(&db_url(&format!("restaurant_os_test_{}", srv.db_name)))
+        .await
+        .expect("open the test database");
+    let at = chrono::Utc::now();
+    let mut ids = Vec::new();
+    for _ in 0..5 {
+        let (id,): (uuid::Uuid,) = sqlx::query_as(
+            "INSERT INTO audit_logs (occurred_at, action, entity_type)\n             VALUES ($1, 'tiebreak.probe', 'probe') RETURNING id",
+        )
+        .bind(at)
+        .fetch_one(&pool)
+        .await
+        .expect("insert a tied audit row");
+        ids.push(id);
+    }
+    pool.close().await;
+
+    let mut listed = Vec::new();
+    for page in 1..=3 {
+        let (status, body) = srv
+            .get(
+                &format!("/audit-logs?action=tiebreak.&page={page}&page_size=2"),
+                Some(&owner),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "page {page}: {body}");
+        listed.extend(
+            body["data"]["items"]
+                .as_array()
+                .expect("items")
+                .iter()
+                .map(|e| e["id"].as_str().expect("id").to_string()),
+        );
+    }
+
+    ids.sort_by(|a, b| b.cmp(a)); // ORDER BY occurred_at DESC, id DESC
+    let expected: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+    assert_eq!(
+        listed, expected,
+        "the tie pages in one order: every row once, ids descending"
+    );
+
+    srv.cleanup(&admin).await;
+}
+
 #[tokio::test]
 async fn full_pos_cycle() {
     let srv = spawn_server("poscycle").await;
@@ -2898,7 +2952,28 @@ async fn tax_inclusive_pricing_and_balanced_invoice() {
         .get("/audit-logs?action=settings.updated", Some(&owner))
         .await;
     assert_eq!(status, StatusCode::OK, "audit logs: {logs}");
-    let entry = &logs["data"]["items"][0];
+    let items = logs["data"]["items"].as_array().expect("audit items");
+    assert_eq!(items.len(), 2, "one entry per save: {logs}");
+    // The list is newest first, and equal timestamps have a deterministic
+    // tiebreak; either way the order never contradicts the timestamps.
+    let times: Vec<chrono::DateTime<chrono::Utc>> = items
+        .iter()
+        .map(|e| {
+            chrono::DateTime::parse_from_rfc3339(e["occurred_at"].as_str().expect("occurred_at"))
+                .expect("occurred_at is RFC 3339")
+                .with_timezone(&chrono::Utc)
+        })
+        .collect();
+    assert!(
+        times.windows(2).all(|pair| pair[0] >= pair[1]),
+        "newest first: {logs}"
+    );
+    // Locate the second save by content, not by position: two saves in the same
+    // microsecond would tie on occurred_at and the tiebreak is arbitrary.
+    let entry = items
+        .iter()
+        .find(|e| e["details"]["after"]["legal_name"] == "Second Legal Co")
+        .unwrap_or_else(|| panic!("second settings.updated entry: {logs}"));
     assert_eq!(entry["action"], "settings.updated");
     assert_eq!(entry["entity_type"], "restaurant_settings");
     // after = what this save persisted, including the legal identity fields.
@@ -2909,6 +2984,16 @@ async fn tax_inclusive_pricing_and_balanced_invoice() {
     // before = the row as the previous save left it.
     assert_eq!(entry["details"]["before"]["legal_name"], "First Legal Co");
     assert_eq!(entry["details"]["before"]["address"], "1 First Street");
+    // The first save is audited too, with the install defaults as its before.
+    let first = items
+        .iter()
+        .find(|e| e["details"]["after"]["legal_name"] == "First Legal Co")
+        .unwrap_or_else(|| panic!("first settings.updated entry: {logs}"));
+    assert_eq!(first["details"]["after"]["phone"], "+966500000010");
+    assert!(
+        first["details"]["before"]["legal_name"].is_null(),
+        "{first}"
+    );
 
     let (_, prod) = srv
         .post(
