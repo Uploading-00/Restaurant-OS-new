@@ -15,6 +15,9 @@ use uuid::Uuid;
 
 use crate::audit::{record, AuditActor};
 use crate::catalog::inventory::{post_movement_in, resolve_warehouse};
+use crate::catalog::purchasing_wire::{
+    PurchaseOrder, PurchaseOrderDetail, PurchaseOrderLine, Supplier,
+};
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::{ok, Paged};
@@ -86,16 +89,7 @@ async fn list_suppliers(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("purchasing.view")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        name: String,
-        phone: Option<String>,
-        email: Option<String>,
-        notes: Option<String>,
-        is_active: bool,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<Supplier> = sqlx::query_as(
         "SELECT id, name, phone, email, notes, is_active FROM suppliers ORDER BY name",
     )
     .fetch_all(&state.pool)
@@ -241,22 +235,7 @@ async fn list_pos(
     .await
     .map_err(ApiError::from)?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        po_number: i64,
-        supplier_id: Uuid,
-        supplier_name: String,
-        warehouse_id: Uuid,
-        warehouse_name: String,
-        status: String,
-        expected_at: Option<chrono::NaiveDate>,
-        received_at: Option<chrono::DateTime<chrono::Utc>>,
-        total: Decimal,
-        notes: Option<String>,
-        created_at: chrono::DateTime<chrono::Utc>,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<PurchaseOrder> = sqlx::query_as(
         r#"
         SELECT po.id, po.po_number, po.supplier_id, s.name AS supplier_name,
                po.warehouse_id, w.name AS warehouse_name, po.status,
@@ -293,22 +272,7 @@ async fn get_po(
     Path(po_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("purchasing.view")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Header {
-        id: Uuid,
-        po_number: i64,
-        supplier_id: Uuid,
-        supplier_name: String,
-        warehouse_id: Uuid,
-        warehouse_name: String,
-        status: String,
-        expected_at: Option<chrono::NaiveDate>,
-        received_at: Option<chrono::DateTime<chrono::Utc>>,
-        total: Decimal,
-        notes: Option<String>,
-        created_at: chrono::DateTime<chrono::Utc>,
-    }
-    let header: Header = sqlx::query_as(
+    let header: PurchaseOrder = sqlx::query_as(
         r#"
         SELECT po.id, po.po_number, po.supplier_id, s.name AS supplier_name,
                po.warehouse_id, w.name AS warehouse_name, po.status,
@@ -325,17 +289,7 @@ async fn get_po(
     .map_err(ApiError::from)?
     .ok_or_else(|| ApiError::NotFound("purchase order not found".into()))?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Line {
-        id: Uuid,
-        inventory_item_id: Uuid,
-        item_name: String,
-        unit: String,
-        quantity: Decimal,
-        unit_cost: Decimal,
-        received_quantity: Decimal,
-    }
-    let lines: Vec<Line> = sqlx::query_as(
+    let lines: Vec<PurchaseOrderLine> = sqlx::query_as(
         r#"
         SELECT oi.id, oi.inventory_item_id, ii.name AS item_name, ii.unit,
                oi.quantity, oi.unit_cost, oi.received_quantity
@@ -351,7 +305,10 @@ async fn get_po(
 
     Ok(ok(
         &request_id.to_string(),
-        json!({ "order": header, "lines": lines }),
+        PurchaseOrderDetail {
+            order: header,
+            lines,
+        },
     ))
 }
 

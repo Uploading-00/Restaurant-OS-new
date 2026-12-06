@@ -18,12 +18,14 @@
 //! - `movements` — the stock-movement log.
 //! - `ingredients` — per-product recipe links.
 //! - `warehouses` — warehouse list/create, per-warehouse balances, transfers.
+//! - [`wire`] — the response types, exported to TypeScript by ts-rs.
 
 mod ingredients;
 mod items;
 mod ledger;
 mod movements;
 mod warehouses;
+pub mod wire;
 
 pub use ledger::{
     consume_for_order, default_warehouse_id, post_movement, post_movement_in, resolve_warehouse,

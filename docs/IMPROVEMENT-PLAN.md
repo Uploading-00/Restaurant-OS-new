@@ -215,8 +215,11 @@ apps/<app>/src/
   `ShiftTotals` · `Shift` · `ShiftSummary`) وinvoices (`InvoiceStatus` · `InvoiceItem` · `InvoiceSummary` ·
   `Invoice` · `InvoiceCancellation`) وorders (`OrderStatus` · `OrderType` · `OrderSource` ·
   `OrderItemStatus` · `DiscountType` · `OrderItem` · `OrderModifier` · `OrderDiscount` ·
-  `OrderPaymentRef` · `OrderNote` · `Order` · `OrderListItem` · `OrderHistory`) مُولَّدة بـ`ts-rs`
-  من البنى التي **يسلسلها الخادم فعلاً**، مع `npm run check:types` وخطوة CI للانحراف.
+  `OrderPaymentRef` · `OrderNote` · `Order` · `OrderListItem` · `OrderHistory`) وinventory
+  (`InventoryUnit` · `MovementDirection` · `MovementRefType` · `InventoryItem` · `StockMovement` ·
+  `ProductIngredient` · `Warehouse` · `WarehouseStockLevel` · `ItemStock`) وpurchasing
+  (`PurchaseOrderStatus` · `Supplier` · `PurchaseOrder` · `PurchaseOrderLine` · `PurchaseOrderDetail`)
+  مُولَّدة بـ`ts-rs` من البنى التي **يسلسلها الخادم فعلاً**، مع `npm run check:types` وخطوة CI للانحراف.
   بقية الأنواع يدوية وتُولَّد تباعاً عند تحويل مساراتها
   إلى DTOs مُعرّفة في Rust.
 - الشاشات الضخمة (G10) تُقسَّم بالترتيب: Inventory → Reports → Catalog → Purchasing → Ledger.
@@ -505,7 +508,10 @@ reverse_for_order, consume_for_order}` كي تبقى مواضع الاستدعا
 `ShiftSummary`) وinvoices (`InvoiceStatus` · `InvoiceItem` · `InvoiceSummary` · `Invoice` ·
 `InvoiceCancellation`) وorders (`OrderStatus` · `OrderType` · `OrderSource` · `OrderItemStatus` ·
 `DiscountType` · `OrderItem` · `OrderModifier` · `OrderDiscount` · `OrderPaymentRef` · `OrderNote` ·
-`Order` · `OrderListItem` · `OrderHistory`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
+`Order` · `OrderListItem` · `OrderHistory`) وinventory (`InventoryUnit` · `MovementDirection` ·
+`MovementRefType` · `InventoryItem` · `StockMovement` · `ProductIngredient` · `Warehouse` ·
+`WarehouseStockLevel` · `ItemStock`) وpurchasing (`PurchaseOrderStatus` · `Supplier` · `PurchaseOrder` ·
+`PurchaseOrderLine` · `PurchaseOrderDetail`) مُولَّدة بـ`ts-rs` ومفحوصة ضد الانحراف في CI؛
 بقية الأنواع تُنقل تدريجياً.
 
 **ما تبقى داخل M1:** بقية `packages/types` (inventory · purchasing · reports · settings · …) كـDTOs

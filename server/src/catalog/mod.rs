@@ -16,4 +16,5 @@ mod dto;
 pub mod inventory;
 pub mod products;
 pub mod purchasing;
+pub mod purchasing_wire;
 pub mod tables;

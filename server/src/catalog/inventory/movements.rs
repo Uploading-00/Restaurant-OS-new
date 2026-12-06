@@ -1,7 +1,6 @@
 //! The stock-movement log.
 
 use axum::extract::{Query, State};
-use rust_decimal::Decimal;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -9,6 +8,8 @@ use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
+
+use super::wire::StockMovement;
 
 #[derive(Deserialize)]
 pub(super) struct MovementsQuery {
@@ -45,20 +46,7 @@ pub(super) async fn list_movements(
     .await
     .map_err(ApiError::from)?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        warehouse_id: Uuid,
-        inventory_item_id: Uuid,
-        direction: String,
-        quantity: Decimal,
-        unit_cost: Option<Decimal>,
-        ref_type: String,
-        ref_id: Option<Uuid>,
-        note: Option<String>,
-        created_at: chrono::DateTime<chrono::Utc>,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<StockMovement> = sqlx::query_as(
         r#"
         SELECT id, warehouse_id, inventory_item_id, direction, quantity, unit_cost,
                ref_type, ref_id, note, created_at

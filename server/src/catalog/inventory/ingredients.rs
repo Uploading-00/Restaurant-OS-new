@@ -14,6 +14,7 @@ use crate::response::ok;
 use crate::state::{AppState, RequestId};
 
 use super::actor;
+use super::wire::ProductIngredient;
 
 #[derive(Deserialize)]
 pub(super) struct IngredientLink {
@@ -82,14 +83,7 @@ pub(super) async fn get_product_ingredients(
     Path(product_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("inventory.view")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        inventory_item_id: Uuid,
-        item_name: String,
-        unit: String,
-        quantity: Decimal,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<ProductIngredient> = sqlx::query_as(
         r#"
         SELECT pi.inventory_item_id, ii.name AS item_name, ii.unit, pi.quantity
         FROM product_ingredients pi

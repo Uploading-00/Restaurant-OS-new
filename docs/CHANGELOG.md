@@ -4,6 +4,30 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة inventory/purchasing من Rust
+
+- **`server/src/catalog/inventory/wire.rs` جديد:** بنى المخزون كما ترسلها المسارات فعلاً مع
+  `ts_rs::TS`، تُصدَّر إلى `packages/types/src/generated/`: `InventoryItem` (قائمة `GET /inventory`)،
+  `StockMovement` (سجل الحركات)، `ProductIngredient` (وصفة المنتج)، `Warehouse` ·
+  `WarehouseStockLevel` · `ItemStock` (أرصدة المستودعات).
+- **`server/src/catalog/purchasing_wire.rs` جديد:** `Supplier` · `PurchaseOrder` ·
+  `PurchaseOrderLine` · `PurchaseOrderDetail` (رد `GET /purchase-orders/{id}`).
+- **أربعة enums حقيقية بدل نصوص:** `InventoryUnit` · `MovementDirection` · `MovementRefType` ·
+  `PurchaseOrderStatus` — كلها `sqlx::Type` مع `type_name = "TEXT"` لأن أعمدة القاعدة محمية بـCHECK
+  (و`transfer` أُضيف في 0012)، وتُسلسل `snake_case` فتبقى القيم على الشبكة كما هي. اختبارا
+  `inventory_enums_read_as_text` و`purchase_order_status_reads_as_text` يحرسان نوع الأعمدة.
+- **المعالِجات تبني البنى بدل `json!`:** `items` · `movements` · `ingredients` · `warehouses`
+  تقرأ صفوفها بـ`sqlx::FromRow` مباشرة في الأنواع المُولَّدة، و`purchasing` كذلك؛ `get_po` يعيد
+  `PurchaseOrderDetail`. لا تغيير على شكل JSON: المال والكميات تبقى نصاً (`decimal_string` = نفس
+  `Decimal::to_string`)، وأرصدة `item_stock` تبقى نص SQL كما كانت.
+- **`packages/types/src/index.ts`:** حُذفت تسع واجهات يدوية (`InventoryItem` · `StockMovement` ·
+  `ProductIngredient` · `Supplier` · `PurchaseOrder` · `PurchaseOrderLine` · `Warehouse` ·
+  `WarehouseStockLevel` · `ItemStock`) وأُعيد تصدير المُولّد (الآن 53 توليداً)؛ و`PurchaseOrder`
+  صار يحمل `warehouse_id`/`warehouse_name` اللذين كان الخادم يرسلهما أصلاً، و`unit` صار
+  `InventoryUnit` بدل `string` حيثما كان الخادم يقصد المجموعة المغلقة.
+- **التحقق:** توليد 53/53 · `typecheck` (5 تطبيقات) · `build` (5) · `lint` · `vitest 14/14` ·
+  وحدة 90 · تكامل 25 · خصائص 6 · ترقية 1 · `fmt` · `clippy -D warnings` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة orders من Rust (`Order` · `OrderItem` وأكثر)
 
 - **`server/src/orders/wire.rs` جديد:** كل ما ترسله مسارات الطلبات كـDTOs مع `ts_rs::TS`، تُصدَّر

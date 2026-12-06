@@ -15,6 +15,7 @@ use crate::state::{AppState, RequestId};
 
 use super::actor;
 use super::ledger::{post_movement_in, resolve_warehouse};
+use super::wire::InventoryItem;
 
 #[derive(Deserialize)]
 pub(super) struct ItemBody {
@@ -361,19 +362,7 @@ pub(super) async fn list_items(
     .await
     .map_err(ApiError::from)?;
 
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        sku: String,
-        name: String,
-        unit: String,
-        current_qty: Decimal,
-        reorder_level: Decimal,
-        cost_per_unit: Decimal,
-        is_active: bool,
-        updated_at: chrono::DateTime<chrono::Utc>,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<InventoryItem> = sqlx::query_as(
         r#"
         SELECT id, sku, name, unit, current_qty, reorder_level, cost_per_unit, is_active, updated_at
         FROM inventory_items

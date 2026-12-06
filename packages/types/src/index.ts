@@ -50,6 +50,20 @@ export type { Order } from './generated/Order';
 export type { OrderListItem } from './generated/OrderListItem';
 export type { OrderHistoryEntry } from './generated/OrderHistoryEntry';
 export type { OrderHistory } from './generated/OrderHistory';
+export type { InventoryUnit } from './generated/InventoryUnit';
+export type { MovementDirection } from './generated/MovementDirection';
+export type { MovementRefType } from './generated/MovementRefType';
+export type { InventoryItem } from './generated/InventoryItem';
+export type { StockMovement } from './generated/StockMovement';
+export type { ProductIngredient } from './generated/ProductIngredient';
+export type { Warehouse } from './generated/Warehouse';
+export type { WarehouseStockLevel } from './generated/WarehouseStockLevel';
+export type { ItemStock } from './generated/ItemStock';
+export type { PurchaseOrderStatus } from './generated/PurchaseOrderStatus';
+export type { Supplier } from './generated/Supplier';
+export type { PurchaseOrder } from './generated/PurchaseOrder';
+export type { PurchaseOrderLine } from './generated/PurchaseOrderLine';
+export type { PurchaseOrderDetail } from './generated/PurchaseOrderDetail';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -251,69 +265,8 @@ export interface PrintJob {
 // Phase 5 — Inventory & purchasing
 // ---------------------------------------------------------------------------
 
-export interface InventoryItem {
-  id: string;
-  sku: string;
-  name: string;
-  unit: 'g' | 'kg' | 'ml' | 'l' | 'pcs';
-  current_qty: string;
-  reorder_level: string;
-  cost_per_unit: string;
-  is_active: boolean;
-  updated_at: string;
-}
-
-export interface StockMovement {
-  id: string;
-  warehouse_id: string;
-  inventory_item_id: string;
-  direction: 'in' | 'out' | 'adjust';
-  quantity: string;
-  unit_cost: string | null;
-  ref_type: 'purchase' | 'order' | 'manual' | 'waste' | 'recount' | 'transfer';
-  ref_id: string | null;
-  note: string | null;
-  created_at: string;
-}
-
-export interface ProductIngredient {
-  inventory_item_id: string;
-  item_name: string;
-  unit: string;
-  quantity: string;
-}
-
-export interface Supplier {
-  id: string;
-  name: string;
-  phone: string | null;
-  email: string | null;
-  notes: string | null;
-  is_active: boolean;
-}
-
-export interface PurchaseOrder {
-  id: string;
-  po_number: number;
-  supplier_id: string;
-  supplier_name: string;
-  status: 'draft' | 'sent' | 'received' | 'cancelled';
-  expected_at: string | null;
-  received_at: string | null;
-  total: string;
-  notes: string | null;
-  created_at: string;
-}
-
-export interface PurchaseOrderLine {
-  id: string;
-  inventory_item_id: string;
-  item_name: string;
-  unit: string;
-  quantity: string;
-  unit_cost: string;
-  received_quantity: string;
-}
+// Every inventory/purchasing shape is generated from the Rust structs that
+// serialize them; see the re-exports above.
 
 // ---------------------------------------------------------------------------
 // Phase 6 — Financial close (X/Z) & backups
@@ -528,30 +481,6 @@ export interface RestoreDrill {
   notes: string | null;
   performed_by_name: string | null;
   created_at: string;
-}
-
-/// A physical stock location (migration 0012). Exactly one is `is_default`.
-export interface Warehouse {
-  id: string;
-  code: string;
-  name: string;
-  is_default: boolean;
-  is_active: boolean;
-  item_count: number;
-}
-
-/// One item's balance in one warehouse; `ItemStock.total` is the global sum.
-export interface WarehouseStockLevel {
-  warehouse_id: string;
-  code: string;
-  name: string;
-  is_default: boolean;
-  quantity: string;
-}
-
-export interface ItemStock {
-  total: string;
-  warehouses: WarehouseStockLevel[];
 }
 
 export interface PitrStatus {

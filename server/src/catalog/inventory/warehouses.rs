@@ -15,6 +15,7 @@ use crate::state::{AppState, RequestId};
 
 use super::actor;
 use super::ledger::post_movement_in;
+use super::wire::{ItemStock, Warehouse, WarehouseStockLevel};
 
 #[derive(Deserialize)]
 pub(super) struct WarehouseBody {
@@ -28,16 +29,7 @@ pub(super) async fn list_warehouses(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("inventory.view")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        id: Uuid,
-        code: String,
-        name: String,
-        is_default: bool,
-        is_active: bool,
-        item_count: i64,
-    }
-    let items: Vec<Row> = sqlx::query_as(
+    let items: Vec<Warehouse> = sqlx::query_as(
         r#"
         SELECT w.id, w.code, w.name, w.is_default, w.is_active,
                (SELECT count(*) FROM stock_levels sl
@@ -102,16 +94,7 @@ pub(super) async fn item_stock(
     Path(item_id): Path<Uuid>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("inventory.view")?;
-    #[derive(sqlx::FromRow, serde::Serialize)]
-    struct Row {
-        warehouse_id: Uuid,
-        code: String,
-        name: String,
-        is_default: bool,
-        /// Text keeps the NUMERIC(14,3) scale even for zero balances.
-        quantity: String,
-    }
-    let levels: Vec<Row> = sqlx::query_as(
+    let levels: Vec<WarehouseStockLevel> = sqlx::query_as(
         r#"
         SELECT w.id AS warehouse_id, w.code, w.name, w.is_default,
                COALESCE(sl.quantity, 0::numeric(14, 3))::text AS quantity
@@ -134,7 +117,10 @@ pub(super) async fn item_stock(
             .ok_or_else(|| ApiError::NotFound("inventory item not found".into()))?;
     Ok(ok(
         &request_id.to_string(),
-        json!({ "total": total, "warehouses": levels }),
+        ItemStock {
+            total,
+            warehouses: levels,
+        },
     ))
 }
 
