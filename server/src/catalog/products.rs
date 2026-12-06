@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
+use super::dto::{Modifier, ProductDetail};
 use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
 use crate::money::decimal_string_opt;
@@ -21,7 +22,8 @@ use crate::state::{AppState, RequestId};
 // Categories
 // ---------------------------------------------------------------------------
 
-#[derive(sqlx::FromRow, serde::Serialize)]
+#[derive(sqlx::FromRow, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
 pub struct Category {
     pub id: Uuid,
     pub name: String,
@@ -177,7 +179,8 @@ async fn delete_category(
 // Products
 // ---------------------------------------------------------------------------
 
-#[derive(sqlx::FromRow, serde::Serialize)]
+#[derive(Debug, sqlx::FromRow, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
 pub struct Product {
     pub id: Uuid,
     pub category_id: Option<Uuid>,
@@ -185,8 +188,10 @@ pub struct Product {
     pub name: String,
     pub description: Option<String>,
     #[serde(with = "crate::money::decimal_string")]
+    #[ts(type = "string")]
     pub price: Decimal,
     #[serde(with = "decimal_string_opt")]
+    #[ts(type = "string | null")]
     pub tax_rate: Option<Decimal>,
     pub is_active: bool,
     pub image_path: Option<String>,
@@ -360,7 +365,7 @@ async fn get_product(
     .map_err(ApiError::from)?
     .ok_or_else(|| ApiError::NotFound("product not found".into()))?;
 
-    let modifiers: Vec<(Uuid, String, Decimal, bool)> = sqlx::query_as(
+    let modifiers: Vec<Modifier> = sqlx::query_as(
         r#"
         SELECT m.id, m.name, m.price, m.is_active FROM product_modifiers pm
         JOIN modifiers m ON m.id = pm.modifier_id AND m.is_active = TRUE
@@ -373,16 +378,9 @@ async fn get_product(
     .await
     .map_err(ApiError::from)?;
 
-    let mods: Vec<serde_json::Value> = modifiers
-        .into_iter()
-        .map(|(id, name, price, is_active)| {
-            json!({ "id": id, "name": name, "price": price.to_string(), "is_active": is_active })
-        })
-        .collect();
-
     Ok(ok(
         &request_id.to_string(),
-        json!({ "product": product, "modifiers": mods }),
+        ProductDetail { product, modifiers },
     ))
 }
 
@@ -510,15 +508,11 @@ async fn list_modifiers(
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
     auth.require("products.view")?;
-    let rows: Vec<(Uuid, String, Decimal, bool)> =
+    let items: Vec<Modifier> =
         sqlx::query_as("SELECT id, name, price, is_active FROM modifiers ORDER BY name")
             .fetch_all(&state.pool)
             .await
             .map_err(ApiError::from)?;
-    let items: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|(id, name, price, is_active)| json!({ "id": id, "name": name, "price": price.to_string(), "is_active": is_active }))
-        .collect();
     Ok(ok(&request_id.to_string(), json!({ "items": items })))
 }
 

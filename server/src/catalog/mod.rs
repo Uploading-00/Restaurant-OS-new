@@ -11,6 +11,8 @@
 //! are unchanged, and the old crate paths stay available as re-exports in
 //! `lib.rs`.
 
+mod dto;
+
 pub mod inventory;
 pub mod products;
 pub mod purchasing;

@@ -19,6 +19,10 @@ export type { RoleRef } from './generated/RoleRef';
 export type { User } from './generated/User';
 export type { LoginResponse } from './generated/LoginResponse';
 export type { SessionInfo } from './generated/SessionInfo';
+export type { Category } from './generated/Category';
+export type { Product } from './generated/Product';
+export type { Modifier } from './generated/Modifier';
+export type { ProductDetail } from './generated/ProductDetail';
 export type { ApiSuccess } from './generated/ApiSuccess';
 export type { ApiFailure } from './generated/ApiFailure';
 export type { ApiErrorBody } from './generated/ApiErrorBody';
@@ -91,40 +95,6 @@ export interface AuditLogEntry {
 // ---------------------------------------------------------------------------
 // Catalog
 // ---------------------------------------------------------------------------
-
-export interface Category {
-  id: string;
-  name: string;
-  color: string | null;
-  sort_order: number;
-  is_active: boolean;
-}
-
-export interface Product {
-  id: string;
-  category_id: string | null;
-  sku: string;
-  name: string;
-  description: string | null;
-  price: string;
-  tax_rate: string | null;
-  is_active: boolean;
-  image_path: string | null;
-  sort_order: number;
-}
-
-export interface Modifier {
-  id: string;
-  name: string;
-  price: string;
-  is_active: boolean;
-}
-
-/** GET /products/{id} → { product, modifiers }: the modifier pick list. */
-export interface ProductDetail {
-  product: Product;
-  modifiers: Modifier[];
-}
 
 // ---------------------------------------------------------------------------
 // Tables

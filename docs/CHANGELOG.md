@@ -4,6 +4,19 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-06 — توليد شريحة catalog من Rust (`Category` · `Product` · `Modifier` · `ProductDetail`)
+
+- **`Category` و`Product`** في `server/src/catalog/products.rs` يحملان الآن `ts_rs::TS` ويُصدّران إلى
+  `packages/types/src/generated/`؛ حقلا المال `price`/`tax_rate` لهما `#[ts(type = "string")]` /
+  `"string | null"` لأن `Decimal` يُسلسل نصاً (`decimal_string`) — نفس العقد اليدوي حرفياً.
+- **`server/src/catalog/dto.rs` جديد:** `Modifier` (بـ`sqlx::FromRow`) و`ProductDetail`. قائمة المعدّلات
+  و`GET /products/{id}` يُنشئان بنى مُنمّطة بدل `json!` + `price.to_string()`؛ المخرجات متطابقة
+  (نفس الحقول، نفس الترتيب، السعر نصاً).
+- **`packages/types/src/index.ts`:** حُذفت التعريفات اليدوية الأربعة وأُعيد تصدير المُولّد.
+- **البوابة:** خطوة `Generated types match the server (ts-rs)` تغطي الأنواع الجديدة (13 توليداً).
+- **التحقق:** توليد 13/13 · `typecheck` · `build` · `lint` · `vitest 14/14` · `cargo test --all` ·
+  `fmt` · `clippy -D warnings` · `check:types`.
+
 ### 2026-12-06 — توليد شريحة auth من Rust (`User` · `RoleRef` · `LoginResponse` · `SessionInfo`)
 
 - **`server/src/auth/dto.rs` جديد:** البنى الأربع التي تُرسل فعلاً فيlogin/session مُعرّفة في Rust مع `ts_rs::TS`،
