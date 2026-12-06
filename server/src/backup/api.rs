@@ -16,7 +16,7 @@ use crate::state::{AppState, RequestId};
 use super::actor;
 use super::create::create_dump;
 use super::pitr::pitr_status;
-use super::restore::verify_restore;
+use super::restore::{restore_live, verify_restore};
 use super::retention::prune_backups;
 use super::wire::{
     BackupCreated, BackupDestination, BackupRecord, BackupSchedule, BackupStatus, RestoreDrill,
@@ -504,5 +504,6 @@ pub fn router() -> Router<AppState> {
         .route("/system/backups/pitr", get(pitr_status))
         .route("/system/backups/{id}/download", get(download_backup))
         .route("/system/backups/{id}/verify-restore", post(verify_restore))
+        .route("/system/backups/{id}/restore", post(restore_live))
         .route("/system/backups/{id}", delete(delete_backup))
 }

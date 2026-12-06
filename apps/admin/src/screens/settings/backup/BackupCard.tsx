@@ -7,7 +7,14 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DatabaseBackup, Download, HardDrive, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  ArchiveRestore,
+  DatabaseBackup,
+  Download,
+  HardDrive,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { api } from '@ros/api-client';
 import type {
   BackupDestination,
@@ -20,6 +27,7 @@ import { Badge, Button, Card, ConfirmDialog, useToast } from '@ros/ui';
 import { errorText } from '../format';
 import { BackupDestinations } from './BackupDestinations';
 import { BackupDrills } from './BackupDrills';
+import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { BackupScheduleForm } from './BackupScheduleForm';
 
 export function BackupCard() {
@@ -34,6 +42,10 @@ export function BackupCard() {
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BackupRecord | null>(null);
+  // Guided live restore (C1): reason-gated like an invoice cancellation.
+  const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null);
+  const [restoreReason, setRestoreReason] = useState('');
+  const [restoring, setRestoring] = useState(false);
   // Schedule form
   const [enabled, setEnabled] = useState(false);
   const [intervalHours, setIntervalHours] = useState('24');
@@ -168,6 +180,30 @@ export function BackupCard() {
     }
   };
 
+  const restoreLive = async () => {
+    if (!restoreTarget) return;
+    setRestoring(true);
+    try {
+      const result = await api.post<{ restart_required: boolean }>(
+        `/system/backups/${restoreTarget.id}/restore`,
+        { reason: restoreReason.trim() },
+      );
+      setRestoreTarget(null);
+      setRestoreReason('');
+      toast(
+        result.restart_required ? t('backup.restoreDone') : t('backup.created'),
+        'success',
+      );
+      await load();
+    } catch (e) {
+      // Refusals (checksum mismatch, failed validation, swap rollback) all
+      // arrive as errors whose text explains what happened.
+      toast(errorText(e, t('errors.network')), 'error');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
   return (
     <Card
       title={t('backup.title')}
@@ -265,6 +301,17 @@ export function BackupCard() {
                   </Button>
                   <Button
                     className="ros-btn--sm"
+                    title={t('backup.restore')}
+                    aria-label={t('backup.restore')}
+                    onClick={() => {
+                      setRestoreReason('');
+                      setRestoreTarget(b);
+                    }}
+                  >
+                    <ArchiveRestore size={13} />
+                  </Button>
+                  <Button
+                    className="ros-btn--sm"
                     title={b.filename}
                     onClick={() => {
                       // A plain href has no Authorization header: use the
@@ -307,6 +354,15 @@ export function BackupCard() {
         confirmLabel={t('backup.delete')}
         onConfirm={() => void remove()}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <RestoreBackupDialog
+        target={restoreTarget}
+        reason={restoreReason}
+        busy={restoring}
+        onReason={setRestoreReason}
+        onConfirm={() => void restoreLive()}
+        onClose={() => setRestoreTarget(null)}
       />
     </Card>
   );

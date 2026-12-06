@@ -4252,3 +4252,108 @@ async fn web_dir_serves_built_apps_with_spa_fallback() {
     srv.cleanup(&admin_pool().await).await;
     let _ = std::fs::remove_dir_all(&web_root);
 }
+
+#[tokio::test]
+async fn guided_restore_swaps_the_live_database() {
+    let srv = spawn_server("livrestore").await;
+    let admin = admin_pool().await;
+    let owner = srv.login_owner().await;
+
+    // Same environment guard as backup_lifecycle: the restore machinery
+    // shells out to pg_dump/psql and skips honestly without them.
+    if !std::path::Path::new(&"/tmp/pg/postgresql-17.5.0-x86_64-unknown-linux-gnu/bin/pg_dump")
+        .exists()
+        && std::env::var("ROS_PG_DUMP").is_err()
+    {
+        eprintln!("pg_dump not found — skipping the guided restore assertions");
+        srv.cleanup(&admin).await;
+        return;
+    }
+
+    // Data the backup will contain.
+    let (status, cat) = srv
+        .post(
+            "/categories",
+            Some(&owner),
+            json!({ "name": "before-restore" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "category: {cat}");
+
+    // The archive the operator will restore.
+    let (status, b) = srv
+        .post("/system/backups", Some(&owner), json!({ "kind": "manual" }))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "backup: {b}");
+    let backup_id = b["data"]["id"].as_str().unwrap().to_string();
+
+    // Post-backup data that the restore must make disappear.
+    let (status, cat2) = srv
+        .post(
+            "/categories",
+            Some(&owner),
+            json!({ "name": "after-backup" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "post-backup category: {cat2}");
+
+    // Guided restore: checksum gate → safety dump → stage → swap.
+    let (status, r) = srv
+        .post(
+            &format!("/system/backups/{backup_id}/restore"),
+            Some(&owner),
+            json!({ "reason": "reverting a bad import" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "restore: {r}");
+    assert_eq!(r["data"]["restart_required"], true, "restore: {r}");
+
+    // A fresh pool under the live name sees the PRE-backup state.
+    let live = db_url("restaurant_os_test_livrestore");
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&live)
+        .await
+        .expect("connect to the swapped live database");
+    let names: Vec<(String,)> = sqlx::query_as("SELECT name FROM categories ORDER BY name")
+        .fetch_all(&pool)
+        .await
+        .expect("categories after the swap");
+    let names: Vec<String> = names.into_iter().map(|(n,)| n).collect();
+    assert!(
+        names.contains(&"before-restore".to_string()),
+        "pre-backup data survived: {names:?}"
+    );
+    assert!(
+        !names.contains(&"after-backup".to_string()),
+        "post-backup data is gone: {names:?}"
+    );
+
+    // The pre-restore database is kept as a guard, and the drill record
+    // says what happened.
+    let guard: Option<(String,)> = sqlx::query_as(
+        "SELECT datname FROM pg_database WHERE datname LIKE 'ros_pre_restore_%' LIMIT 1",
+    )
+    .fetch_optional(&admin)
+    .await
+    .expect("guard database");
+    let (guard_name,) = guard.expect("the pre-restore guard database must exist");
+    let (status, kind): (String, String) = sqlx::query_as(
+        "SELECT status, details->>'kind' FROM restore_drills ORDER BY created_at DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("restore drill row");
+    assert_eq!(status, "passed");
+    assert_eq!(kind, "restore");
+    pool.close().await;
+
+    // Clean the guard database the swap deliberately kept.
+    sqlx::query(&format!(
+        "DROP DATABASE IF EXISTS {guard_name} WITH (FORCE)"
+    ))
+    .execute(&admin)
+    .await
+    .expect("drop guard database");
+    srv.cleanup(&admin).await;
+}

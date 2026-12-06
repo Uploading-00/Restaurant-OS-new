@@ -168,6 +168,10 @@ pub struct RestoreDrillVerification {
     pub problems: Vec<String>,
     pub restored_into: String,
     pub note: String,
+    /// True for the guided live restore: the operator must restart the
+    /// server so every pool reconnects to the swapped database. Always
+    /// false for a drill.
+    pub restart_required: bool,
 }
 
 /// What PostgreSQL's archiver reports (absent when the view is unavailable).

@@ -4,4 +4,10 @@ import type { RestoreDrillStatus } from "./RestoreDrillStatus";
 /**
  * `POST /system/backups/{id}/verify-restore`: what this drill just checked.
  */
-export type RestoreDrillVerification = { id: string, backup_id: string, status: RestoreDrillStatus, schema_version: number, tables_checked: number, rows_checked: number, duration_ms: number, problems: Array<string>, restored_into: string, note: string, };
+export type RestoreDrillVerification = { id: string, backup_id: string, status: RestoreDrillStatus, schema_version: number, tables_checked: number, rows_checked: number, duration_ms: number, problems: Array<string>, restored_into: string, note: string, 
+/**
+ * True for the guided live restore: the operator must restart the
+ * server so every pool reconnects to the swapped database. Always
+ * false for a drill.
+ */
+restart_required: boolean, };
