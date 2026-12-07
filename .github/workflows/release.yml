@@ -41,6 +41,8 @@ jobs:
         run: cargo build --release --locked --features winsvc,embedded-pg
       - name: Assemble the suite layout (bin + hooks + web)
         run: bash scripts/package.sh suite
+      - name: Debug — suite layout on disk
+        run: ls -R dist-packages/windows/suite | head -40
       - name: Bundle the All-in-One NSIS installer (Admin as host)
         working-directory: apps/admin
         run: npm run tauri -- build --config src-tauri/tauri.suite.conf.json

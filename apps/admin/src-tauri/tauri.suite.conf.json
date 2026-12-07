@@ -4,11 +4,11 @@
     "targets": ["nsis"],
     "resources": {
       "../../dist-packages/windows/suite/bin/ros-server.exe": "bin/",
-      "../../dist-packages/windows/suite/web/admin/": "web/admin/",
-      "../../dist-packages/windows/suite/web/pos/": "web/pos/",
-      "../../dist-packages/windows/suite/web/kds/": "web/kds/",
-      "../../dist-packages/windows/suite/web/qr/": "web/qr/",
-      "../../dist-packages/windows/suite/web/kiosk/": "web/kiosk/"
+      "../../dist-packages/windows/suite/web/admin": "web/admin",
+      "../../dist-packages/windows/suite/web/pos": "web/pos",
+      "../../dist-packages/windows/suite/web/kds": "web/kds",
+      "../../dist-packages/windows/suite/web/qr": "web/qr",
+      "../../dist-packages/windows/suite/web/kiosk": "web/kiosk"
     },
     "windows": {
       "nsis": {
