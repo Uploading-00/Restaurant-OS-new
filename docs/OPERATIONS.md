@@ -15,8 +15,14 @@
 | QR Menu (تطوير) | 5176 | `npm run dev:qr` |
 | Kiosk (تطوير) | 5177 | `npm run dev:kiosk` |
 | طابعة حرارية | **9100** | TCP ESC/POS مباشر (اختياري — `ROS_PRINTER_HOST`) |
+| اكتشاف mDNS | **5353/UDP** | الخادم يعلن نفسه `_ros._tcp` (C2) — المحطات تجده بلا كتابة IP؛ الإيقاف `ROS_MDNS_DISABLE=true` |
 
 فحص الجهوزية من أي جهاز على الشبكة: `GET http://<server>:8080/api/v1/system/health`
+
+**الاكتشاف على الشبكة (C2):** عند الإقلاع يعلن الخادم خدمة `_ros._tcp.local.` باسم المطعم
+(سجل TXT يحمل `name` الاسم الحقيقي، `version`، `api=/api/v1`، و`web=1/0` حسب خدمة الواجهات).
+أي متصفح mDNS (Bonjour/Avahi) أو shell قادم يرى الخدمة فوراً بلا كتابة عنوان. الإعلان يكف
+تلقائياً بإيقاف العملية، ويُعطَّل نهائياً بـ`ROS_MDNS_DISABLE=true`.
 
 ## 2. متغيرات البيئة (ملف `server/.env`)
 

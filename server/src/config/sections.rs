@@ -196,6 +196,10 @@ pub(super) struct RuntimeSection {
     /// Data directory for the embedded PostgreSQL (`ROS_EMBEDDED_PG_DATA_DIR`).
     pub embedded_pg_data_dir: Option<String>,
     pub web_dir: Option<String>,
+    /// C2: announce `_ros._tcp` over mDNS so LAN stations can discover the
+    /// server without typing an IP. On by default; `ROS_MDNS_DISABLE=true`
+    /// turns it off for networks that forbid multicast.
+    pub mdns_enabled: bool,
 }
 
 impl RuntimeSection {
@@ -237,6 +241,7 @@ impl RuntimeSection {
                 .ok()
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty()),
+            mdns_enabled: !flag("ROS_MDNS_DISABLE"),
         }
     }
 }

@@ -268,6 +268,10 @@ async fn run_server(
     tokio::spawn(ros_server::system::session_prune_loop(state.clone()));
     tracing::info!("session prune loop started");
 
+    // C2: advertise `_ros._tcp` on the LAN so stations never need a typed IP
+    // (the loop logs its own disabled/unavailable/active outcome).
+    tokio::spawn(ros_server::system::discovery::announce_loop(state.clone()));
+
     let app = ros_server::build_router(state);
 
     match tls_material {

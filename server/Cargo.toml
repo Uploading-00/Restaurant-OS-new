@@ -55,6 +55,9 @@ ts-rs = { version = "12", features = ["uuid-impl", "chrono-impl"] }
 age = "0.13.0"
 # SecretString type age expects for the passphrase.
 secrecy = "0.10"
+# C2: mDNS service announcement (_ros._tcp) so LAN stations find the server
+# without anyone typing an IP address (MASTER-PLAN §3, step 1).
+mdns-sd = "0.22.1"
 # C4 (feature-gated): bundled PostgreSQL for the All-in-One installer (P1).
 postgresql_embedded = { version = "0.22", optional = true, default-features = false, features = ["theseus", "tls-rustls-ring", "tokio"] }
 

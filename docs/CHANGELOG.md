@@ -4,6 +4,21 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-07 — C2/2: إعلان mDNS ‏`_ros._tcp` — اكتشاف الخادم بلا كتابة IP
+
+- **`system/discovery.rs`** + `mdns-sd 0.22.1` (pure-Rust، بلا runtime ‏async خارجي): عند الإقلاع
+  يعلن الخادم خدمة `_ros._tcp.local.` — instance ‏ASCII مشتق من اسم المطعم (تنظيف حلقيق:
+  إسقاط غير-ASCII، شرطات بدل المسافات، ≤63 حرفاً، fallback ‏`restaurant-os`)، والاسم الحقيقي
+  (UTF-8) ينتقل في سجل TXT مع `version` و`api=/api/v1` و`web=1/0` (حسب `ROS_WEB_DIR`).
+  `enable_addr_auto` ينشر عناوين الواجهات الحقيقية؛ الحلقة تُشغَّل بجوار حلقات الخلفية الأخرى
+  (`main.rs`) وتحيا حتى خروج العملية، مع نتيجة تسجيل تُسجَّل log ‏بصراحة (فشل mDNS **لا يوقف
+  الخادم أبداً** — الاكتشاف يبقى off فقط).
+- **`ROS_MDNS_DISABLE=true`** يعطل الإعلان (شبكات تمنع multicast)؛ حقل جديد `mdns_enabled` في
+  Config/fixture الاختبارية.
+- الاختبارات: 4 وحدة (fallback ‏العربي، تنظيف ASCII، سقف 63 حرفاً، عقد السجل: fullname/port/
+  TXT) — **بلا شبكة**؛ CI لا يلمس multicast. الوثائق: OPERATIONS §1 (سطر المنفذ 5353/UDP +
+  شرح الاكتشاف).
+
 ### 2026-12-07 — C2/P7: استرجاع قفل الأجهزة — كود لمرة واحدة و`POST /setup/recover` مع تدوير الكود
 
 - **التوليد عند الإكمال**: إكمال معالج الإعداد (`POST /setup/initialize`) يولّد كود استرجاع
