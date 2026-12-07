@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::audit::record;
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::common::{audit_actor, clean_optional, require_name};
@@ -49,8 +49,7 @@ pub(super) async fn list_customers(
     Query(q): Query<CustomerListQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("customers.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 50, 100);
     let pattern = q.q.as_deref().map(|s| format!("%{}%", s.trim()));
 
     let sql = format!(
@@ -63,7 +62,7 @@ pub(super) async fn list_customers(
     let items: Vec<Customer> = sqlx::query_as(&sql)
         .bind(pattern.clone())
         .bind(page_size)
-        .bind((page - 1) * page_size)
+        .bind(page_offset(page, page_size))
         .fetch_all(&state.pool)
         .await
         .map_err(ApiError::from)?;

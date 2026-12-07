@@ -19,7 +19,7 @@ use uuid::Uuid;
 use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::ok;
+use crate::response::{ok, page_offset, resolve_page};
 use crate::state::{AppState, RequestId};
 
 use super::wire::{FinWindowReport, ZReport};
@@ -380,8 +380,7 @@ async fn list_z(
     Query(q): Query<ZListQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("reports.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(25).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 25, 100);
 
     let total: i64 = sqlx::query_scalar("SELECT count(*) FROM z_reports")
         .fetch_one(&state.pool)
@@ -421,7 +420,7 @@ async fn list_z(
         "#,
     )
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;

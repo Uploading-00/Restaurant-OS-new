@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::dto::ListQuery;
@@ -20,8 +20,7 @@ pub(super) async fn list_orders(
     Query(q): Query<ListQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("orders.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 50, 100);
     let mine = q.mine.unwrap_or(false);
     let source = service::validated_source(q.source.as_deref())?;
 
@@ -43,7 +42,7 @@ pub(super) async fn list_orders(
     .bind(mine)
     .bind(auth.user_id)
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .bind(source.clone())
     .fetch_all(&state.pool)
     .await

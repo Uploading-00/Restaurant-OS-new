@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::middleware::AuthContext;
 use super::wire::AuditLogEntry;
 use crate::error::{ApiError, ApiResult};
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 #[derive(Deserialize)]
@@ -33,8 +33,7 @@ pub(super) async fn list_audit_logs(
     Query(q): Query<AuditQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("system.logs")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 50, 100);
     let action_pattern = q.action.as_deref().map(|s| format!("{s}%"));
 
     let rows: Vec<AuditLogEntry> = sqlx::query_as(
@@ -65,7 +64,7 @@ pub(super) async fn list_audit_logs(
             .map(|d| d.with_timezone(&chrono::Utc))
     }))
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;

@@ -15,7 +15,7 @@ use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
 use crate::money::decimal_string_opt;
 use crate::rbac::middleware::AuthContext;
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 // ---------------------------------------------------------------------------
@@ -211,8 +211,7 @@ async fn list_products(
     Query(q): Query<ProductQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("products.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(100).clamp(1, 200);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 100, 200);
     let pattern = q.q.as_deref().map(|s| format!("%{s}%"));
 
     let rows: Vec<Product> = sqlx::query_as(
@@ -231,7 +230,7 @@ async fn list_products(
     .bind(pattern.clone())
     .bind(q.include_inactive.unwrap_or(false))
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;

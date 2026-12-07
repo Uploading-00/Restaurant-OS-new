@@ -4,6 +4,23 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-07 — المسار الموازي: ترقيم موحّد — `resolve_page`/`page_offset` بدل 16 سطراً مكرراً في 16 معالجاً
+
+- **`response::resolve_page(page, page_size, default_size, max_size)`**: نقطة بناء واحدة لسياسة
+  كل نهاية قائمة — والسقف والافتراضي **وسيطان صريحان عمداً** فتبقى سياسات كل نهاية منشورة كما
+  هي (القوائم الواسعة 50→100، الدفاتر والسبول 25→100، الكتالوج 100→200) وتدقيق الdiff يسير.
+  تُعيد `(page, page_size)` فتبقى أسماء المتغيرات في كل معالج كما هي — أدنى diff ممكن.
+- **`response::page_offset(page, page_size)`** يغني عن حساب `(page-1)*page_size` اليدوي عند كل
+  `.bind(...)` (16 موضعاً) — ونقي ومقيّد فلا OFFSET سالب أبداً.
+- **16 معالجاً** أُعيدت كتابتها آلياً (سطرا الحلّ + ربط الoffset + توسيع استيراد response):
+  audit · users · payments · journal · invoices · inventory items/movements · products ·
+  purchasing · printing · customers · employees · financial · orders · backups · shifts.
+  `auth/sessions` يثبّت الصفحة 1 بلا query — لم يكن مكرراً فعلياً فبقي كما هو.
+- **3 اختبارات وحدة جديدة** (190/190): سياسات النهايات بالضبط، تصنيب المدخلات العدائية كما
+  كانت الأسطر اليدوية، ورياضيات الoffset ‏(صفر في الصفحة الأولى، دفاعي غير سالب) — بوابة
+  «ثبات الصفحات» التي اشترطتها الخطة.
+- البوابات: fmt/clippy ‏نظيف · ‏**190/190 unit** · **جناح التكامل كاملاً 30/30** · embedded-pg ✓.
+
 ### 2026-12-07 — المسار الموازي: توحيد بناء `AuditActor` — منشئ واحد بدل ~45 حرفياً مكرراً
 
 - **`AuditActor::for_user(user_id, username)`**: نقطة البناء الوحيدة لشكل (مستخدم، اسم، بلا

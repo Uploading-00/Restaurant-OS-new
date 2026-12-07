@@ -20,7 +20,7 @@ use crate::catalog::purchasing_wire::{
 };
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 fn actor(auth: &AuthContext) -> AuditActor {
@@ -220,8 +220,7 @@ async fn list_pos(
     Query(q): Query<PoListQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("purchasing.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(25).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 25, 100);
 
     let total: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM purchase_orders WHERE ($1::text IS NULL OR status = $1)",
@@ -245,7 +244,7 @@ async fn list_pos(
     )
     .bind(&q.status)
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
