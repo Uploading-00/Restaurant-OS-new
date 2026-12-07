@@ -20,4 +20,9 @@ ignore = [
     "RUSTSEC-2026-0543",
     # chrono-tz: same acceptance as chrono.
     "RUSTSEC-2026-0555",
+    # basic-toml marked unmaintained with NO fixed upgrade. Arrives only via
+    # the i18n-embed-fl/i18n-embed-impl proc macros (through age's fluent
+    # helpers) — a build-time codegen dependency that never ships runtime
+    # code into the binary, and parses no untrusted input of ours.
+    "RUSTSEC-2026-0374",
 ]
