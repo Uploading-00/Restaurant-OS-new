@@ -367,6 +367,23 @@ installation defaults to `MAD` and `Africa/Casablanca`; migration 0013 only
 re-seeds the untouched default row of a database with no users and no
 payments, so an existing installation's currency is never rewritten.
 
+## D-28…D-32 — W4 policies signed at Sprint 0 (2026-12-07)
+
+Adopted together with P3–P6 in the Sprint 0 decision session
+(`docs/MASTER-PLAN.md` §2/§6 — the master plan uses this D-numbering; the
+same content is mirrored as **P10–P14** in the table below). Full policy text
+lives in `docs/PROPOSALS-W4.md`; implementation is scheduled **after v1.5.0**
+and every item needs a fresh forward-only migration, ts-rs types, integration
+tests and docs on landing.
+
+| # | Policy | Scheduling |
+|---|---|---|
+| **D-28** (≡ P10) | COGS = moving weighted average, automatic balanced posting (5000 Dr / 1200 Cr) inside the order-completion transaction, margin in the financial report — **amends D-12/D-16** when it lands | v1.6.0 |
+| **D-29** (≡ P11) | Advanced tax phase A (per-product `tax_rate` override) + phase B (by-rate report / Z summary) — **amends D-6** | v1.6.0, after 1.5.0 |
+| **D-30** (≡ P12) | Customer display pairs via a **6-digit code valid 5 minutes** — completes the D-21 `customer_display` device story; build starts only after two weeks of field operation | v1.7.0 |
+| **D-31** (≡ P13) | Loyalty stays **deferred** — conflicts with spec 24; any future adoption requires a documented scope amendment (new ADR) | out of scope |
+| **D-32** (≡ P14) | Waiter standalone app stays **deferred** — covered inside POS | out of scope |
+
 ## Product decisions (P-series) — adopted by the owner, 2026-12-06
 
 These mirror `docs/IMPROVEMENT-PLAN.md` §2 and gate the M2/M3 product
@@ -387,11 +404,11 @@ session (2026-12-07)** adopted P3–P6 and P10–P14 — the latter record the
 | **P4** | Rewrite `tools/print-agent` in **Rust** (~300 lines, same ROS-PRINT-001 lease contract) and bury it in the installer | ✅ Adopted 2026-12-07 (Sprint 0) |
 | **P5** | Operational policies: 30-day rotating logs · daily backup with 14 retained · weekly USB copy · initial RPO 24h | ✅ Adopted 2026-12-07 (Sprint 0) |
 | **P6** | Batch adoption of D-1…D-19 workflow decisions **as implemented** (faithful, documented, reversible) | ✅ Adopted 2026-12-07 (Sprint 0) |
-| **P10** | W4-2 COGS: **moving weighted average** + automatic balanced posting (5000 Dr / 1200 Cr) inside the order-completion transaction, margin in the financial report — scheduled for **1.6.0** | ✅ Adopted 2026-12-07 (Sprint 0) |
-| **P11** | W4-3 tax: phase A per-product tax-rate override + phase B by-rate report — after 1.5.0 | ✅ Adopted 2026-12-07 (Sprint 0) |
-| **P12** | W4-4 customer display: **6-digit pairing code, 5-minute validity** is the pairing spec (completes the D-21 customer-display device story) — build starts only after two weeks of field operation | ✅ Adopted 2026-12-07 (Sprint 0) |
-| **P13** | W4-1 loyalty: **deferred** — conflicts with spec 24 (out-of-scope list); any future adoption requires a documented scope amendment (new ADR) | ✅ Adopted 2026-12-07 (Sprint 0) |
-| **P14** | W4-5 waiter standalone app: stays deferred — covered inside POS | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P10** (≡ D-28) | W4-2 COGS: **moving weighted average** + automatic balanced posting (5000 Dr / 1200 Cr) inside the order-completion transaction, margin in the financial report — scheduled for **1.6.0** | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P11** (≡ D-29) | W4-3 tax: phase A per-product tax-rate override + phase B by-rate report — after 1.5.0 | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P12** (≡ D-30) | W4-4 customer display: **6-digit pairing code, 5-minute validity** is the pairing spec (completes the D-21 customer-display device story) — build starts only after two weeks of field operation | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P13** (≡ D-31) | W4-1 loyalty: **deferred** — conflicts with spec 24 (out-of-scope list); any future adoption requires a documented scope amendment (new ADR) | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P14** (≡ D-32) | W4-5 waiter standalone app: stays deferred — covered inside POS | ✅ Adopted 2026-12-07 (Sprint 0) |
 
 Repo protections enabled the same day (public repository): secret scanning,
 secret-scanning push protection, Dependabot security updates, and required
