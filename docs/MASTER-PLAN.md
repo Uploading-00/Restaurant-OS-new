@@ -242,7 +242,12 @@ SBOM + SHA256SUMS ← نشر Release ←
 
 1. **لصق القيود في `DECISIONS.md`** — ✅ منجزة: P3–P6 + P10–P14 (≡ D-28…D-32) سجّلت في 2026-12-07، ثم وُحِّد الترقيم هنا وبعرضَيْهما في `DECISIONS.md`.
 2. **إصلاح البناء الأحمر** — ✅ منجزة مبكراً (تشغيل 47838360804، أول Setup.exe غير موقّع).
-3. **مفتاح minisign + سرّا بيئة `release`** — قيد التنفيذ اليوم؛ `feat/c2-discovery` مفتوحة بالفعل (P7 منجزة عليها).
+3. **مفتاح minisign + سرّا بيئة `release`** — ✅ **منجزة (2026-12-07)**: keypair مولَّد في
+   `~/.tauri/restaurantos.key` (+ `.key.password` — كلاهما بصلاحيات 600؛ **انسخهما فوراً لمدير
+   كلمات المرور حسب R3** — لا نسخة أخرى منهما)، المفتاح العام في `~/.tauri/restaurantos.key.pub`،
+   والسرّان `TAURI_SIGNING_PRIVATE_KEY`/`_PASSWORD` مضبوطان في بيئة `release` على GitHub.
+   `feat/c2-discovery` مفتوحة وP7 مدفوعة عليها (`187844a`). يتبقى من هذه الخطوة وسم M3 لاحقاً:
+   وضع المفتاح العام في `tauri.conf.json` (الأغلفة الثلاثة) + `createUpdaterArtifacts: true`.
 
 ---
 
