@@ -26,8 +26,8 @@ APP_ARG="${1:-all}"
 BUNDLES="${2:-}"
 
 case "$APP_ARG" in
-  all|pos|admin|kds) ;;
-  *) echo "usage: scripts/package.sh [all|pos|admin] [bundle targets]" >&2; exit 2 ;;
+  all|pos|admin|kds|suite) ;;
+  *) echo "usage: scripts/package.sh [all|pos|admin|kds|suite] [bundle targets]" >&2; exit 2 ;;
 esac
 
 need() {
@@ -112,3 +112,40 @@ echo
 echo "Reminder: signing/notarization (Windows certificate, Apple Developer ID)"
 echo "is an owner-supplied step — see docs/RELEASE.md. Unsigned builds are"
 echo "installable but show the OS trust prompt."
+
+# ---------------------------------------------------------------------------
+# C4 `suite` mode: assemble the All-in-One layout (ADR-007) — the release
+# binary of the central server (service + embedded PostgreSQL build), the
+# installer hooks, and the web bundles the server serves under /admin//pos/…
+# Run on a Windows machine for the real product; the layout itself is
+# assembled identically on any OS so the Windows step stays one command.
+# ---------------------------------------------------------------------------
+if [ "$APP_ARG" = "suite" ]; then
+  echo "==> Building the central server (winsvc + embedded PostgreSQL)"
+  cargo build --release --locked --features winsvc,embedded-pg
+
+  SUITE="$OUT/suite"
+  rm -rf "$SUITE"
+  mkdir -p "$SUITE/bin" "$SUITE/web"
+
+  SERVER_BIN="$ROOT/server/target/release/ros-server${OS_DIR:+}"
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) SERVER_BIN="$ROOT/server/target/release/ros-server.exe" ;;
+    *) SERVER_BIN="$ROOT/server/target/release/ros-server" ;;
+  esac
+  cp "$SERVER_BIN" "$SUITE/bin/"
+  cp "$ROOT/installer/hooks.nsh" "$SUITE/"
+  cp "$ROOT/installer/README.md" "$SUITE/"
+
+  echo "==> Collecting web bundles (the server serves them under /admin/ /pos/ /kds/ /qr/ /kiosk/)"
+  for app in pos admin kds qr kiosk; do
+    dist="apps/$app/dist"
+    [ -d "$dist" ] || { echo "missing $dist — run the app build first" >&2; exit 1; }
+    cp -R "$dist" "$SUITE/web/$app"
+  done
+
+  echo
+  echo "Suite layout ready: $SUITE"
+  echo "Feed hooks.nsh to the Tauri NSIS installer (installerHooks) and add"
+  echo "bin/ + web/ as installer resources — see installer/README.md."
+fi
