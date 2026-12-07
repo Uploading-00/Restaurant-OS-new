@@ -371,7 +371,10 @@ payments, so an existing installation's currency is never rewritten.
 
 These mirror `docs/IMPROVEMENT-PLAN.md` §2 and gate the M2/M3 product
 milestones. P1–P2 were required before any installer work; P7–P9 close the
-gaps the 2026-12-06 productization audit surfaced.
+gaps the 2026-12-06 productization audit surfaced. The **Sprint 0 decision
+session (2026-12-07)** adopted P3–P6 and P10–P14 — the latter record the
+`docs/PROPOSALS-W4.md` policies with their schedule as laid out in
+`docs/IMPROVEMENT-PLAN.md` §8.3.
 
 | # | Decision | Status |
 |---|---|---|
@@ -380,11 +383,23 @@ gaps the 2026-12-06 productization audit surfaced.
 | **P7** | **Device-gate lockout recovery** (new — audit finding: zero authorized devices refuses every login with no API recovery): the installer prints a one-time recovery code stored with install records; `POST /setup/recover` accepts it once, re-authorizes a device, and writes a full audit trail | ✅ Adopted — implement in M2/C2 |
 | **P8** | **LICENSE stays proprietary** ("all rights reserved") — consistent with D-1 (internal, non-commercial, no third-party distribution); revisited only if the owner ever chooses to distribute | ✅ Adopted — no file change needed |
 | **P9** | **Backup encryption (age) is optional-but-recommended** for USB/NAS destinations, with an explicit warning that losing the passphrase loses the archive and a mandatory restore test right after enabling | ✅ Adopted — implement in M2/C1 |
-| P3 | Platform priority Windows → Linux → macOS | ⏳ pending owner sign-off |
-| P4 | Rewrite `tools/print-agent` in Rust and bundle it | ⏳ pending owner sign-off |
-| P5 | Operational policies (30-day rotating logs · daily backup, 14 retained · RPO 24h) | ⏳ pending owner sign-off |
-| P6 | Batch adoption of D-1…D-19 workflow decisions | ⏳ pending owner sign-off |
+| **P3** | Platform priority **Windows → Linux → macOS** | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P4** | Rewrite `tools/print-agent` in **Rust** (~300 lines, same ROS-PRINT-001 lease contract) and bury it in the installer | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P5** | Operational policies: 30-day rotating logs · daily backup with 14 retained · weekly USB copy · initial RPO 24h | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P6** | Batch adoption of D-1…D-19 workflow decisions **as implemented** (faithful, documented, reversible) | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P10** | W4-2 COGS: **moving weighted average** + automatic balanced posting (5000 Dr / 1200 Cr) inside the order-completion transaction, margin in the financial report — scheduled for **1.6.0** | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P11** | W4-3 tax: phase A per-product tax-rate override + phase B by-rate report — after 1.5.0 | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P12** | W4-4 customer display: **6-digit pairing code, 5-minute validity** is the pairing spec (completes the D-21 customer-display device story) — build starts only after two weeks of field operation | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P13** | W4-1 loyalty: **deferred** — conflicts with spec 24 (out-of-scope list); any future adoption requires a documented scope amendment (new ADR) | ✅ Adopted 2026-12-07 (Sprint 0) |
+| **P14** | W4-5 waiter standalone app: stays deferred — covered inside POS | ✅ Adopted 2026-12-07 (Sprint 0) |
 
 Repo protections enabled the same day (public repository): secret scanning,
 secret-scanning push protection, Dependabot security updates, and required
 status checks on the `protect-main` ruleset (the 7 CI jobs).
+
+**Sprint 0 session (2026-12-07):** the owner adopted the full Sprint 0 table
+(`docs/IMPROVEMENT-PLAN.md` §8.3) — P3–P6 flipped from pending to adopted and
+P10–P14 recorded the W4 policies above. With this, every product decision that
+gates the v1.5.0 track is signed; the remaining owner-gated items are
+operational (code-signing credential choice for M3, field-operation window
+before P12 implementation).
