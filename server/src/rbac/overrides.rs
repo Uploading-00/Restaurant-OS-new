@@ -127,11 +127,7 @@ pub(super) async fn set_permission_overrides(
     }
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,

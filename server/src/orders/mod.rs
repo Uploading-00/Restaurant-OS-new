@@ -51,11 +51,7 @@ use self::structure::{merge_order, split_order, transfer_order};
 // ---------------------------------------------------------------------------
 
 fn actor(auth: &AuthContext) -> AuditActor {
-    AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    }
+    AuditActor::for_user(auth.user_id, &auth.username)
 }
 
 fn validate_transition(from: &str, to: &str) -> ApiResult<()> {

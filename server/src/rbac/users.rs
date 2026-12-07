@@ -230,11 +230,7 @@ pub(super) async fn create_user(
     }
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -426,11 +422,7 @@ pub(super) async fn update_user(
     .map(|(name, _)| *name)
     .collect();
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -472,11 +464,7 @@ pub(super) async fn delete_user(
     }
     service::revoke_all_user_sessions(&state.pool, user_id, Some(auth.user_id)).await?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -573,11 +561,7 @@ pub(super) async fn set_user_roles(
     tx.commit().await.map_err(ApiError::from)?;
 
     let profile = crate::auth::rbac_user_profile(&state.pool, user_id).await?;
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -600,11 +584,7 @@ pub(super) async fn revoke_user_sessions(
 ) -> ApiResult<axum::response::Response> {
     auth.require("users.manage")?;
     let n = service::revoke_all_user_sessions(&state.pool, user_id, Some(auth.user_id)).await?;
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,

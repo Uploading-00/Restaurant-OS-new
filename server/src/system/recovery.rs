@@ -141,11 +141,7 @@ async fn recover(
     record(
         &mut *tx,
         request_id,
-        &AuditActor {
-            user_id: None,
-            username: Some("recovery-code".into()),
-            ip: Some(ip),
-        },
+        &AuditActor::for_system("recovery-code", Some(ip)),
         "security.device_recovered",
         "device",
         Some(body.device_id),

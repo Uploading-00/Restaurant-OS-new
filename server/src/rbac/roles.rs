@@ -86,11 +86,7 @@ pub(super) async fn create_role(
     assign_permissions_tx(&mut tx, role_id, &body.permission_codes).await?;
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -175,11 +171,7 @@ pub(super) async fn update_role(
     }
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -220,11 +212,7 @@ pub(super) async fn delete_role(
         .execute(&state.pool)
         .await
         .map_err(ApiError::from)?;
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,

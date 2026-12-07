@@ -41,11 +41,7 @@ use crate::state::AppState;
 
 /// Audit actor built from the signed-in user (shared by the handlers).
 pub(super) fn actor(auth: &AuthContext) -> AuditActor {
-    AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    }
+    AuditActor::for_user(auth.user_id, &auth.username)
 }
 
 pub fn router() -> Router<AppState> {

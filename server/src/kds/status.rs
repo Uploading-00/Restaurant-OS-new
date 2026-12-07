@@ -83,11 +83,7 @@ pub(super) async fn set_ticket_status(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "kds.ticket_status",
         "kds_ticket",
         Some(ticket_id),
@@ -195,11 +191,7 @@ pub(super) async fn recall_ticket(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "kds.ticket_recalled",
         "kds_ticket",
         Some(ticket_id),

@@ -23,10 +23,11 @@ pub(super) async fn logout(
     RequestId(request_id): RequestId,
     auth: AuthContext,
 ) -> ApiResult<axum::response::Response> {
+    // One construction point for the (user, username) fields; the spread
+    // adds only the client address this endpoint holds.
     let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
         ip: Some(addr.ip().to_string()),
+        ..AuditActor::for_user(auth.user_id, &auth.username)
     };
     service::revoke_session(&state.pool, auth.session_id, Some(auth.user_id), "logout").await?;
     state.hub.publish(crate::events::Event::new(
@@ -183,11 +184,7 @@ pub(super) async fn change_password(
     .map_err(ApiError::from)?;
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,

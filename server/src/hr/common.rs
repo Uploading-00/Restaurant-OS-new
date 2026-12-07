@@ -5,11 +5,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
 
 pub(super) fn audit_actor(auth: &AuthContext) -> AuditActor {
-    AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    }
+    AuditActor::for_user(auth.user_id, &auth.username)
 }
 
 pub(super) fn require_name(name: &str, field: &str) -> ApiResult<String> {

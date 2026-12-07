@@ -24,11 +24,7 @@ use crate::response::{ok, Paged};
 use crate::state::{AppState, RequestId};
 
 fn actor(auth: &AuthContext) -> AuditActor {
-    AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    }
+    AuditActor::for_user(auth.user_id, &auth.username)
 }
 
 // ---------------------------------------------------------------------------

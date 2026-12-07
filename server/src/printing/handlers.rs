@@ -104,11 +104,7 @@ pub(super) async fn create_job(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "print.job_created",
         "print_job",
         Some(job_id),
@@ -365,11 +361,7 @@ pub(super) async fn reprint(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "print.reprinted",
         "print_job",
         Some(new_id),
@@ -421,11 +413,7 @@ pub(super) async fn cancel_job(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "print.job_cancelled",
         "print_job",
         Some(job_id),
@@ -493,11 +481,7 @@ pub(super) async fn retry_job(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "print.job_retried",
         "print_job",
         Some(job_id),

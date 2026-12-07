@@ -21,11 +21,7 @@ use super::record::{
 use super::totals::compute_totals;
 
 fn audit_actor(auth: &AuthContext) -> AuditActor {
-    AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    }
+    AuditActor::for_user(auth.user_id, &auth.username)
 }
 
 /// The currently open shift (or `{ "shift": null }` when none is open).
