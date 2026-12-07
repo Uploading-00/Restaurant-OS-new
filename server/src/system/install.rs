@@ -28,7 +28,7 @@ use crate::money::parse_amount;
 use crate::response::{created, ok};
 use crate::state::{AppState, RequestId};
 
-async fn owner_exists(state: &AppState) -> ApiResult<bool> {
+pub(crate) async fn owner_exists(state: &AppState) -> ApiResult<bool> {
     let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM users WHERE deleted_at IS NULL")
         .fetch_one(&state.pool)
         .await
@@ -263,6 +263,17 @@ async fn initialize(
         .map_err(ApiError::from)?;
     }
 
+    // P7: the installation's first one-time recovery code — shown once in the
+    // completion response below and stored only as its SHA-256 hash
+    // (system/recovery.rs). The recorded install card is the owner's way back
+    // in if every authorized device is ever revoked (F-24).
+    let recovery_code = crate::system::recovery::generate_code();
+    sqlx::query("INSERT INTO setup_recovery_codes (code_hash) VALUES ($1)")
+        .bind(service::sha256_hex(&recovery_code))
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::from)?;
+
     tx.commit().await.map_err(ApiError::from)?;
 
     record(
@@ -276,7 +287,11 @@ async fn initialize(
         "system.setup_completed",
         "user",
         Some(user_id),
-        json!({ "restaurant_name": restaurant_name, "timezone": timezone }),
+        json!({
+            "restaurant_name": restaurant_name,
+            "timezone": timezone,
+            "recovery_code_issued": true,
+        }),
     )
     .await?;
 
@@ -291,6 +306,7 @@ async fn initialize(
             "restaurant_name": restaurant_name,
             "timezone": timezone,
             "base_currency_code": currency,
+            "recovery_code": crate::system::recovery::display_code(&recovery_code),
         }),
     ))
 }

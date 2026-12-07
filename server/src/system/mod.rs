@@ -1,14 +1,16 @@
 //! System routes: health (unauthenticated, used for LAN reachability checks
 //! before login), basic metrics, and the WebSocket event channel (spec 7).
 //!
-//! Split by responsibility: `health`, `metrics`, `ws` (the channel) and
-//! `install` (the first-run wizard, which owns the server's own setup). The
-//! routers and the session-prune loop stay here, so `system::open_router`,
+//! Split by responsibility: `health`, `metrics`, `ws` (the channel),
+//! `install` (the first-run wizard, which owns the server's own setup) and
+//! `recovery` (P7 — the device-gate lockout escape hatch). The routers and
+//! the session-prune loop stay here, so `system::open_router`,
 //! `system::protected_router` and `system::session_prune_loop` are unchanged.
 
 pub mod health;
 pub mod install;
 pub mod metrics;
+pub mod recovery;
 pub mod wire;
 pub mod ws;
 

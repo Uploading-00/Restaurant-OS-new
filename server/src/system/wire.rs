@@ -6,6 +6,18 @@ use ts_rs::TS;
 
 use crate::host::HostSnapshot;
 
+/// `POST /setup/recover` (P7) — the pending device was authorized through the
+/// one-time recovery code. `recovery_code` is the successor code, shown
+/// exactly once; the code that was presented is consumed forever.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../packages/types/src/generated/")]
+pub struct RecoveryResponse {
+    pub device_id: uuid::Uuid,
+    #[ts(type = "\"authorized\"")]
+    pub status: String,
+    pub recovery_code: String,
+}
+
 /// `GET /system/health` — the public, non-sensitive reachability probe.
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../packages/types/src/generated/")]

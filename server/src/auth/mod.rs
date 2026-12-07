@@ -60,6 +60,7 @@ mod tests {
             pin: 2,
             refresh: 5,
             setup: 1,
+            recovery: 1,
             device_register: 3,
         }
     }

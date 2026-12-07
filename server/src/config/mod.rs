@@ -81,6 +81,7 @@ pub struct Config {
     pub pin_rate_max: usize,
     pub refresh_rate_max: usize,
     pub setup_rate_max: usize,
+    pub recovery_rate_max: usize,
     pub device_register_rate_max: usize,
     /// Non-fatal notices collected while parsing (e.g. "falling back to the
     /// insecure development secret"). Emitted by `main` AFTER the logging
@@ -199,6 +200,7 @@ impl Config {
             pin_rate_max: auth.pin_rate_max,
             refresh_rate_max: auth.refresh_rate_max,
             setup_rate_max: auth.setup_rate_max,
+            recovery_rate_max: auth.recovery_rate_max,
             device_register_rate_max: auth.device_register_rate_max,
         })
     }

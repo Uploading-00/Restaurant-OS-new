@@ -20,6 +20,7 @@ pub enum AuthBucket {
     Pin,
     Refresh,
     Setup,
+    Recovery,
     DeviceRegister,
     General,
 }
@@ -36,6 +37,11 @@ impl AuthBucket {
             // Only the write path is bucketed as Setup; GET /setup/status is
             // a public read that shares the general per-IP budget.
             AuthBucket::Setup
+        } else if path.ends_with("/setup/recover") {
+            // P7: the one-time-code endpoint is a credential check like
+            // login, so it gets its own tight budget — separate from the
+            // wizard's — to bound online guessing of the recovery code.
+            AuthBucket::Recovery
         } else if path.ends_with("/devices/register") {
             // Open endpoint that creates rows: its own tight budget stops
             // pending-device spam without touching the login budgets.
@@ -51,6 +57,7 @@ impl AuthBucket {
             AuthBucket::Pin => limits.pin,
             AuthBucket::Refresh => limits.refresh,
             AuthBucket::Setup => limits.setup,
+            AuthBucket::Recovery => limits.recovery,
             AuthBucket::DeviceRegister => limits.device_register,
             AuthBucket::General => limits.per_ip,
         }
@@ -66,6 +73,7 @@ pub struct RateLimits {
     pub pin: usize,
     pub refresh: usize,
     pub setup: usize,
+    pub recovery: usize,
     pub device_register: usize,
 }
 
@@ -78,6 +86,7 @@ impl RateLimits {
             pin: config.pin_rate_max.max(1),
             refresh: config.refresh_rate_max.max(1),
             setup: config.setup_rate_max.max(1),
+            recovery: config.recovery_rate_max.max(1),
             device_register: config.device_register_rate_max.max(1),
         }
     }
