@@ -46,10 +46,12 @@ fn order_channel_allows(method: &str, path: &str) -> bool {
         return false;
     }
     // No order mutations after creation (items, submit, transfer, …) —
-    // customer edits happen in the cart BEFORE the order is created.
-    if path != "/orders" && method.eq_ignore_ascii_case("POST") && !path.contains("/status") {
-        // /orders/{id}/status is the read-back polling route? No — status
-        // changes are kitchen-side. Deny every /orders/{id}/… POST.
+    // customer edits happen in the cart BEFORE the order is created, and
+    // status changes are kitchen-side. POST is allowed ONLY on /orders
+    // (creation); every deeper POST is denied — there is no polling
+    // exception, so a future route whose path merely CONTAINS "/status"
+    // can never silently reopen mutations for these channels.
+    if path != "/orders" && method.eq_ignore_ascii_case("POST") {
         return false;
     }
     // Reports/exports and admin routes are excluded by the prefix list.
@@ -144,6 +146,20 @@ mod tests {
             // no post-creation mutations
             assert!(!allows(Some(app), "POST", "/api/v1/orders/9/items"));
             assert!(!allows(Some(app), "POST", "/api/v1/orders/9/submit"));
+            // status is kitchen-side: no POST on the polling path or any
+            // variant — regression guard for the removed "/status" carve-out
+            // (a past exception let POST through any path CONTAINING it)
+            assert!(!allows(Some(app), "POST", "/api/v1/orders/9/status"));
+            assert!(!allows(
+                Some(app),
+                "POST",
+                "/api/v1/orders/9/status/anything"
+            ));
+            assert!(!allows(
+                Some(app),
+                "POST",
+                "/api/v1/orders/9/status-history"
+            ));
             // no admin routes
             assert!(!allows(Some(app), "GET", "/api/v1/users"));
             assert!(!allows(Some(app), "POST", "/api/v1/ledger/entries"));
