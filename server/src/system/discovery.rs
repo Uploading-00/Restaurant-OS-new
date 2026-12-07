@@ -195,9 +195,7 @@ mod tests {
         assert_eq!(info.get_port(), 8080);
         // 0.22 stores properties as `TxtProperty`; the value lives in `.val`.
         assert_eq!(
-            info.get_properties()
-                .get("name")
-                .map(|p| p.val_str()),
+            info.get_properties().get("name").map(|p| p.val_str()),
             Some("مطعم الأصيل")
         );
         assert_eq!(
