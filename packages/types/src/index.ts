@@ -136,6 +136,7 @@ export type { AuditLogEntry } from './generated/AuditLogEntry';
 export type { PaymentMethod } from './generated/PaymentMethod';
 export type { PaymentResult } from './generated/PaymentResult';
 export type { Health } from './generated/Health';
+export type { RecoveryResponse } from './generated/RecoveryResponse';
 export type { Settings } from './generated/Settings';
 export type { Metrics } from './generated/Metrics';
 export type { MetricsDevices } from './generated/MetricsDevices';
