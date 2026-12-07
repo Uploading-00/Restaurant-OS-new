@@ -4,6 +4,20 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-07 — C4: تكامل خدمة Windows (`winsvc`) وبوابة windows-check في CI
+
+- **`--features winsvc`** (Windows فقط): `ros-server` يعمل كخدمة Windows حقيقية —
+  `try_service_dispatch` يميّز إطلاق الـSCM عن الطرفية عند الإقلاع؛ `Stop/Shutdown`
+  يغذّي **نفس مستقبل الإطفاء** الذي يستخدمه Ctrl-C/SIGTERM (تصريف متطابق في العالمين)،
+  وStartPending/Running/Stopped تُبلَّغ بمهلة سخية (120 ث) لأن تهيئة embedded-PG قد
+  تنزّل الأرشيف أول مرة. refactor: كل جسم `main` صار `run_server(shutdown)` مُعامَلاً
+  بمستقبل إطفاء `Send + 'static`.
+- **مهمة `windows-check` (windows-latest/MSVC)** في CI: `cargo check --features winsvc`
+  ثم `--features winsvc,embedded-pg` — البوابة التي تُبقي مسارات Windows-فقط مترجمة
+  (التحقق العابر محلياً محجوب بحلقة ring/المينغو). الفحوص في `--locked` وبلا ربط.
+- الوحدة `src/winsvc.rs` ضمن الثنائي (لا يمكن للمكتبة استدعاء main)، بواجهة
+  windows-service 0.8 الموثقة (dispatcher + control handler + transitions).
+
 ### 2026-12-07 — C4: PostgreSQL مدموج خلف ميزة `embedded-pg` (أول لبنة من المثبّت)
 
 - **`ROS_EMBEDDED_PG=true`** في بناء `--features embedded-pg`: الخادم ينزّل أرشيف

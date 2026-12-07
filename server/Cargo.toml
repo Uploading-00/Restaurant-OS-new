@@ -74,6 +74,12 @@ strip = "symbols"
 [features]
 # C4: cargo build --features embedded-pg compiles the bundled-PostgreSQL path.
 embedded-pg = ["dep:postgresql_embedded"]
+# C4: cargo build --features winsvc (Windows only) registers ros-server
+# as a Windows service; other targets never see the dependency.
+winsvc = ["dep:windows-service"]
+
+[target."cfg(windows)".dependencies]
+windows-service = { version = "0.8.1", optional = true }
 
 # WebSocket integration test client (device/ws first-frame auth coverage).
 [dev-dependencies.tokio-tungstenite]

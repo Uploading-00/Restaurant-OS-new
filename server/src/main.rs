@@ -13,8 +13,26 @@ use tracing_subscriber::EnvFilter;
 
 use ros_server::{auth, config::Config, events::EventHub, state::AppState};
 
+#[cfg(all(windows, feature = "winsvc"))]
+mod winsvc;
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // C4: when the Windows service control manager launches us, this never
+    // returns — the dispatcher runs the whole server under SCM control. From
+    // a console (StartServiceCtrlDispatcher fails to connect) we fall
+    // through to the normal interactive startup.
+    #[cfg(all(windows, feature = "winsvc"))]
+    winsvc::try_service_dispatch();
+
+    run_server(shutdown_signal()).await
+}
+
+/// Everything the server does, parameterized by where the stop signal comes
+/// from: Ctrl-C/SIGTERM in console mode, the SCM stop control as a service.
+async fn run_server(
+    shutdown: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Result<(), Box<dyn std::error::Error>> {
     let started_at = Instant::now();
     // A bad configuration is reported as the readable Arabic list the loader
     // produced; `?` would print it through Debug and escape the Arabic text.
@@ -270,7 +288,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let handle = axum_server::Handle::new();
             let shutdown_handle = handle.clone();
             tokio::spawn(async move {
-                shutdown_signal().await;
+                shutdown.await;
                 shutdown_handle.graceful_shutdown(Some(std::time::Duration::from_secs(10)));
             });
             axum_server::bind_rustls(bind_addr, tls)
@@ -285,7 +303,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 listener,
                 app.into_make_service_with_connect_info::<SocketAddr>(),
             )
-            .with_graceful_shutdown(shutdown_signal())
+            .with_graceful_shutdown(shutdown)
             .await?;
         }
     }
