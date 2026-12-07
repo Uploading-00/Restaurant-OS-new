@@ -164,10 +164,11 @@ wizard create the owner so no default password exists (D-18/D-24).
 ```
 restaurant-os/
 ├── server/                 # Rust central server (axum + SQLx + migrations)
-│   ├── migrations/         # 0001–0018 (foundation → security → POS → KDS/printing
+│   ├── migrations/         # 0001–0019 (foundation → security → POS → KDS/printing
 │   │                       #   → inventory/purchasing → finance/backup → HR/shifts
 │   │                       #   → ledger → maintenance → financial integrity →
-│   │                       #   app_type → order sources → device channels → warehouses)
+│   │                       #   app_type → order sources → device channels →
+│   │                       #   warehouses → restore kind)
 │   ├── src/                # auth, rbac, catalog/{products, tables, inventory,
 │   │                       #   purchasing}, orders (+ device_channel), payments,
 │   │                       #   invoices, kds, printing, reports/{sales, center,
@@ -204,11 +205,11 @@ restaurant-os/
 
 - [docs/INDEX.md](docs/INDEX.md) — **فهرس الوثائق — ابدأ من هنا**
 - [docs/SPECIFICATION.md](docs/SPECIFICATION.md) — خط الأساس المعتمد للمتطلبات (المستند المرجعي الأول؛ النص الحرفي في `.github/skills/`)
-- [docs/STATUS.md](docs/STATUS.md) — تقرير حالة التنفيذ (المراحل 1–9 + دفتر الأستاذ + الأتمتة) بمصفوفة تتبع وأدلة
+- [docs/STATUS.md](docs/STATUS.md) — **لقطة تاريخية** لتسليم المراحل 1–9؛ الحالة الحية في [IMPROVEMENT-PLAN.md §8.2](docs/IMPROVEMENT-PLAN.md)
 - [docs/REMAINING-WORK.md](docs/REMAINING-WORK.md) — ما تبقّى: تغليف منصات المرحلة 10، PITR التشغيلي، القرارات المعلّقة، فجوات المواصفة
 - [docs/IMPROVEMENT-PLAN.md](docs/IMPROVEMENT-PLAN.md) — خطة التحسين والجاهزية المنتجية (M0–M3، المثبّت المتكامل، القرارات P1–P6)
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — دليل التشغيل: المتغيرات، العمليات اليومية، الاستعادة، استكشاف الأخطاء
-- [docs/TESTING.md](docs/TESTING.md) — الاختبارات والتحقق (42 وحدة + 26 تكامل + 64 E2E)
+- [docs/TESTING.md](docs/TESTING.md) — الاختبارات والتحقق (44 وحدة + 134 مولّدة + 29 تكامل + 64 E2E)
 - [docs/RELEASE.md](docs/RELEASE.md) — تغليف المرحلة 10، التوقيع، وقائمة QA قبل الإطلاق
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — سجل الإصدارات
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system, modules, boundaries
