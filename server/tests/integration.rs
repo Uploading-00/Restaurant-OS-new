@@ -113,6 +113,7 @@ fn test_config(db_name: &str) -> Config {
         pin_rate_max: 10,
         refresh_rate_max: 30,
         setup_rate_max: 5,
+        recovery_rate_max: 5,
         device_register_rate_max: 10,
         // The fixture has nothing to warn about.
         warnings: Vec::new(),
@@ -4451,6 +4452,205 @@ async fn encrypted_destination_copies_use_age() {
         head.contains("PostgreSQL database dump") || head.starts_with("--"),
         "primary must stay a plain dump, got: {head}"
     );
+
+    srv.cleanup(&admin).await;
+}
+
+/// P7 (DECISIONS P-series): the wizard's one-time recovery code is the
+/// escape hatch from the device-gate lockout — authorize a pending device,
+/// rotate the code, audit the whole thing.
+#[tokio::test]
+async fn recovery_code_restores_the_device_gate() {
+    let admin = admin_pool().await;
+    let srv = spawn_server_with("recovery", |config| config.setup_wizard = true).await;
+
+    // Before setup the endpoint refuses: the wizard owns the gate.
+    let (status, _) = srv
+        .post(
+            "/setup/recover",
+            None,
+            json!({ "recovery_code": "ABCD-EFGH-JKLM-NPQR", "device_id": uuid::Uuid::new_v4() }),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "recover before setup: must refuse"
+    );
+
+    let (status, created) = srv
+        .post(
+            "/setup/initialize",
+            None,
+            json!({
+                "username": "chef",
+                "password": "StrongPass.2026",
+                "restaurant_name": "مطعم الاسترجاع",
+                "timezone": "Africa/Casablanca",
+                "currency_code": "MAD",
+                "locale": "ar"
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "initialize: {created}");
+    let first_code = created["data"]["recovery_code"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        first_code.len(),
+        19,
+        "displayed grouped as XXXX-XXXX-XXXX-XXXX"
+    );
+    assert_eq!(first_code.matches('-').count(), 3);
+
+    // First login bootstraps the installation's only authorized device.
+    let (status, login) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({ "username": "chef", "password": "StrongPass.2026" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "bootstrap login: {login}");
+    let bootstrap_id = login["data"]["device_id"].as_str().unwrap().to_string();
+    let bootstrap_token = login["data"]["device_token"].as_str().unwrap().to_string();
+    let bootstrap_access = login["data"]["access_token"].as_str().unwrap().to_string();
+
+    // Register a pending replacement device.
+    let (status, reg) = srv
+        .post(
+            "/devices/register",
+            None,
+            json!({ "name": "محطة الاسترجاع", "app_type": "admin" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "register: {reg}");
+    let pending_id = reg["data"]["device_id"].as_str().unwrap().to_string();
+    let pending_token = reg["data"]["device_token"].as_str().unwrap().to_string();
+
+    // Revoke the only authorized device → the installation is locked out.
+    let (status, rev) = srv
+        .post(
+            &format!("/devices/{bootstrap_id}/revoke"),
+            Some(&bootstrap_access),
+            json!({}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "revoke bootstrap device: {rev}");
+
+    // The lockout is real: both the revoked and the pending device are refused.
+    let (status, err) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "chef",
+                "password": "StrongPass.2026",
+                "device_id": bootstrap_id,
+                "device_token": bootstrap_token
+            }),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "revoked device must be denied: {err}"
+    );
+    let (status, err) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "chef",
+                "password": "StrongPass.2026",
+                "device_id": pending_id,
+                "device_token": pending_token
+            }),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "pending device must be denied: {err}"
+    );
+
+    // A wrong code is refused, and the right one authorizes the pending device
+    // while rotating the code in the same response.
+    let (status, err) = srv
+        .post(
+            "/setup/recover",
+            None,
+            json!({ "recovery_code": "ZZZZ-ZZZZ-ZZZZ-ZZZZ", "device_id": pending_id }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "wrong code: {err}");
+    let (status, rec) = srv
+        .post(
+            "/setup/recover",
+            None,
+            json!({ "recovery_code": first_code, "device_id": pending_id }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "recover: {rec}");
+    assert_eq!(rec["data"]["device_id"], pending_id.as_str());
+    assert_eq!(rec["data"]["status"], "authorized");
+    let successor = rec["data"]["recovery_code"].as_str().unwrap().to_string();
+    assert_ne!(successor, first_code, "the code must rotate on use");
+
+    // The recovered device can log in again.
+    let (status, _) = srv
+        .post(
+            "/auth/login",
+            None,
+            json!({
+                "username": "chef",
+                "password": "StrongPass.2026",
+                "device_id": pending_id,
+                "device_token": pending_token
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "login after recovery");
+
+    // The consumed code is dead ...
+    let (status, err) = srv
+        .post(
+            "/setup/recover",
+            None,
+            json!({ "recovery_code": first_code, "device_id": pending_id }),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "consumed code must be dead: {err}"
+    );
+
+    // ... and the successor is the live one.
+    let (status, reg2) = srv
+        .post(
+            "/devices/register",
+            None,
+            json!({ "name": "الثالثة", "app_type": "pos" }),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "register second recovery: {reg2}"
+    );
+    let (status, rec2) = srv
+        .post(
+            "/setup/recover",
+            None,
+            json!({
+                "recovery_code": successor,
+                "device_id": reg2["data"]["device_id"].as_str().unwrap()
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "successor code must work: {rec2}");
 
     srv.cleanup(&admin).await;
 }

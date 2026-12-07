@@ -183,11 +183,17 @@ postings at all.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/setup/status` | `{needs_setup, setup_enabled, version, restaurant_name, timezone, base_currency_code}` |
-| POST | `/setup/initialize` | creates the first owner + restaurant profile; only while no active user exists **and** `ROS_SETUP_WIZARD=true` |
-| GET | `/setup` | self-contained HTML wizard (works offline on the LAN) |
+| POST | `/setup/initialize` | creates the first owner + restaurant profile; only while no active user exists **and** `ROS_SETUP_WIZARD=true`; the response carries the one-time `recovery_code` (shown once, stored hashed — P7) |
+| GET | `/setup` | self-contained HTML wizard (works offline on the LAN); completion displays the recovery code and hosts the lockout-recovery form |
+| POST | `/setup/recover` | P7: `{recovery_code, device_id}` → authorizes that **pending** device, consumes the code, returns `{device_id, status, recovery_code}` where `recovery_code` is the successor code (shown once); `409` before setup, `401` on a wrong/consumed code, `404` if the device is not pending |
 
 Once any active user exists the initialize endpoint answers `409` forever —
-it can never add accounts to a running system.
+it can never add accounts to a running system. Recovery is the inverse door:
+when the last authorized device is revoked, logins are refused (`403`) until
+the install card's code authorizes a pending device. The code rotates on every
+successful use, lives only as a SHA-256 hash (`setup_recovery_codes`), gets
+its own rate bucket (`ROS_RECOVERY_RATE_MAX`, default 5/min per IP), and every
+use is audited as `security.device_recovered` with actor `recovery-code`.
 
 ## Users, roles, permissions, devices
 
