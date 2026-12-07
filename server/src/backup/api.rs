@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::audit::record;
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{created, ok, Paged};
+use crate::response::{created, ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::actor;
@@ -81,8 +81,7 @@ async fn list_backups(
     Query(q): Query<ListQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("system.backup")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(25).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 25, 100);
 
     let total: i64 = sqlx::query_scalar("SELECT count(*) FROM backups")
         .fetch_one(&state.pool)
@@ -109,7 +108,7 @@ async fn list_backups(
         "#,
     )
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;

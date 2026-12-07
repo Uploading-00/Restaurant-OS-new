@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::error::{ApiError, ApiResult};
 use crate::money::{parse_amount, round2};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{created, ok, Paged};
+use crate::response::{created, ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::posting::{business_date, money, post_entry, reverse_entry, Line};
@@ -89,8 +89,7 @@ pub(super) async fn list_entries(
 ) -> ApiResult<axum::response::Response> {
     auth.require("ledger.view")?;
     let range = resolve_range(&state.pool, q.from.as_deref(), q.to.as_deref()).await?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(25).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 25, 100);
 
     #[allow(clippy::type_complexity)]
     let rows: Vec<(
@@ -122,7 +121,7 @@ pub(super) async fn list_entries(
     .bind(q.account.as_deref())
     .bind(q.source_type.as_deref())
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;

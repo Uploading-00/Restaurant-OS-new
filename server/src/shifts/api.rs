@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 use super::dto::{ShiftStatus, ShiftSummary};
@@ -70,8 +70,7 @@ pub(super) async fn list_shifts(
     Query(q): Query<ShiftListQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("shifts.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(25).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 25, 100);
 
     let rows: Vec<ShiftSummaryRow> = sqlx::query_as(
         r#"
@@ -90,7 +89,7 @@ pub(super) async fn list_shifts(
         "#,
     )
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;

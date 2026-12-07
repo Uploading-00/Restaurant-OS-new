@@ -16,7 +16,7 @@ use uuid::Uuid;
 use crate::audit::{record, AuditActor};
 use crate::error::{ApiError, ApiResult};
 use crate::rbac::middleware::AuthContext;
-use crate::response::{ok, Paged};
+use crate::response::{ok, page_offset, resolve_page, Paged};
 use crate::state::{AppState, RequestId};
 
 use wire::{PaymentMethod, PaymentResult};
@@ -42,8 +42,7 @@ async fn list_payments(
     Query(q): Query<ListPaymentsQuery>,
 ) -> ApiResult<axum::response::Response> {
     auth.require("payments.view")?;
-    let page = q.page.unwrap_or(1).max(1);
-    let page_size = q.page_size.unwrap_or(50).clamp(1, 100);
+    let (page, page_size) = resolve_page(q.page, q.page_size, 50, 100);
 
     let rows: Vec<(Uuid, Uuid, String, rust_decimal::Decimal, String, Option<String>, chrono::DateTime<chrono::Utc>, Option<Uuid>, Option<String>)> = sqlx::query_as(
         r#"
@@ -61,7 +60,7 @@ async fn list_payments(
     .bind(q.since.as_deref().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.with_timezone(&chrono::Utc))))
     .bind(q.until.as_deref().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.with_timezone(&chrono::Utc))))
     .bind(page_size)
-    .bind((page - 1) * page_size)
+    .bind(page_offset(page, page_size))
     .fetch_all(&state.pool)
     .await
     .map_err(ApiError::from)?;
