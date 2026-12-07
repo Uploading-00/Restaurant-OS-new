@@ -190,11 +190,7 @@ async fn create_payment(
                 json!({ "order_id": order_id, "items": result.low_items }),
             ));
         }
-        let actor = AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        };
+        let actor = AuditActor::for_user(auth.user_id, &auth.username);
         record(&state.pool, request_id, &actor, "payment.created", "payment", Some(result.payment_id), json!({
             "order_id": order_id, "amount": result.amount.to_string(), "invoice": result.invoice_number
         }))

@@ -162,11 +162,7 @@ async fn update_settings(
     record(
         &mut *tx,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "settings.updated",
         "restaurant_settings",
         None,

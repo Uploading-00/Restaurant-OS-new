@@ -42,11 +42,7 @@ pub use create::{create_dump, DumpResult};
 pub use retention::{prune_backups, scheduler_loop};
 
 fn actor(auth: &AuthContext) -> AuditActor {
-    AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    }
+    AuditActor::for_user(auth.user_id, &auth.username)
 }
 
 /// Delete a backup's archive files everywhere they live: the primary copy in

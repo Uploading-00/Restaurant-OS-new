@@ -279,11 +279,7 @@ async fn initialize(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(user_id),
-            username: Some(username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(user_id, &username),
         "system.setup_completed",
         "user",
         Some(user_id),

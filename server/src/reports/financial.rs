@@ -315,11 +315,7 @@ async fn generate_z(
     record(
         &state.pool,
         request_id,
-        &AuditActor {
-            user_id: Some(auth.user_id),
-            username: Some(auth.username.clone()),
-            ip: None,
-        },
+        &AuditActor::for_user(auth.user_id, &auth.username),
         "reports.z_generated",
         "z_report",
         None,

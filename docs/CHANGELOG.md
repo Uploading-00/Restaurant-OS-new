@@ -4,6 +4,22 @@
 والترقيم من [Semantic Versioning](https://semver.org/lang/ar/).
 
 ## [Unreleased]
+### 2026-12-07 — المسار الموازي: توحيد بناء `AuditActor` — منشئ واحد بدل ~45 حرفياً مكرراً
+
+- **`AuditActor::for_user(user_id, username)`**: نقطة البناء الوحيدة لشكل (مستخدم، اسم، بلا
+  IP) — الحامل لعنوان الشبكة يمدّه بالصيغة الوظيفية بدل إعادة سرد الحقول:
+  `AuditActor { ip: Some(..), ..AuditActor::for_user(..) }` (نمط logout).
+  **`AuditActor::for_system(username, ip)`** للفاعلين غير-المستخدمين (كود الاسترجاع P7).
+- **39 بناءً حرفياً** أُعيدت كتابتها آلياً عبر 20 ملفاً (regex على الشكل المتطابق حرفياً)،
+  + 2 يدوياً: `system/recovery` → `for_system`، و`auth/sessions` (logout) → صيغة التمدد.
+  الـ6 ‏wrappers المحلية السابقة (`actor`/`audit_actor` في hr/orders/backup/shifts/inventory/
+  purchasing) بقيت تفويضات سطر-واحد — حذفها churn ‏بلا فائدة في هذه الشريحة.
+- المتبقي حرفياً **مشروع لا مكرر**: `orders/lifecycle` (فاعل من `opened_by` لطلب قديم غير
+  مرتبط بجلسة)، `auth/login` (`user_id` شرطي حسب نتيجة التحقق)، وتعريف البنية واختبارها.
+- **بوابة الشريحة حرفياً «الاختبارات نفسها تمر»**: ‏187/187 unit (اختبار منشئات جديد) +
+  **جناح التكامل كاملاً 30/30** + clippy `-D warnings` + fmt + فحص مسار embedded-pg — كلها
+  خضراء قبل وبعد بلا أي تغيير سلوك.
+
 ### 2026-12-07 — C2/2: إعلان mDNS ‏`_ros._tcp` — اكتشاف الخادم بلا كتابة IP
 
 - **`system/discovery.rs`** + `mdns-sd 0.22.1` (pure-Rust، بلا runtime ‏async خارجي): عند الإقلاع

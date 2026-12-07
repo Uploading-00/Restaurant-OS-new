@@ -114,11 +114,7 @@ async fn authorize(
         return Err(ApiError::NotFound("pending device not found".into()));
     }
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -175,11 +171,7 @@ async fn revoke(
         return Err(ApiError::NotFound("device not found".into()));
     }
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -229,11 +221,7 @@ async fn rename(
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound("device not found".into()));
     }
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -281,11 +269,7 @@ async fn rotate_token(
     .map_err(ApiError::from)?;
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -339,11 +323,7 @@ async fn remove(
         .map_err(ApiError::from)?;
     tx.commit().await.map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,

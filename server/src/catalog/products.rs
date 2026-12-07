@@ -76,11 +76,7 @@ async fn create_category(
     .await
     .map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -157,11 +153,7 @@ async fn delete_category(
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound("category not found".into()));
     }
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -325,11 +317,7 @@ async fn create_product(
     .await
     .map_err(ApiError::from)?;
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -447,11 +435,7 @@ async fn update_product(
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound("product not found".into()));
     }
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
@@ -480,11 +464,7 @@ async fn delete_product(
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound("product not found".into()));
     }
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,

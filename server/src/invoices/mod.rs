@@ -327,11 +327,7 @@ async fn cancel_invoice(
         json!({ "order_id": order_id, "change": "invoice_cancelled", "invoice_number": number }),
     ));
 
-    let actor = AuditActor {
-        user_id: Some(auth.user_id),
-        username: Some(auth.username.clone()),
-        ip: None,
-    };
+    let actor = AuditActor::for_user(auth.user_id, &auth.username);
     record(
         &state.pool,
         request_id,
