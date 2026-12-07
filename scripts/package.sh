@@ -122,7 +122,7 @@ echo "installable but show the OS trust prompt."
 # ---------------------------------------------------------------------------
 if [ "$APP_ARG" = "suite" ]; then
   echo "==> Building the central server (winsvc + embedded PostgreSQL)"
-  cargo build --release --locked --features winsvc,embedded-pg
+  (cd server && cargo build --release --locked --features winsvc,embedded-pg)
 
   SUITE="$OUT/suite"
   rm -rf "$SUITE"
