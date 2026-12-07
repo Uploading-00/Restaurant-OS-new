@@ -46,7 +46,9 @@ fn service_main(_arguments: Vec<OsString>) {
     }
 }
 
-async fn run_service() -> windows_service::Result<()> {
+// The crate's own Result covers register/status calls; the server future
+// returns Box<dyn Error>, so the aggregate uses the boxed error too.
+async fn run_service() -> Result<(), Box<dyn std::error::Error>> {
     // The Stop control feeds the same shutdown future `run_server` normally
     // gets from Ctrl-C/SIGTERM, so both worlds drain the identical way.
     let (shutdown_tx, mut shutdown_rx) = mpsc::channel::<()>(1);
@@ -64,7 +66,7 @@ async fn run_service() -> windows_service::Result<()> {
     let status_handle = service_control_handler::register(SERVICE_NAME, event_handler)?;
 
     status_handle.set_service_status(ServiceStatus {
-        service_type: ServiceType::OwnProcess,
+        service_type: ServiceType::OWN_PROCESS,
         current_state: ServiceState::StartPending,
         controls_accepted: ServiceControlAccept::empty(),
         exit_code: ServiceExitCode::Win32(0),
@@ -80,7 +82,7 @@ async fn run_service() -> windows_service::Result<()> {
     let result = server.await;
 
     status_handle.set_service_status(ServiceStatus {
-        service_type: ServiceType::OwnProcess,
+        service_type: ServiceType::OWN_PROCESS,
         current_state: ServiceState::Stopped,
         controls_accepted: ServiceControlAccept::empty(),
         exit_code: ServiceExitCode::Win32(0),
@@ -89,5 +91,5 @@ async fn run_service() -> windows_service::Result<()> {
         process_id: None,
     })?;
 
-    result.map_err(windows_service::Error::anyhow)
+    result
 }
