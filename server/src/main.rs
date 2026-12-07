@@ -25,6 +25,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::process::exit(1);
         }
     };
+    // The embedded-PG path (C4) repoints database_url — it exists only in
+    // feature builds, so plain builds keep the binding immutable.
+    #[cfg(feature = "embedded-pg")]
+    let mut config = config;
 
     // Structured logging (spec 14.2: system/application logs here; audit &
     // security events go to the audit_logs table). ROS_LOG_DIR adds a
@@ -81,6 +85,95 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .bind_addr
         .parse()
         .map_err(|e| format!("invalid ROS_BIND_ADDR {}: {e}", config.bind_addr))?;
+
+    // C4 (P1): `ROS_EMBEDDED_PG=true` provisions and runs a bundled
+    // PostgreSQL 17 for the All-in-One deployment. Only compiled into builds
+    // with `--features embedded-pg`; the flag is ignored elsewhere. The
+    // connection URL keeps its credentials and database name but is pointed
+    // at the embedded instance (loopback, OS-assigned port).
+    #[cfg(feature = "embedded-pg")]
+    let mut embedded_pg: Option<postgresql_embedded::PostgreSQL> = None;
+    #[cfg(feature = "embedded-pg")]
+    if config.embedded_pg {
+        let settings = postgresql_embedded::Settings {
+            version: postgresql_embedded::VersionReq::parse("=17")
+                .map_err(|e| format!("embedded PostgreSQL version: {e}"))?,
+            data_dir: std::path::PathBuf::from(
+                config
+                    .embedded_pg_data_dir
+                    .clone()
+                    .unwrap_or_else(|| "./ros-embedded-pg/data".to_string()),
+            ),
+            // The default 5-second command timeout kills initdb on anything
+            // but the fastest disk — first initialization is minutes of work.
+            timeout: None,
+            ..postgresql_embedded::Settings::default()
+        };
+        // The crate initializes the superuser as its fixed bootstrap name
+        // (settings.username is what initdb writes), so the embedded mode
+        // always connects as that superuser: the URL's user is overridden.
+        // The password must survive restarts (initdb only runs once), so it
+        // is persisted in a sibling of the data directory: first run takes
+        // the URL's password when given (or generates one — never logged),
+        // every later run reads the file back.
+        let url = url::Url::parse(&config.database_url)
+            .map_err(|e| format!("invalid ROS_DATABASE_URL for embedded mode: {e}"))?;
+        let mut settings = settings;
+        let password_file = settings.data_dir.with_file_name("superuser-password");
+        settings.password = match std::fs::read_to_string(&password_file) {
+            Ok(stored) => stored.trim().to_string(),
+            Err(_) => {
+                let generated = url
+                    .password()
+                    .map(str::to_string)
+                    .unwrap_or_else(ros_server::auth::service::random_token);
+                if let Some(parent) = password_file.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                std::fs::write(&password_file, &generated)
+                    .map_err(|e| format!("cannot persist the embedded superuser password: {e}"))?;
+                generated
+            }
+        };
+        let database_name = url.path().trim_start_matches('/').to_string();
+        let database_name = if database_name.is_empty() {
+            postgresql_embedded::BOOTSTRAP_DATABASE.to_string()
+        } else {
+            database_name
+        };
+
+        let mut pg = postgresql_embedded::PostgreSQL::new(settings);
+        pg.setup()
+            .await
+            .map_err(|e| format!("embedded PostgreSQL setup (download/initdb): {e}"))?;
+        pg.start()
+            .await
+            .map_err(|e| format!("embedded PostgreSQL start: {e}"))?;
+        // A fresh embedded cluster only has the bootstrap database — create
+        // the one the URL names so migrations can run on it.
+        if !pg
+            .database_exists(&database_name)
+            .await
+            .map_err(|e| format!("embedded PostgreSQL probe: {e}"))?
+        {
+            pg.create_database(&database_name)
+                .await
+                .map_err(|e| format!("embedded PostgreSQL create database: {e}"))?;
+        }
+        let port = pg.settings().port;
+        let mut new_url = url;
+        let _ = new_url.set_username(&pg.settings().username);
+        let _ = new_url.set_password(Some(&pg.settings().password));
+        let _ = new_url.set_host(Some("127.0.0.1"));
+        let _ = new_url.set_port(Some(port));
+        config.database_url = new_url.to_string();
+        tracing::info!(
+            port,
+            data = %config.embedded_pg_data_dir.as_deref().unwrap_or("./ros-embedded-pg/data"),
+            "embedded PostgreSQL 17 ready"
+        );
+        embedded_pg = Some(pg);
+    }
 
     // PostgreSQL (connection pooling, spec 20).
     let pool = sqlx::postgres::PgPoolOptions::new()
@@ -194,6 +287,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .with_graceful_shutdown(shutdown_signal())
             .await?;
+        }
+    }
+
+    // Stop the embedded PostgreSQL on the way out — the data directory is
+    // durable, so the next start with `ROS_EMBEDDED_PG=true` reuses it.
+    #[cfg(feature = "embedded-pg")]
+    if let Some(pg) = embedded_pg.take() {
+        if let Err(e) = pg.stop().await {
+            tracing::warn!("embedded PostgreSQL stop: {e}");
         }
     }
 

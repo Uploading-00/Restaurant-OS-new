@@ -96,6 +96,12 @@ pub struct Config {
     /// the UI badge. The primary local copy stays plaintext so drills and
     /// the guided restore keep working unchanged.
     pub backup_copy_passphrase: Option<String>,
+    /// C4 (`ROS_EMBEDDED_PG`): provision and run a bundled PostgreSQL 17.
+    /// Only meaningful in `--features embedded-pg` builds (the installer);
+    /// without the feature the flag is ignored at startup.
+    pub embedded_pg: bool,
+    /// Data directory for the embedded PostgreSQL (`ROS_EMBEDDED_PG_DATA_DIR`).
+    pub embedded_pg_data_dir: Option<String>,
     /// Directory holding the built web bundles (`admin/`, `pos/`, `kds/`,
     /// `qr/`, `kiosk/` subdirectories with a Vite build each, `base: './'`).
     /// When set, the server serves them under their path prefixes so LAN
@@ -171,6 +177,8 @@ impl Config {
             log_level: runtime.log_level,
             log_dir: runtime.log_dir,
             backup_copy_passphrase: runtime.backup_copy_passphrase,
+            embedded_pg: runtime.embedded_pg,
+            embedded_pg_data_dir: runtime.embedded_pg_data_dir,
             printer_host: runtime.printer_host,
             printer_port: runtime.printer_port,
             backup_dir: runtime.backup_dir,

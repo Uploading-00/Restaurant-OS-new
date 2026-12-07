@@ -55,6 +55,8 @@ ts-rs = { version = "12", features = ["uuid-impl", "chrono-impl"] }
 age = "0.13.0"
 # SecretString type age expects for the passphrase.
 secrecy = "0.10"
+# C4 (feature-gated): bundled PostgreSQL for the All-in-One installer (P1).
+postgresql_embedded = { version = "0.22", optional = true, default-features = false, features = ["theseus", "tls-rustls-ring", "tokio"] }
 
 [dev-dependencies]
 proptest = "1.12.0"
@@ -68,6 +70,10 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+
+[features]
+# C4: cargo build --features embedded-pg compiles the bundled-PostgreSQL path.
+embedded-pg = ["dep:postgresql_embedded"]
 
 # WebSocket integration test client (device/ws first-frame auth coverage).
 [dev-dependencies.tokio-tungstenite]

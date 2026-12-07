@@ -120,6 +120,9 @@ fn test_config(db_name: &str) -> Config {
         web_dir: None,
         // Destination copies stay plaintext outside the encryption test.
         backup_copy_passphrase: None,
+        // Tests never provision an embedded PostgreSQL.
+        embedded_pg: false,
+        embedded_pg_data_dir: None,
     }
 }
 

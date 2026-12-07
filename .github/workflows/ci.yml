@@ -128,6 +128,10 @@ jobs:
           fi
       - name: Build every target (no database)
         run: cargo build --all-targets --locked
+      # Keep the C4 bundled-PostgreSQL path compiling (it downloads nothing
+      # at compile time; the default build above never enables it).
+      - name: Check the embedded-PG feature (C4)
+        run: cargo check --features embedded-pg --locked
 
   supply-chain:
     name: "Supply chain (cargo-deny · cargo-machete)"

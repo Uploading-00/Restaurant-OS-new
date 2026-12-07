@@ -187,6 +187,12 @@ pub(super) struct RuntimeSection {
     /// Optional passphrase (P9): when set, every extra-destination copy is
     /// age-encrypted with it. Unset keeps plaintext copies.
     pub backup_copy_passphrase: Option<String>,
+    /// C4 (`ROS_EMBEDDED_PG`): provision and run a bundled PostgreSQL 17
+    /// instead of expecting an external server. Only meaningful in builds
+    /// with the `embedded-pg` feature (the All-in-One installer).
+    pub embedded_pg: bool,
+    /// Data directory for the embedded PostgreSQL (`ROS_EMBEDDED_PG_DATA_DIR`).
+    pub embedded_pg_data_dir: Option<String>,
     pub web_dir: Option<String>,
 }
 
@@ -203,6 +209,11 @@ impl RuntimeSection {
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty()),
             alert_webhook: env::var("ROS_ALERT_WEBHOOK")
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty()),
+            embedded_pg: flag("ROS_EMBEDDED_PG"),
+            embedded_pg_data_dir: env::var("ROS_EMBEDDED_PG_DATA_DIR")
                 .ok()
                 .map(|v| v.trim().to_string())
                 .filter(|v| !v.is_empty()),
