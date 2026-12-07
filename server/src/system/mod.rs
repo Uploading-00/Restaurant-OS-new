@@ -7,6 +7,7 @@
 //! the session-prune loop stay here, so `system::open_router`,
 //! `system::protected_router` and `system::session_prune_loop` are unchanged.
 
+pub mod discovery;
 pub mod health;
 pub mod install;
 pub mod metrics;

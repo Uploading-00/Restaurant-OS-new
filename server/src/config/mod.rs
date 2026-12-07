@@ -109,6 +109,8 @@ pub struct Config {
     /// browsers need nothing but the server address (C1, `ROS_WEB_DIR`).
     /// Unset keeps the API-only surface (JSON 404 everywhere else).
     pub web_dir: Option<String>,
+    /// C2: advertise `_ros._tcp` over mDNS (`ROS_MDNS_DISABLE` turns it off).
+    pub mdns_enabled: bool,
 }
 
 /// One message, every problem: the operator sees the whole list at once.
@@ -167,6 +169,7 @@ impl Config {
         Ok(Config {
             warnings,
             web_dir: runtime.web_dir,
+            mdns_enabled: runtime.mdns_enabled,
             database_url: runtime.database_url,
             bind_addr: http.bind_addr,
             public_url: http.public_url,

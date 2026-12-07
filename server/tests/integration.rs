@@ -124,6 +124,9 @@ fn test_config(db_name: &str) -> Config {
         // Tests never provision an embedded PostgreSQL.
         embedded_pg: false,
         embedded_pg_data_dir: None,
+        // Tests never announce on the LAN (the loop is not even spawned here,
+        // but the Config literal carries every field).
+        mdns_enabled: false,
     }
 }
 
