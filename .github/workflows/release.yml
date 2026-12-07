@@ -43,7 +43,7 @@ jobs:
         run: bash scripts/package.sh suite
       - name: Bundle the All-in-One NSIS installer (Admin as host)
         working-directory: apps/admin
-        run: npm run tauri -- build --config tauri.suite.conf.json
+        run: npm run tauri -- build --config src-tauri/tauri.suite.conf.json
       # Pinned by SHA (v7).
       - name: Upload the installer artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
