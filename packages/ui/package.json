@@ -10,7 +10,7 @@
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {
-    "framer-motion": "^14.14.0",
+    "framer-motion": "^15.0.1",
     "lucide-react": "^1.86.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0"
