@@ -1,0 +1,113 @@
+
+> restaurant-os@1.4.0 e2e
+> playwright test -c e2e/playwright.config.ts
+
+[WebServer]     Updating crates.io index
+[WebServer]    Compiling ros-server v1.4.0 (/home/runner/work/Restaurant-OS-new/Restaurant-OS-new/server)
+[WebServer]     Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.14s
+[WebServer]      Running `server/target/debug/ros-server`
+
+Running 64 tests using 1 worker
+
+  ✓   1 [setup] › e2e/specs/auth.setup.ts:11:1 › owner signs in once (1.8s)
+  ✓   2 [seed] › e2e/seed.setup.ts:60:1 › seed catalog, tables and app devices (926ms)
+  ✓   3 [admin] › e2e/specs/dialogs.spec.ts:11:1 › dialog stays fully inside the viewport (3.0s)
+  ✓   4 [admin] › e2e/specs/inventory.spec.ts:10:1 › a second warehouse can be created in Settings (2.5s)
+  ✓   5 [admin] › e2e/specs/inventory.spec.ts:25:1 › an item is created in the selected warehouse (2.5s)
+  ✓   6 [admin] › e2e/specs/inventory.spec.ts:43:1 › stock transfers between warehouses and keeps the global total (2.9s)
+  ✓   7 [admin] › e2e/specs/inventory.spec.ts:70:1 › movements show the warehouse and the transfer pair (1.6s)
+  ✓   8 [admin] › e2e/specs/ledger.spec.ts:30:1 › a balanced manual entry posts and appears in the trial balance (1.6s)
+  ✓   9 [admin] › e2e/specs/ledger.spec.ts:43:1 › a zero-amount entry is refused by the server (1.5s)
+  ✓  10 [admin] › e2e/specs/ledger.spec.ts:60:1 › the journal row shows both lines and its source (1.3s)
+  ✓  11 [admin] › e2e/specs/ledger.spec.ts:75:1 › a range with no entries empties the journal but keeps the trial balance (1.6s)
+  ✓  12 [admin] › e2e/specs/ledger.spec.ts:93:1 › an accounting period locks and unlocks (1.8s)
+  ✓  13 [admin] › e2e/specs/ledger.spec.ts:109:1 › a role without ledger.post reads the ledger but cannot post (2.1s)
+  ✘  14 [admin] › e2e/specs/purchasing.spec.ts:14:1 › owner can drive the purchasing flow from the admin UI (4.0s)
+  ✓  15 [admin] › e2e/specs/shifts.spec.ts:17:1 › nothing is open and the history is empty (1.2s)
+  ✓  16 [admin] › e2e/specs/shifts.spec.ts:27:1 › a shift opens with a float and shows live totals (2.2s)
+  ✓  17 [admin] › e2e/specs/shifts.spec.ts:48:1 › closing the shift records counted cash and variance (3.2s)
+  ✓  18 [admin] › e2e/specs/shifts.spec.ts:70:1 › a second shift opens with the default float and closes flat (2.6s)
+  ✓  19 [settings] › e2e/specs/settings.spec.ts:13:1 › legal name, address, phone and email save and survive a reload (2.1s)
+  ✓  20 [employees] › e2e/specs/employees.spec.ts:18:1 › the screen opens on its empty state (1.2s)
+  ✓  21 [employees] › e2e/specs/employees.spec.ts:27:1 › an employee is created and linked to a login account (3.1s)
+  ✓  22 [employees] › e2e/specs/employees.spec.ts:49:1 › editing an employee updates its row (3.1s)
+  ✓  23 [employees] › e2e/specs/employees.spec.ts:66:1 › an employee is deactivated and reactivated (2.0s)
+  ✓  24 [employees] › e2e/specs/employees.spec.ts:76:1 › deleting an employee asks for the archive confirmation (2.4s)
+  ✓  25 [customers] › e2e/specs/customers.spec.ts:16:1 › the screen opens on its empty state (1.3s)
+  ✓  26 [customers] › e2e/specs/customers.spec.ts:25:1 › a customer is created with every field (3.1s)
+  ✓  27 [customers] › e2e/specs/customers.spec.ts:45:1 › editing a customer updates it and survives a reload (3.6s)
+  ✓  28 [customers] › e2e/specs/customers.spec.ts:66:1 › deleting a customer asks for the archive confirmation (2.4s)
+  ✓  29 [catalog] › e2e/specs/catalog.spec.ts:16:1 › the catalog lists the seeded product with its category (1.3s)
+  ✓  30 [catalog] › e2e/specs/catalog.spec.ts:29:1 › a category is created from its card (2.3s)
+  ✓  31 [catalog] › e2e/specs/catalog.spec.ts:43:1 › a product is created and listed under its category (2.2s)
+  ✓  32 [catalog] › e2e/specs/catalog.spec.ts:69:1 › toggling a product flips its active badge (1.7s)
+  ✓  33 [catalog] › e2e/specs/catalog.spec.ts:80:1 › the ingredient and modifier editors open for the product (3.5s)
+  ✓  34 [catalog] › e2e/specs/catalog.spec.ts:103:1 › the ingredient links of the product are saved and reload from the server (3.7s)
+  ✓  35 [catalog] › e2e/specs/catalog.spec.ts:147:1 › deleting the product asks for confirmation and removes it (1.8s)
+  ✓  36 [pos] › e2e/specs/pos.spec.ts:9:1 › cashier takes an order and closes the bill (2.9s)
+  ✓  37 [qr] › e2e/specs/qr.spec.ts:25:1 › guest orders from the QR menu — pending → authorized → order with source=qr (1.3s)
+  ✓  38 [devices] › e2e/specs/devices.spec.ts:24:1 › a device is registered from the dialog and its credentials are shown once (3.1s)
+  ✓  39 [devices] › e2e/specs/devices.spec.ts:52:1 › a pending device is authorized and then revoked (1.3s)
+  ✓  40 [devices] › e2e/specs/devices.spec.ts:62:1 › renaming a device updates its row and survives a reload (2.7s)
+  ✓  41 [devices] › e2e/specs/devices.spec.ts:80:1 › rotating the token asks first and issues a new one (2.6s)
+  ✓  42 [devices] › e2e/specs/devices.spec.ts:97:1 › deleting a device names it in the confirmation and removes the row (1.6s)
+  ✓  43 [kds] › e2e/specs/kds.spec.ts:8:1 › kitchen starts and finishes the ticket sent by POS (1.3s)
+  ✓  44 [reports] › e2e/specs/reports.spec.ts:8:1 › X reflects the paid order and closing the day issues Z-0001 (3.3s)
+  ✓  45 [orders] › e2e/specs/orders.spec.ts:38:1 › the POS order is paid, on its channel, with its total (1.2s)
+  ✓  46 [orders] › e2e/specs/orders.spec.ts:50:1 › the status filter narrows the list and clears back (1.2s)
+  ✓  47 [orders] › e2e/specs/orders.spec.ts:64:1 › the channel filter keeps the POS order and can empty the list (1.1s)
+  ✓  48 [orders] › e2e/specs/orders.spec.ts:75:1 › a row opens a read-only detail with items and the money breakdown (1.7s)
+  ✓  49 [printing] › e2e/specs/printing.spec.ts:28:1 › print agent drains the spool to a paired printer and marks jobs sent (665ms)
+  ✓  50 [printing] › e2e/specs/printing.spec.ts:90:1 › agent without a paired device fails closed with pairing instructions (491ms)
+  ✓  51 [reportscenter] › e2e/specs/reports-center.spec.ts:10:1 › reports center shows paid sales and exports CSV/XLSX (2.2s)
+  ✓  52 [roles] › e2e/specs/roles.spec.ts:41:1 › owner creates a cashier from the users screen (3.1s)
+  ✓  53 [roles] › e2e/specs/roles.spec.ts:60:1 › owner creates a role and its permission matrix persists (3.7s)
+  ✓  54 [roles] › e2e/specs/roles.spec.ts:90:1 › editing a user renames them and keeps their roles (2.6s)
+  ✓  55 [roles] › e2e/specs/roles.spec.ts:108:1 › a user is deactivated and reactivated from its row (1.6s)
+  ✓  56 [roles] › e2e/specs/roles.spec.ts:119:1 › revoking a user's sessions reports success (1.4s)
+  ✓  57 [roles] › e2e/specs/roles.spec.ts:130:1 › deleting a user needs confirmation and removes it (2.6s)
+  ✓  58 [roles] › e2e/specs/roles.spec.ts:151:1 › per-user permission overrides are saved and reload (3.7s)
+  ✓  59 [roles] › e2e/specs/roles.spec.ts:187:1 › cashier session is limited to permitted screens and endpoints (1.6s)
+  ✓  60 [invoices] › e2e/specs/invoices.spec.ts:33:1 › the register lists documents and opens a document detail (1.7s)
+  ✓  61 [invoices] › e2e/specs/invoices.spec.ts:51:1 › the detail closes and leaves the register untouched (1.6s)
+  ✓  62 [invoices] › e2e/specs/invoices.spec.ts:63:1 › cancelling needs a written reason and marks the document cancelled (2.5s)
+  ✓  63 [invoices] › e2e/specs/invoices.spec.ts:86:1 › a viewer without orders.refund sees the register but no cancel action (1.9s)
+  ✓  64 [invoices] › e2e/specs/invoices.spec.ts:172:1 › the cancelled detail names who cancelled and why (1.5s)
+
+
+  1) [admin] › e2e/specs/purchasing.spec.ts:14:1 › owner can drive the purchasing flow from the admin UI 
+
+    Error: locator.fill: Error: strict mode violation: getByRole('dialog').getByRole('spinbutton') resolved to 2 elements:
+        1) <input value="10" step="0.001" type="number" class="ros-input " placeholder="الكمية"/> aka getByRole('spinbutton', { name: 'الكمية' })
+        2) <input value="4.00" type="number" step="0.0001" class="ros-input " placeholder="تكلفة الوحدة"/> aka getByRole('spinbutton', { name: 'تكلفة الوحدة' })
+
+    Call log:
+      - waiting for getByRole('dialog').getByRole('spinbutton')
+
+
+      52 |   await page.getByRole('button', { name: 'استلام' }).click();
+      53 |   const receiveDialog = page.getByRole('dialog');
+    > 54 |   await receiveDialog.getByRole('spinbutton').fill('6');
+         |                                               ^
+      55 |   await receiveDialog.getByRole('button', { name: 'استلام' }).click();
+      56 |   // Wait for the receive POST round-trip (dialog closes on success) before
+      57 |   // navigating — otherwise the inventory screen races the write.
+        at /home/runner/work/Restaurant-OS-new/Restaurant-OS-new/e2e/specs/purchasing.spec.ts:54:47
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e/.artifacts/specs-purchasing-owner-can-4ab60-sing-flow-from-the-admin-UI-admin/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: e2e/.artifacts/specs-purchasing-owner-can-4ab60-sing-flow-from-the-admin-UI-admin/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e/.artifacts/specs-purchasing-owner-can-4ab60-sing-flow-from-the-admin-UI-admin/trace.zip
+    Usage:
+
+        npx playwright show-trace e2e/.artifacts/specs-purchasing-owner-can-4ab60-sing-flow-from-the-admin-UI-admin/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [admin] › e2e/specs/purchasing.spec.ts:14:1 › owner can drive the purchasing flow from the admin UI 
+  63 passed (2.9m)
