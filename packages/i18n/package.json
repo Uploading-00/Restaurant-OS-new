@@ -7,6 +7,6 @@
   "types": "src/index.ts",
   "dependencies": {
     "i18next": "^27.2.10",
-    "react-i18next": "^15.0.0"
+    "react-i18next": "^18.0.3"
   }
 }
