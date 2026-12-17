@@ -150,7 +150,7 @@ jobs:
         with:
           toolchain: stable
       # Prebuilt binaries instead of `cargo install --locked` both.
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-deny,cargo-machete
       # The same script developers run locally, so the gate cannot drift from
@@ -323,7 +323,7 @@ jobs:
         with:
           toolchain: stable
       - name: Install cargo-audit (prebuilt)
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-audit
       - name: cargo audit
@@ -382,7 +382,7 @@ jobs:
         with:
           workspaces: server
       - name: Install cargo-llvm-cov (prebuilt)
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
         with:
           tool: cargo-llvm-cov
       - name: Generate LCOV report (unit + integration)
